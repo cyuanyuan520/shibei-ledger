@@ -185,24 +185,57 @@ describe('planFor —— 水位线', () => {
     expect(plan?.finished).toBe(false)
   })
 
-  it('★ 被上限截断时水位线只推到确实写进去的那一天', () => {
+  it('★ 被额度截断时水位线只推到确实写进去的那一天', () => {
     // 每天一次、从 2024-01-01 起、2026-10-11 才第一次打开：
-    // 待生成的超过上限，必须分批，而且不能把水位线推到底。
+    // 待生成的超过额度，必须分批，而且不能把水位线推到底。
     const plan = planFor(
       rule({ frequency: 'daily', dayOfMonth: null, startsOn: '2024-01-01' }),
       today,
     )
 
-    expect(plan?.dates.length).toBe(400)
+    // 默认额度是单次请求的上限（见 MAX_ROWS_PER_RUN 的说明）
+    expect(plan?.dates.length).toBe(800)
     expect(plan?.dates[0]).toBe('2024-01-01')
-    // 推到底就等于把没写进去的那批账永久丢掉 —— 这个断言就是钉住这件事
+    // 推到 ceiling 就等于把没写进去的那批账永久丢掉 —— 这个断言就是钉住这件事
     expect(plan?.watermark).toBe(plan?.dates.at(-1))
     expect(plan?.watermark).not.toBe(today)
     expect(plan?.finished).toBe(false)
   })
 
+  it('★ total 是**这条规则一共**欠多少，不是本次写多少', () => {
+    // 调用方靠 dates.length < total 判断「被截断了，要再来一轮」。
+    // 只看 dates.length 无法区分「刚好写完」与「被砍到一个不剩」。
+    const plan = planFor(
+      rule({ frequency: 'daily', dayOfMonth: null, startsOn: '2024-01-01' }),
+      today,
+      100,
+    )!
+
+    expect(plan.dates.length).toBe(100)
+    expect(plan.total).toBeGreaterThan(100)
+    expect(plan.dates.length).toBeLessThan(plan.total)
+  })
+
+  it('额度足够时 dates.length === total（没有截断）', () => {
+    const plan = planFor(rule({ dayOfMonth: 1, startsOn: '2026-08-01' }), today, 800)!
+    expect(plan.dates.length).toBe(plan.total)
+    expect(plan.total).toBe(3)
+  })
+
+  it('额度为 0 时不写任何东西，水位线也不动', () => {
+    const plan = planFor(rule({ dayOfMonth: 1, startsOn: '2026-08-01' }), today, 0)!
+    expect(plan.dates).toEqual([])
+    expect(plan.total).toBe(3)
+    // 水位线不能凭空前进到 ceiling
+    expect(plan.watermark).toBe('2026-07-31')
+  })
+
   it('截断之后继续补不会重复，也不会漏', () => {
-    const first = planFor(rule({ frequency: 'daily', dayOfMonth: null, startsOn: '2024-01-01' }), today)!
+    const first = planFor(
+      rule({ frequency: 'daily', dayOfMonth: null, startsOn: '2024-01-01' }),
+      today,
+      400,
+    )!
     // 下一轮：水位线 = 上一轮最后一天
     const second = planFor(
       rule({
@@ -212,6 +245,7 @@ describe('planFor —— 水位线', () => {
         lastGeneratedOn: first.watermark,
       }),
       today,
+      400,
     )!
 
     expect(second.dates[0]).not.toBe(first.dates.at(-1))

@@ -66,6 +66,9 @@ function shiftMonth(month, delta) {
 const money = (cents) => (cents / 100).toFixed(2)
 
 let serverMonth
+let accounts = []
+/** 预算用例与 Gate 4 回归都要用的分类 id */
+let foodParentId
 
 before(async () => {
   if (skip) return
@@ -83,6 +86,9 @@ before(async () => {
   const summary = await get('/api/summary')
   assert.equal(summary.status, 200)
   serverMonth = summary.body.month
+
+  const acc = await get('/api/accounts')
+  accounts = acc.body.accounts
 })
 
 after(async () => {
@@ -219,7 +225,6 @@ describe('周期记账 —— 补生成', () => {
 // ---------------------------------------------------------------------------
 
 describe('预算', () => {
-  let parentId
   let childId
 
   test('准备一个一级分类与一个子分类', async () => {
@@ -231,13 +236,13 @@ describe('预算', () => {
       icon: 'Utensils',
     })
     assert.equal(parent.status, 201)
-    parentId = parent.body.category.id
-    created.categories.push(parentId)
+    foodParentId = parent.body.category.id
+    created.categories.push(foodParentId)
 
     const child = await post('/api/categories', {
       name: `${MARK}午餐`,
       kind: 'expense',
-      parentId,
+      parentId: foodParentId,
     })
     assert.equal(child.status, 201)
     childId = child.body.category.id
@@ -245,7 +250,7 @@ describe('预算', () => {
 
     // 一笔记在一级分类下，一笔记在子分类下
     for (const [categoryId, amount] of [
-      [parentId, 1000],
+      [foodParentId, 1000],
       [childId, 2500],
     ]) {
       const txn = await post('/api/transactions', {
@@ -265,14 +270,14 @@ describe('预算', () => {
 
     const res = await post('/api/budgets', {
       month: serverMonth,
-      categoryId: parentId,
+      categoryId: foodParentId,
       amountCents: 5000,
     })
 
     assert.equal(res.status, 200, JSON.stringify(res.body))
     created.budgets.push(res.body.budget.id)
 
-    assert.equal(res.body.budget.categoryId, parentId)
+    assert.equal(res.body.budget.categoryId, foodParentId)
     // 1000（记在一级）+ 2500（记在子级）
     assert.equal(res.body.budget.spentCents, 3500, '子分类的支出必须计入一级分类的预算')
     assert.equal(res.body.budget.remainingCents, 1500)
@@ -283,7 +288,7 @@ describe('预算', () => {
 
     const res = await post('/api/budgets', {
       month: serverMonth,
-      categoryId: parentId,
+      categoryId: foodParentId,
       amountCents: 8000,
     })
 
@@ -293,7 +298,7 @@ describe('预算', () => {
     assert.equal(res.body.budget.remainingCents, 4500)
 
     const list = await get(`/api/budgets?month=${serverMonth}`)
-    assert.equal(list.body.categories.filter((b) => b.categoryId === parentId).length, 1, '列表里只能有一条')
+    assert.equal(list.body.categories.filter((b) => b.categoryId === foodParentId).length, 1, '列表里只能有一条')
   })
 
   test('总预算的「已花」包含未分类的支出', async () => {
@@ -315,7 +320,7 @@ describe('预算', () => {
 
     const total = res.body.budget.spentCents
     const categoryBudget = (await get(`/api/budgets?month=${serverMonth}`)).body.categories.find(
-      (b) => b.categoryId === parentId,
+      (b) => b.categoryId === foodParentId,
     )
 
     // 差额就是那笔未分类的 700 分
@@ -344,7 +349,7 @@ describe('预算', () => {
 
     const res = await post('/api/budgets', {
       month: serverMonth,
-      categoryId: parentId,
+      categoryId: foodParentId,
       amountCents: 3000, // 已花 3500
     })
 
@@ -631,3 +636,151 @@ describe('写操作都返回被改动的资源', () => {
 
 // money 助手在断言失败时用来打印可读金额
 void money
+
+// ---------------------------------------------------------------------------
+// Gate 4 修复项的回归测试
+//
+// 这几条都对应一个**曾经真实存在**的缺陷，而且都是静默的：
+// 界面上看得到数字、数字看起来也合理，只是错的。
+// 不加断言的话，它们会在下一次重构时原样长回来。
+// ---------------------------------------------------------------------------
+
+describe('Gate 4 回归', () => {
+  test('两页的「日均支出」必须是同一个数', async () => {
+    if (skip) return
+
+    const summary = await get(`/api/summary?month=${serverMonth}`)
+    const stats = await get(`/api/stats?month=${serverMonth}`)
+
+    // 曾经：概览除「已过天数」、统计除「整月天数」——
+    // 同一个 10 月、同一笔 31 元，两页相差 2.6 倍，而两边都没写口径。
+    assert.equal(
+      stats.body.averageDailyExpenseCents,
+      summary.body.averageDailyExpenseCents,
+      '统计页与概览页的日均支出必须一致（分母只能有一份实现）',
+    )
+    assert.equal(typeof stats.body.averageDailyExpenseCents, 'number')
+    assert.ok(Number.isInteger(stats.body.averageDailyExpenseCents))
+  })
+
+  test('同一屏上的数字必须互相自洽：每日之和 == 月合计', async () => {
+    if (skip) return
+
+    const res = await get(`/api/stats?month=${serverMonth}&months=6`)
+    const dailySum = res.body.daily.reduce((acc, d) => acc + d.expenseCents, 0)
+    const shareSum = res.body.expenseByCategory.reduce((acc, s) => acc + s.amountCents, 0)
+
+    assert.equal(dailySum, res.body.totals.expenseCents, '每日之和 != 月合计')
+    assert.equal(shareSum, res.body.totals.expenseCents, '分类之和 != 月合计')
+    // 分类按一级聚合，所以占比之和恒等于 1（不能有重复计数）
+    const shareRatio = res.body.expenseByCategory.reduce((acc, s) => acc + s.share, 0)
+    assert.ok(Math.abs(shareRatio - 1) < 1e-9, `占比之和应当恰好是 1，实际 ${shareRatio}`)
+  })
+
+  test('给子分类设预算会被拒（否则它的「已花」恒为 0）', async () => {
+    if (skip) return
+
+    const parent = await post('/api/categories', { name: `${MARK}住`, kind: 'expense', icon: 'Home' })
+    foodParentId = parent.body.category.id
+    created.categories.push(foodParentId)
+
+    const child = await post('/api/categories', {
+      name: `${MARK}水电`,
+      kind: 'expense',
+      parentId: foodParentId,
+    })
+    created.categories.push(child.body.category.id)
+
+    const res = await post('/api/budgets', {
+      month: serverMonth,
+      categoryId: child.body.category.id,
+      amountCents: 5000,
+    })
+
+    // 曾经会 200，然后返回 spentCents: 0 —— 「这个月没花钱」的假象，
+    // 而同一笔支出在父预算里是算进去的，两行还并排显示在设置页。
+    assert.equal(res.status, 400)
+    assert.equal(res.body.code, 'invalid_category_level')
+  })
+
+  test('上月只有转账时，不能说「上月没有任何记录」', async () => {
+    if (skip) return
+
+    // 造一个「只有转账」的月份
+    const lonely = shiftMonth(serverMonth, -5)
+    const txn = await post('/api/transactions', {
+      kind: 'transfer',
+      amountCents: 1000,
+      occurredOn: `${lonely}-10`,
+      accountId: accounts[0].id,
+      toAccountId: accounts[1].id,
+      note: MARK,
+    })
+    assert.equal(txn.status, 201)
+    created.transactions.push(txn.body.transaction.id)
+
+    const res = await get(`/api/stats?month=${shiftMonth(lonely, 1)}&months=3`)
+    const point = res.body.monthlyTrend.find((p) => p.month === lonely)
+
+    if (res.body.previous === null) {
+      // 结论是「无法比较」，那这就必须是真的：上月确实没有收支
+      assert.equal(point.expenseCents, 0)
+      assert.equal(point.incomeCents, 0)
+    } else {
+      // 或者结论是「可以比较」，那上月就必须真的有收支
+      assert.ok(
+        res.body.previous.expenseCents > 0 || res.body.previous.incomeCents > 0,
+        '说「有上月可比」时上月必须有支出或收入 —— 只有转账不算',
+      )
+    }
+  })
+
+  test('yearly 忽略 dayOfMonth，日期永远跟着 startsOn 走', async () => {
+    if (skip) return
+
+    const res = await post('/api/recurring', {
+      kind: 'expense',
+      amountCents: 100,
+      note: MARK,
+      frequency: 'yearly',
+      // 界面不会产生这个组合，但 API 能到达 ——
+      // 而它会让「开始日期 2/15」的规则实际发生在每年 2/28。
+      dayOfMonth: 31,
+      startsOn: '2026-02-15',
+    })
+
+    assert.equal(res.status, 201)
+    created.rules.push(res.body.rule.id)
+    assert.equal(res.body.rule.nextOccurrence, '2027-02-15', '应当跟着 startsOn，而不是 dayOfMonth')
+  })
+
+  test('导出区间反了要被拒，而不是静默返回 0 行', async () => {
+    if (skip) return
+
+    const res = await get(`/api/export?format=json&from=${serverMonth}-10&to=${serverMonth}-01`)
+    assert.equal(res.status, 400, '「导出成功但文件是空的」是个很难发现的错')
+    assert.match(res.body.error, /开始日期/)
+  })
+
+  test('补生成返回 pending，调用方据此决定要不要再来一轮', async () => {
+    if (skip) return
+
+    const res = await post('/api/recurring/run', {})
+    assert.equal(res.status, 200)
+    assert.equal(typeof res.body.pending, 'boolean', 'pending 必须是布尔值，不能是 undefined')
+    assert.equal(typeof res.body.created, 'number')
+    assert.equal(typeof res.body.rules, 'number')
+  })
+
+  test('CSV 里转账不带符号（它不是支出也不是收入）', async () => {
+    if (skip) return
+
+    const res = await fetch(`${BASE}/api/export?format=csv`, { headers: { cookie } })
+    const text = await res.text()
+
+    const line = text.split('\r\n').find((l) => l.includes(MARK) && l.includes('转账'))
+    assert.ok(line, '应当有一行转账')
+    assert.ok(line.includes(',10.00,'), `转账金额不带负号：${line}`)
+    assert.ok(!line.includes(',-10.00,'), '转账带负号会让它被当成一笔支出，与概览对不上')
+  })
+})

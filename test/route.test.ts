@@ -1,3 +1,13 @@
+// @vitest-environment node
+//
+// ★ 显式声明 node 环境。
+//   这个文件只用 node: 内建模块（fs / path / assert），没有 DOM 需求，
+//   而 vitest.config.ts 的全局 environment 是 happy-dom。
+//   现在的 vitest 版本在 happy-dom 下仍然解析 node: 内建模块，所以不加也能过 ——
+//   但那是**依赖一个没被承诺的行为**：一次小版本升级就可能让这四个文件在 import 阶段报
+//   「No such built-in module: node:」，而症状是测试数量悄悄变少而不是变红。
+//   一行 pragma 换掉这个不确定性。
+
 /**
  * route() 的行为契约测试。
  *
