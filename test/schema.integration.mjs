@@ -185,10 +185,47 @@ describe('引用完整性', { skip }, () => {
 })
 
 describe('周期记账的幂等保证', { skip }, () => {
-  test('同一条规则同一天不可能生成两笔', async () => {
-    const [rule] = await sql`
+  test('「每月」但没说几号的规则存不进去', async () => {
+    // 少了这条约束，补生成时 `dayOfMonth ?? startsOn 的日` 会静默地
+    // 把规则理解成「每月 startsOn 那天」—— 用户以为自己没选日期，
+    // 界面上却出现了一个日期。
+    assert.equal(
+      await rejects(sql`
+        insert into recurring_rules (kind, amount_cents, frequency, starts_on)
+        values ('expense', 100, 'monthly', '2099-01-01')
+      `),
+      '23514',
+    )
+  })
+
+  test('「每周」但没说星期几的规则也存不进去', async () => {
+    assert.equal(
+      await rejects(sql`
+        insert into recurring_rules (kind, amount_cents, frequency, starts_on)
+        values ('expense', 100, 'weekly', '2099-01-01')
+      `),
+      '23514',
+    )
+  })
+
+  test('每天 / 每年不需要额外的「哪一天」', async () => {
+    // 它们的锚点就是 starts_on 本身，强制要求 day_of_month 反而是错的
+    const rows = await sql`
       insert into recurring_rules (kind, amount_cents, frequency, starts_on)
-      values ('expense', 100, 'monthly', '2099-01-01') returning id
+      values ('expense', 100, 'daily', '2099-01-01'),
+             ('expense', 100, 'yearly', '2099-01-01')
+      returning id
+    `
+    for (const row of rows) cleanup.rules.push(row.id)
+    assert.equal(rows.length, 2)
+  })
+
+  test('同一条规则同一天不可能生成两笔', async () => {
+    // ★ day_of_month 是必需的：recurring_schedule_complete 这条 CHECK
+    //   要求「每月重复」必须说明是几号。
+    const [rule] = await sql`
+      insert into recurring_rules (kind, amount_cents, frequency, day_of_month, starts_on)
+      values ('expense', 100, 'monthly', 5, '2099-01-01') returning id
     `
     cleanup.rules.push(rule.id)
 
