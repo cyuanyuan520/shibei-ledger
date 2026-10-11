@@ -1,0 +1,66 @@
+/**
+ * 更新用 schema 的守卫测试。
+ *
+ * 这个文件只立一条规矩：**任何更新 schema 对空对象都必须解析成空对象**。
+ *
+ * 为什么值得单开一个文件：Zod v4 的 `.partial()` 只在外层套 optional，
+ * 字段缺席时内层 `.default()` 仍会求值并注入值。而更新处理函数普遍写成
+ * 「非 undefined 即写入」，两者一叠加就是静默的数据损坏 ——
+ * `PATCH { name: '现金2' }` 会把初始余额清成 0、备注抹成空串，响应还是 200。
+ *
+ * 这类 bug 靠读代码很难发现（每一边单独看都是对的），靠集成测试也容易侥幸通过
+ * （断言恰好没覆盖被抹掉的字段）。所以把它钉成一条与具体字段无关的不变量。
+ */
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import {
+  accountCreateSchema,
+  accountUpdateSchema,
+  categoryCreateSchema,
+  categoryUpdateSchema,
+  transactionCreateSchema,
+  transactionUpdateSchema,
+} from '../api/_lib/validators.ts'
+
+const UPDATE_SCHEMAS = {
+  accountUpdateSchema,
+  categoryUpdateSchema,
+  transactionUpdateSchema,
+} as const
+
+test('更新 schema 对空对象必须解析为空对象（不得注入任何默认值）', () => {
+  for (const [label, schema] of Object.entries(UPDATE_SCHEMAS)) {
+    const parsed = schema.parse({})
+    assert.deepEqual(
+      parsed,
+      {},
+      `${label} 泄漏了默认值：${JSON.stringify(parsed)}。` +
+        `更新 schema 绝不能从带 .default() 的 schema 派生 —— 那会在用户只想改一个字段时，` +
+        `把其余字段静默覆写成默认值。请显式书写字段并逐个 .optional()。`,
+    )
+  }
+})
+
+test('更新 schema 只保留传入的字段', () => {
+  assert.deepEqual(accountUpdateSchema.parse({ name: '现金2' }), { name: '现金2' })
+  assert.deepEqual(accountUpdateSchema.parse({ archived: true }), { archived: true })
+  assert.deepEqual(transactionUpdateSchema.parse({ amountCents: 100 }), { amountCents: 100 })
+  assert.deepEqual(transactionUpdateSchema.parse({ note: '买菜' }), { note: '买菜' })
+})
+
+test('新建 schema 应当带上默认值（与更新 schema 的区别就是这条）', () => {
+  const account = accountCreateSchema.parse({ name: '测试', kind: 'cash' })
+  assert.equal(account.icon, 'Wallet')
+  assert.equal(account.initialBalanceCents, 0)
+  assert.equal(account.includeInNetWorth, true)
+
+  const txn = transactionCreateSchema.parse({
+    kind: 'expense',
+    amountCents: 100,
+    occurredOn: '2026-10-11',
+  })
+  assert.equal(txn.note, '')
+
+  const category = categoryCreateSchema.parse({ name: '测试', kind: 'expense' })
+  assert.equal(category.sortOrder, 0)
+})

@@ -188,7 +188,7 @@ test('ApiError 被翻译成状态码与 code，业务消息原样透传', async 
   const handler = route(
     {
       GET: () => {
-        throw new ApiError(400, '请求体: 参数不合法', 'invalid_body')
+        throw new ApiError(400, '请求体: 参数不合法', 'invalid_input')
       },
     },
     { auth: false },
@@ -199,7 +199,7 @@ test('ApiError 被翻译成状态码与 code，业务消息原样透传', async 
 
   assert.equal(res.state.statusCode, 400)
   assert.equal(parsed(res).error, '请求体: 参数不合法')
-  assert.equal(parsed(res).code, 'invalid_body')
+  assert.equal(parsed(res).code, 'invalid_input')
 })
 
 test('未预期异常不泄漏内部信息，只返回笼统的 500', async () => {
