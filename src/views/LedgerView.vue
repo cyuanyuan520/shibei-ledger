@@ -2,34 +2,39 @@
 /**
  * 流水 —— 一天一张小票，从上往下贴。
  *
- * ── 为什么控件在「台面」上而不在票上 ──
+ * ── 台面与票面的分工 ──
  *
- * 月份切换、合计、截断提示都放在票外的灰色台面上。理由不是排版偏好：
- * 小票上不该有按钮。票是**记录**，它记下的是已经发生的事；
- * 能改变显示范围的控件属于机器那一侧。把两者分开，
- * 每一张小票才读得成一张完整的、不可交互的纸。
+ * 台面（灰底）上只放**能改变状态的东西**：月份翻页。
+ * 票面上只放**记录**：这一卷票覆盖哪段时间、共几笔，以及每一天的明细。
  *
- * ── 顶部合计必须来自全月 ──
+ * 这个分界解决了两件曾经同时出问题的事：
  *
- * 列表有上限，某个月记满 600 笔时用户只会看到 500 笔。如果合计也只是
- * 那 500 笔的合计，台面上的数字和概览页的数字就会对不上，而两边都不解释为什么。
- * 所以这里同时取两个来源：列表（窗口）与 /api/summary（全月）。
+ *   1. **月份说了两遍。** 原先台面上有一个 1.75rem 的大「十月」，
+ *      旁边紧挨着一个也写着「十月」的切换器。现在月份只在卷头条上印一次，
+ *      切换器只剩箭头 —— 控件不重复内容。
  *
- * 两个独立请求会带来更隐蔽的问题：屏幕上一度可以是
- * 「四月的抬头 + 四月的合计 + 三月的流水」。所以月份与它的两个载荷
- * 被绑成一个不可分离的单元 —— 任何一方没跟上就显示骨架，
- * 而不是一个自信的错数字。
+ *   2. **合计与概览页重复，而且不是小票的样子。** 原来台面上摊着
+ *      支出/收入/结余三栏数字，与概览页的月结小票完全重叠，
+ *      还长成一个网页小组件的样子，夹在一叠纸中间很割裂。
+ *      现在换成卷头条：只回答「这一卷是什么」——哪个月、共几笔。
+ *      **一个金额都不出现**，所以不可能和概览重复。
+ *
+ * ── 关于截断 ──
+ *
+ * 列表有上限，某个月记满 600 笔时只会显示 500 笔。这件事必须说出来，
+ * 否则用户会以为这个月只有 500 笔。提示就印在卷头条上 ——
+ * 它本来就是「这一卷是什么」的说明。
  */
 import { computed, ref, watch } from 'vue'
 import DayReceipt from '@/components/DayReceipt.vue'
 import MonthSwitcher from '@/components/MonthSwitcher.vue'
 import ReceiptPaper from '@/components/receipt/ReceiptPaper.vue'
+import ReceiptRule from '@/components/receipt/ReceiptRule.vue'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { openTxnSheetForEdit } from '@/composables/useTxnSheet'
 import { useResource } from '@/composables/useResource'
-import { monthKeyLabel, toMonthKey } from '@/lib/date'
-import { formatYuan } from '@/lib/money'
+import { monthName, toMonthKey } from '@/lib/date'
 import { queries } from '@/lib/queries'
 import { useLedgerStore } from '@/stores/ledger'
 
@@ -55,11 +60,24 @@ const current = computed(() =>
   page.data.value !== null && page.data.value.month === month.value ? page.data.value : null,
 )
 
-const totals = computed(() => current.value?.summary.totals ?? null)
 const loadingCurrent = computed(() => current.value === null && page.error.value === null)
 const atLimit = computed(() => current.value !== null && current.value.list.limit >= MAX_LIMIT)
 
-const year = computed(() => Number(month.value.slice(0, 4)))
+/** 卷头条上的期间：2026 年 10 月 */
+const periodLabel = computed(() => {
+  const [year, monthPart] = month.value.split('-')
+  return `${year} 年 ${monthName(Number(monthPart))}`
+})
+
+/** 卷头条上的说明。只有笔数，没有金额 —— 金额归概览页。 */
+const rollMeta = computed(() => {
+  const list = current.value?.list
+  if (!list) return null
+  if (list.hasMore) return `共 ${list.totalCount} 笔，当前显示最近 ${list.limit} 笔`
+  return `共 ${list.totalCount} 笔`
+})
+
+const code = computed(() => month.value.replace('-', ''))
 
 function reload(): void {
   void page.load()
@@ -94,45 +112,22 @@ function showMore(): void {
 
 <template>
   <div class="px-3 pt-4 pb-6">
-    <!-- ── 台面：抬头与控件 ───────────────────────────────────────────── -->
-    <header class="mb-3 px-2">
-      <div class="flex items-baseline justify-between gap-4">
-        <h1
-          class="font-mono text-[1.75rem] leading-none font-medium tracking-[0.06em] text-ink"
-        >
-          {{ monthKeyLabel(month) }}
-        </h1>
-        <div class="flex items-center gap-3">
-          <span class="num text-[0.8125rem] leading-none text-ink-faint">{{ year }}</span>
-          <MonthSwitcher v-model="month" />
-        </div>
-      </div>
-
-      <!-- 全月合计。三列等宽对齐，于是三个数能竖着对上各自的名字。 -->
-      <dl class="mt-3.5 grid grid-cols-3 gap-2 border-t border-ink/25 pt-2.5">
-        <div>
-          <dt class="machine">支出</dt>
-          <dd class="num mt-1 text-[0.875rem] leading-none text-ink">
-            {{ totals ? '\u2212' + formatYuan(totals.expenseCents) : '—' }}
-          </dd>
-        </div>
-        <div>
-          <dt class="machine">收入</dt>
-          <dd class="num mt-1 text-[0.875rem] leading-none text-ink">
-            {{ totals ? '+' + formatYuan(totals.incomeCents) : '—' }}
-          </dd>
-        </div>
-        <div class="text-right">
-          <dt class="machine">结余</dt>
-          <dd class="num mt-1 text-[0.875rem] leading-none font-medium text-ink">
-            {{ totals ? formatYuan(totals.balanceCents) : '—' }}
-          </dd>
-        </div>
-      </dl>
+    <!-- ── 台面：页面身份与控件 ──────────────────────────────────────── -->
+    <header class="mb-3 flex items-center justify-between gap-3 px-2">
+      <h1 class="font-mono text-[0.9375rem] leading-none font-medium tracking-[0.2em] text-ink">
+        流水
+      </h1>
+      <MonthSwitcher v-model="month" />
     </header>
 
-    <!-- ── 骨架：与真实票面同形，加载完成后不会整页跳动 ──────────────── -->
-    <div v-if="loadingCurrent" class="space-y-3" aria-busy="true">
+    <!-- 骨架：与真实版面同形，加载完成后整页不会跳动 -->
+    <template v-if="loadingCurrent">
+      <ReceiptPaper tear="bottom" class="mb-6">
+        <div class="flex flex-col items-center gap-2.5" aria-busy="true">
+          <Skeleton class="h-4 w-28" />
+          <Skeleton class="h-3 w-16" />
+        </div>
+      </ReceiptPaper>
       <ReceiptPaper>
         <div class="flex items-baseline justify-between gap-3">
           <Skeleton class="h-4 w-28" />
@@ -147,34 +142,38 @@ function showMore(): void {
         </div>
       </ReceiptPaper>
       <span class="sr-only">正在打印流水</span>
-    </div>
+    </template>
 
-    <div v-else-if="page.error.value" class="px-2 py-6">
-      <p class="text-[0.875rem] leading-relaxed text-ink">{{ page.error.value }}</p>
+    <!-- 失败：给出重试，而不是留一块空白，也不说「还没有账」这种假话 -->
+    <ReceiptPaper v-else-if="page.error.value">
+      <p class="alert text-[0.875rem] leading-relaxed">{{ page.error.value }}</p>
       <Button variant="outline" size="sm" class="mt-3" @click="reload">重新载入</Button>
-    </div>
-
-    <!-- ── 空票：这个月一张都没有 ────────────────────────────────────── -->
-    <ReceiptPaper v-else-if="current && current.list.totalCount === 0">
-      <p class="py-8 text-center text-[0.875rem] leading-relaxed text-ink-soft">
-        这个月还没有记过一笔
-      </p>
-      <p class="pb-2 text-center text-[0.6875rem] leading-relaxed text-ink-faint">
-        点下方中间的「记一笔」，第一笔就会出现在这里
-      </p>
     </ReceiptPaper>
 
     <template v-else-if="current">
-      <!-- 截断说明放在票之前：用户应该在看数字之前就知道它不完整。
-           这里能说「上面的合计是全月合计」是因为它确实来自 /api/summary。 -->
-      <div v-if="current.list.hasMore" class="mb-3 px-2">
-        <p class="machine leading-relaxed">
-          本月共 {{ current.list.totalCount }} 笔，当前显示最近
-          {{ current.list.limit }} 笔。上方合计为全月合计，不受此限制。
-        </p>
-      </div>
+      <!-- ── 卷头条 ──────────────────────────────────────────────────
+           这一卷票的起始：上沿是干净的切边（纸还没被撕），下沿才是齿。
+           它上面只有「哪个月、共几笔」，没有金额。 -->
+      <ReceiptPaper tear="bottom">
+        <div class="text-center">
+          <p class="num text-[0.9375rem] leading-none font-medium text-ink">{{ periodLabel }}</p>
+          <p v-if="rollMeta" class="machine mt-2 leading-none">{{ rollMeta }}</p>
+        </div>
+      </ReceiptPaper>
 
-      <div class="space-y-6">
+      <!-- 空票 -->
+      <ReceiptPaper v-if="current.list.totalCount === 0" class="mt-6">
+        <p class="py-8 text-center text-[0.875rem] leading-relaxed text-ink-soft">
+          这个月还没有记过一笔
+        </p>
+        <p class="pb-2 text-center text-[0.6875rem] leading-relaxed text-ink-faint">
+          点下方中间的「记一笔」，第一笔就会出现在这里
+        </p>
+      </ReceiptPaper>
+
+      <!-- 一天一张票。票与票之间的间距必须大于两侧齿高之和（2×5px），
+           否则相邻两张票的齿会叠在一起。 -->
+      <div v-else class="mt-6 space-y-6">
         <DayReceipt
           v-for="group in current.list.days"
           :key="group.date"
@@ -183,15 +182,20 @@ function showMore(): void {
         />
       </div>
 
-      <div v-if="current.list.hasMore" class="mt-3 px-2">
+      <div v-if="current.list.hasMore" class="mt-6 px-2">
         <Button v-if="!atLimit" variant="outline" class="w-full" @click="showMore">
           显示更多（当前上限 {{ current.list.limit }} 笔）
         </Button>
         <p v-else class="machine leading-relaxed">
-          单月最多显示 {{ MAX_LIMIT }} 笔。要看更早的记录请切换到上一个月；
-          上方的合计始终是全月合计。
+          单月最多显示 {{ MAX_LIMIT }} 笔。要看更早的记录请切换到上一个月。
         </p>
       </div>
     </template>
+
+    <!-- 卷尾：这一卷到这里的记号 -->
+    <div v-if="current && current.list.totalCount > 0" class="px-2 pt-6">
+      <ReceiptRule variant="perf" />
+      <p class="machine pt-3 text-center">{{ code }} 卷终</p>
+    </div>
   </div>
 </template>

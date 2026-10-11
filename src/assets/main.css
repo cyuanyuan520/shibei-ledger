@@ -39,10 +39,17 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  /* ---------- 纸与墨 ---------- */
-  --counter: #e9e9e9; /* 台面 —— 小票躺在它上面 */
-  --paper: #ffffff; /* 小票纸 */
-  --paper-sunk: #f4f4f4; /* 票面上的浅底（分组带、输入底） */
+  /* ── 纸与墨 ── */
+  --counter: #e8e8e8; /* 台面 —— 小票躺在它上面（中性灰，不偏色） */
+  /*
+   * 纸色刻意是**偏暖的白**，不是 #FFFFFF。
+   *
+   * 纯白压在灰台面上看起来像一块发光的屏幕像素，而不像纸。
+   * 暖白只偏了 1–2%，在白底上几乎看不出色相，但纸感立刻出来了。
+   * 对比度不受影响：与墨 20.1:1，与 ink-faint 5.0:1，仍过 AA。
+   */
+  --paper: #fcfaf6;
+  --paper-sunk: #f2efea; /* 票面上的浅底（分组带、输入底） */
 
   /* 不用纯 #000：纯黑压在纯白上在小屏上会产生光晕，
      笔画细的等宽数字尤其明显。20.6:1 已经远超需要的对比度。 */
@@ -50,8 +57,8 @@
   --ink-soft: #4a4a4a;
   --ink-faint: #6b6b6b;
 
-  --rule: #d6d6d6; /* 票面细线 */
-  --rule-soft: #ebebeb; /* 更轻的内部线 */
+  --rule: #d6d3ce; /* 票面细线 */
+  --rule-soft: #eae7e1; /* 更轻的内部线 */
   --perf: #ababab; /* 齿孔虚线的颜色 */
 
   /* ---------- 几何 ----------
@@ -61,8 +68,19 @@
   --radius-control: 6px;
   --radius-pill: 999px;
 
-  --tooth-w: 14px; /* 撕边一个齿的宽度 */
-  --tooth-h: 7px; /* 撕边齿的高度 */
+  /*
+   * 撕边一个齿的尺寸。
+   *
+   * ⚠ 宽高比必须保持 **2:1** —— 两枚 SVG 图案的 viewBox 是 14×7，
+   * 它们通过 background-size 缩放到这两个值。比例一致时缩放是均匀的；
+   * 比例一变三角就会被拉变形。数据 URI 里读不到 CSS 变量，
+   * 所以改这里时请顺带看一眼下面 .tear 里的两个 SVG。
+   *
+   * 从 14×7 收到 10×5：原来的齿太大了，看起来像「带锯齿的网页卡片」
+   * 而不像撕开的纸。真实小票的齿很细。
+   */
+  --tooth-w: 10px;
+  --tooth-h: 5px;
 
   /* ---------- shadcn-vue 语义层 ----------
      组件只认这些名字，于是组件库能和这套黑白体系共存。
@@ -238,70 +256,71 @@
     color: var(--ink-faint);
   }
 
-  /* ── 撕边 ────────────────────────────────────────────────────────────
+  /* ══ 撕边 ══════════════════════════════════════════════════════════
      小票上下的锯齿。票与票之间露出台面色。
 
-     ★ 实现方式：不裁纸，而是在纸外**画一条台面色带**，
+     ★ 实现：不裁纸，而是在纸外**画一条台面色带**，
        再把纸色的三角填进去。之所以能这么做，是因为台面是一层平色。
 
-       这样做而不是用 mask-image，有两个实际理由：
-         - 不用处理 mask 的浏览器差异与 mask-mode 的字形；
-         - 三角是**画出来的实色**，缩放时不会因为抗锯齿而出现灰边 ——
-           而灰色出现在一个承诺「纯黑白」的设计里格外显眼。
+       三角用 `conic-gradient` 而不是内联 SVG 图案 —— 后者有两个真实的毛病：
+         - 数据 URI 里读不到 CSS 变量，齿色必须**手写成硬编码的十六进制**。
+           纸色一改（比如从纯白改成暖白）齿色就与纸对不上了，
+           而这种色差很小、很难第一眼看出，却会让整张票看起来脏。
+         - 图案要写三遍（两遍上齿、一遍下齿），改一处就得记得改三处。
+       conic-gradient 能直接写 `var(--paper)`，齿色永远等于纸色。
 
-       代价：台面必须保持平色。如果将来给台面加纹理或渐变，
-       这里要换成 mask 方案。 */
-  .tear {
-    position: relative;
-  }
+     ★ 几何：`from 135deg at 50% 0%` 是一个从瓦片顶部中心向下张开的 90° 楔形。
+       在距中心 h 处它横向跨 −h..+h，于是底边宽 = 2×高 ——
+       所以瓦片的**宽高比必须是 2:1**（--tooth-w 是 --tooth-h 的两倍），
+       否则三角要么短一截要么被切掉。
 
+     ⚠ 代价：台面必须保持平色。给台面加纹理或渐变时这里要换成 mask 方案。 */
+
+  /* 上沿：齿朝上，底边贴在纸边上 */
   .tear::before,
-  .tear::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    height: var(--tooth-h);
-    background-color: var(--counter);
-    background-repeat: repeat-x;
-    background-size: var(--tooth-w) var(--tooth-h);
-    pointer-events: none;
-  }
-
-  /* 上边：三角朝上，底边贴着纸 */
-  .tear::before {
-    bottom: 100%;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='7'%3E%3Cpath d='M0 7L7 0L14 7Z' fill='%23fff'/%3E%3C/svg%3E");
-  }
-
-  /* 下边：三角朝下 */
-  .tear::after {
-    top: 100%;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='7'%3E%3Cpath d='M0 0L7 7L14 0Z' fill='%23fff'/%3E%3C/svg%3E");
-  }
-
-  /* 只贴上边或只贴下边（底部导航上沿之类的位置用得上） */
-  .tear-t::before,
-  .tear-t::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    height: var(--tooth-h);
-    pointer-events: none;
-  }
-
   .tear-t::before {
-    display: none;
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    height: var(--tooth-h);
+    background-color: var(--counter);
+    background-image: conic-gradient(
+      from 135deg at 50% 0%,
+      var(--paper) 0 90deg,
+      transparent 90deg
+    );
+    background-size: var(--tooth-w) var(--tooth-h);
+    background-repeat: repeat-x;
+    pointer-events: none;
   }
 
-  .tear-t::after {
-    bottom: 100%;
-    top: auto;
+  /* 下沿：齿朝下 */
+  .tear::after,
+  .tear-b::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    height: var(--tooth-h);
     background-color: var(--counter);
-    background-repeat: repeat-x;
+    background-image: conic-gradient(
+      from -45deg at 50% 100%,
+      var(--paper) 0 90deg,
+      transparent 90deg
+    );
     background-size: var(--tooth-w) var(--tooth-h);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='7'%3E%3Cpath d='M0 7L7 0L14 7Z' fill='%23fff'/%3E%3C/svg%3E");
+    background-repeat: repeat-x;
+    pointer-events: none;
+  }
+
+  /* 要让伪元素能定位，宿主要先有定位上下文 */
+  .tear,
+  .tear-t,
+  .tear-b {
+    position: relative;
   }
 
   /* ── 齿孔虚线 ────────────────────────────────────────────────────────
@@ -347,12 +366,22 @@
   }
 
   /* ── 票面骨架 ────────────────────────────────────────────────────────
-     一张小票：白纸、方角、上下撕边。
-     宽度刻意收窄 —— 真实小票是窄条的，而窄条让「一列数字」更容易被读完。 */
+     一张小票：纸、方角、上下撕边。
+     宽度刻意收窄 —— 真实小票是窄条的，而窄条让「一列数字」更容易被读完。
+
+     投影用 `filter: drop-shadow` 而不是 `box-shadow`：
+     票的轮廓是**锯齿**，而 box-shadow 只会按矩形盒子投影子，
+     会在齿边上露出一圈方影，把小票变成「带锯齿的卡片」。
+     drop-shadow 跟的是实际绘制出的 alpha 形状，所以影子沿着齿走。
+
+     只有两层而且很轻 —— 它的职责是让纸「离开台面一点点」，
+     不是把票变成一张带阴影的网页卡片。加厚就不再像纸了。 */
   .receipt {
     position: relative;
     background-color: var(--paper);
     border-radius: var(--radius-paper);
+    filter: drop-shadow(0 1px 1px rgb(10 10 10 / 0.07))
+      drop-shadow(0 4px 8px rgb(10 10 10 / 0.05));
   }
 
   .page-x {
@@ -398,11 +427,25 @@
   border-radius: 0;
   box-shadow: none;
   border-color: var(--ink);
+  background-color: var(--paper);
+}
+
+/* 浮层也带走齿边的那一圈影子（理由同 .receipt：box-shadow 会在齿边露出方影） */
+[data-slot='dialog-content'],
+[data-slot='alert-dialog-content'],
+[data-slot='sheet-content'] {
+  filter: drop-shadow(0 1px 1px rgb(10 10 10 / 0.08))
+    drop-shadow(0 6px 14px rgb(10 10 10 / 0.1));
 }
 
 /* 底部抽屉的上沿：一条锯齿撕边，而不是圆角加投影。
    这是整个设计里最重要的一个「用形制代替装饰」的地方 ——
-   「记一笔」面板看起来就是一张正在从打印机里吐出来的纸。 */
+   「记一笔」面板看起来就是一张正在从打印机里吐出来的纸。
+
+   图案用 conic-gradient，与 .tear 同一套几何（宽高比 2:1 的理由见那里）。
+   这么做而不是引 `.tear-t` 类：抽屉是 shadcn 拉来的组件，
+   不改它的文件才能真正保留它；撕边写在 data-slot 覆盖里，
+   与其余浮层调整放在一处。 */
 [data-slot='sheet-content'][data-side='bottom'] {
   border-top: none;
 }
@@ -415,9 +458,13 @@
   bottom: 100%;
   height: var(--tooth-h);
   background-color: var(--counter);
-  background-repeat: repeat-x;
+  background-image: conic-gradient(
+    from 135deg at 50% 0%,
+    var(--paper) 0 90deg,
+    transparent 90deg
+  );
   background-size: var(--tooth-w) var(--tooth-h);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='7'%3E%3Cpath d='M0 7L7 0L14 7Z' fill='%23fff'/%3E%3C/svg%3E");
+  background-repeat: repeat-x;
   pointer-events: none;
 }
 
