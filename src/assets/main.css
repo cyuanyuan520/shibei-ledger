@@ -314,6 +314,71 @@
   background-color: var(--rule);
 }
 
+/* 分类面板的组标题吸顶。
+   96 个分类滚起来很长，而一旦滚过组标题，用户就不知道自己在哪一组里了。
+   吸顶用底色而不是投影或边框来表达遮挡 —— 账簿里就只有一个纸色。 */
+[data-slot='command-group'] [data-slot='command-group-heading'] {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: var(--popover);
+  /* 标题下面补一条细分隔线，否则吸顶时它和下面的条目会粘连 */
+  box-shadow: inset 0 -1px 0 var(--rule-soft);
+}
+
+/* 分类条目的行高。
+   库默认 py-1.5 是为桌面鼠标设计的；在手机上 96 项需要更紧凑的扫描节奏，
+   但也不能小到点不中 —— py-2.5 的点击区约 40px，接近 iOS 的 44pt 下限。 */
+[data-slot='command-item'] {
+  min-height: 2.5rem;
+}
+
+/* 命令面板的空态与列表内边距 */
+[data-slot='command-list'] {
+  overscroll-behavior: contain;
+}
+
+/* ── 标签页 ────────────────────────────────────────────────────────────
+   库默认是一套「灰底 + 胶囊 + 柔和阴影」的分段控件（iOS 那种）。
+   在账簿里，标签页的角色是**索引标签**：一行文字，选中的那个下面压一道墨线。
+   所以底色、圆角、阴影全部去掉，只留位置状态。
+
+   库里还写了一句 `data-[state=active]:border-ink` 式的边框默认值，
+   它会把四条边一起上色 —— 结果就是选中的标签被描了一个方框，
+   而账簿里没有方框。所以这里连 border 一起接管。
+
+   写在无层级处（理由见本文件顶部说明），因此对所有用到 Tabs 的地方生效 ——
+   这是有意为之：这本账簿里的标签页只有这一种长相。 */
+[data-slot='tabs-list'] {
+  background-color: transparent;
+  border-radius: 0;
+  padding: 0;
+  gap: 1.25rem;
+  height: auto;
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+[data-slot='tabs-trigger'] {
+  flex: 0 0 auto;
+  height: auto;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 0 0 0.4375rem;
+  background-color: transparent;
+  color: var(--ink-faint);
+  font-weight: 400;
+  box-shadow: none;
+}
+
+[data-slot='tabs-trigger'][data-state='active'] {
+  border-bottom-color: var(--ink);
+  background-color: transparent;
+  color: var(--ink);
+  font-weight: 500;
+  box-shadow: none;
+}
+
 /* ==========================================================================
    路由切换：一页翻过去
    ========================================================================== */

@@ -24,6 +24,20 @@ export const useLedgerStore = defineStore('ledger', () => {
   const error = ref<string | null>(null)
   let loaded = false
 
+  /**
+   * 写操作修订号。
+   *
+   * 记一笔、改账户之后，已经挂在屏幕上的概览与流水必须重新拉数据。
+   * 用事件总线或让各个视图自己刷新都容易漏掉一处（而「漏掉一处」的表现是
+   * 用户记完一笔却发现列表没变，然后反复点击重试）。
+   * 统一成「写操作之后 touch()，视图 watch 它」——只有一条路径，不会漏。
+   */
+  const revision = ref(0)
+
+  function touch(): void {
+    revision.value += 1
+  }
+
   /** 按 id 查分类，供流水行显示「餐饮 › 午餐」 */
   const categoryById = computed(() => {
     const map = new Map<string, CategoryDto>()
@@ -97,11 +111,13 @@ export const useLedgerStore = defineStore('ledger', () => {
     netWorthCents,
     loading,
     error,
+    revision,
     categoryById,
     accountById,
     activeAccounts,
     ensure,
     refresh,
+    touch,
     reset,
   }
 })

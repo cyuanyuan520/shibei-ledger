@@ -7,6 +7,7 @@
  */
 import { RouterView } from 'vue-router'
 import AppNav from '@/components/AppNav.vue'
+import TxnSheet from '@/components/TxnSheet.vue'
 </script>
 
 <template>
@@ -15,5 +16,10 @@ import AppNav from '@/components/AppNav.vue'
       <RouterView />
     </main>
     <AppNav />
+
+    <!-- 记一笔面板常驻在外壳里而不是各页面里：
+         做成每页各挂一个的话，从概览跳到流水时面板会被卸载重建，
+         用户正在输入到一半的金额就没了。 -->
+    <TxnSheet />
   </div>
 </template>

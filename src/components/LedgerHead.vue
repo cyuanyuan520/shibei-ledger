@@ -7,6 +7,9 @@
  *
  * 传 title 时用文字替代月份 —— 设置页这类非月份页面也保持同一抬头形制，
  * 而不是退化成另一套导航栏。
+ *
+ * 右侧默认显示年份；传 aside 插槽可换成别的东西（流水页在那里放月份切换），
+ * 但抬头本身的形制不变。
  */
 import { computed } from 'vue'
 import { monthName } from '@/lib/date'
@@ -33,7 +36,9 @@ const yearLabel = computed(() => String(props.year ?? now.getFullYear()))
       >
         {{ heading }}
       </h1>
-      <span class="num text-[0.8125rem] leading-none text-ink-faint">{{ yearLabel }}</span>
+      <slot name="aside">
+        <span class="num text-[0.8125rem] leading-none text-ink-faint">{{ yearLabel }}</span>
+      </slot>
     </div>
     <div class="rule-t mt-3.5"></div>
   </header>

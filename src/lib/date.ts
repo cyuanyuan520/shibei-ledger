@@ -1,7 +1,13 @@
 /**
  * 日期与账簿抬头文案。
  * 账簿用中文数字记月份：八月，不是 8月。
+ *
+ * 纯日期的数学一律交给 @internationalized/date 的 CalendarDate ——
+ * 它没有时区、没有「时刻」的概念，正好是记账需要的语义。
+ * `new Date('2026-08-14')` 会按 UTC 解释纯日期串，在 UTC-5 的机器上
+ * 会变成 13 日，而这类错误只在跨时区部署时才暴露。
  */
+import { getLocalTimeZone, parseDate, today, type CalendarDate } from '@internationalized/date'
 
 const CHINESE_MONTHS = [
   '一月',
@@ -57,4 +63,80 @@ export function toMonthKey(date: Date): string {
 export function monthKeyLabel(monthKey: string): string {
   const month = Number.parseInt(monthKey.slice(5, 7), 10)
   return Number.isFinite(month) ? monthName(month) : monthKey
+}
+
+/**
+ * 把 'YYYY-MM-DD' 解析成日历对象。
+ *
+ * 不用 `new Date('2026-08-14')`：那条路径按 **UTC** 解释纯日期串，
+ * 在 UTC+8 会变成 8 月 14 日早上 8 点（还好），但在 UTC-5 会变成 13 日。
+ * 日历控件要的是「哪一天」这个纯概念，不是某个时刻。
+ */
+export function parseDateKey(key: string): CalendarDate {
+  return parseDate(key)
+}
+
+/** 日历对象 → 'YYYY-MM-DD' */
+export function calendarToDateKey(date: CalendarDate): string {
+  return date.toString()
+}
+
+/** 本地时区的今天，日历控件的默认值 */
+export function todayCalendarDate(): CalendarDate {
+  return today(getLocalTimeZone())
+}
+
+/**
+ * 人类读的日期：「今天」「昨天」「8月14日 周三」。
+ *
+ * 不用「2 天前」这类相对说法：记账时人回想的是「上周五那顿饭」，
+ * 而不是「7 天前」。「几天前」还得在脑子里做一次减法。
+ */
+export function friendlyDateKey(key: string, reference: Date = new Date()): string {
+  const todayKey = toDateKey(reference)
+
+  const yesterday = new Date(reference)
+  yesterday.setDate(yesterday.getDate() - 1)
+  const yesterdayKey = toDateKey(yesterday)
+
+  if (key === todayKey) return '今天'
+  if (key === yesterdayKey) return '昨天'
+
+  const [, month, day] = key.split('-').map(Number)
+  const date = new Date(reference)
+  date.setDate(1)
+  date.setMonth((month ?? 1) - 1)
+  date.setDate(day ?? 1)
+
+  return `${month}月${day}日 周${weekdayName(date)}`
+}
+
+/**
+ * 账簿日期栏用的短标签：14 → "14"
+ * 与 dayOfMonth 的区别是它直接吃 'YYYY-MM-DD'。
+ */
+export function dayOfDateKey(key: string): string {
+  return String(Number(key.slice(8, 10)))
+}
+
+/** 'YYYY-MM-DD' → 该日的星期名（日/一/…/六） */
+export function weekdayOfDateKey(key: string): string {
+  const [year, month, day] = key.split('-').map(Number)
+  return weekdayName(new Date(year ?? 2000, (month ?? 1) - 1, day ?? 1))
+}
+
+/** 在 'YYYY-MM-DD' 上加减天数，返回新的键 */
+export function shiftDateKey(key: string, days: number): string {
+  const [year, month, day] = key.split('-').map(Number)
+  const date = new Date(year ?? 2000, (month ?? 1) - 1, day ?? 1)
+  date.setDate(date.getDate() + days)
+  return toDateKey(date)
+}
+
+/** 'YYYY-MM' → 上一个 / 下一个月 */
+export function shiftMonthKey(monthKey: string, delta: number): string {
+  const [year, month] = monthKey.split('-').map(Number)
+  const date = new Date(year ?? 2000, (month ?? 1) - 1, 1)
+  date.setMonth(date.getMonth() + delta)
+  return toMonthKey(date)
 }
