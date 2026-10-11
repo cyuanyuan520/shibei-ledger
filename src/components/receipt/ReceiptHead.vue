@@ -11,6 +11,10 @@
  *   between  日票。左边日期、右边单号，一行读完。
  *            一天一张票，抬头不能占掉四行，否则票身会被挤到屏幕外面。
  *
+ * 字号用 18px 而不是随手的 17px：点阵字体只有在设计尺寸（12px）的整数倍下才锐利，
+ * 18px 在 2 倍屏上正好是 3×，点的大小严格一致。17px 会是 2.83×，
+ * 点在大 2 与小 3 个设备像素之间跳，抬头这种大字上看得出来。
+ *
  * 字距是这套设计里少数几个「没有信息量但必须有」的东西：
  * 小票的店名就是那样打的。它只出现在抬头这一处，别处不用 ——
  * 拉开字距如果到处都是，就不再是头牌了。
@@ -30,7 +34,7 @@ withDefaults(
 <template>
   <div v-if="align === 'center'" class="text-center">
     <h1
-      class="font-mono text-[1.0625rem] leading-none font-medium tracking-[0.32em] text-ink"
+      class="font-mono text-[1.125rem] leading-none font-medium tracking-[0.3em] text-ink"
       style="text-indent: 0.32em"
     >
       {{ title }}

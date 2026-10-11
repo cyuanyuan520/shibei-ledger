@@ -38,6 +38,47 @@
    这样 shadcn 组件里残留的 dark: 工具类不会因为手机开了深色模式而误触发。 */
 @custom-variant dark (&:is(.dark *));
 
+/**
+ * 小票点阵中文字体。
+ *
+ * 由 `npm run font` 从「缝合像素字体」子集化而来（OFL-1.1），
+ * 只含汉字与中文标点（3839 个字形，101 KB）。
+ *
+ * ── 为什么需要它 ──
+ *
+ * 热敏打印机的机械感来自四个物理事实：点阵、无抗锯齿、等宽、笔画无粗细变化。
+ * 屏幕上的中文无衬线（苹方 / 微软雅黑）恰好四个都不满足，
+ * 所以无论怎么排版都看起来「太精致」，不像打印出来的东西。
+ *
+ * ── 子集里刻意没有 ASCII ──
+ *
+ * 于是这个字体只提供汉字。数字与拉丁继续沿字体栈往下走，落回 IBM Plex Mono ——
+ * 那正是我们要的：金额的等宽对齐是这个设计的核心价值，
+ * 而点阵字体的数字明显偏细偏弱（对比过，见 scripts/build-font.mjs 的说明）。
+ *
+ * ⚠ OFL 要求衍生字体不得沿用保留字体名，所以这里叫 "Shibei Dot"。 */
+@font-face {
+  font-family: 'Shibei Dot';
+  src: url('./fonts/shibei-dot-12.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  /*
+   * 禁止合成加粗。
+   *
+   * 这是一个像素字体：字形就是一格一格的方点。浏览器合成加粗的做法是
+   * 把轮廓向四周拓一点，而那会把方点糊成圆角，恰好毁掉「机械感」本身。
+   * 热敏打印机也打不出半粗体 —— 它只有「烧」和「不烧」两种状态。
+   *
+   * 代价是设计里那些 font-medium 的中文会以 400 呈现。可以接受：
+   * 小票上的强调本来就靠字号与字距，不靠字重。
+   */
+  font-synthesis: none;
+  /* swap 而不是 block：先显示系统字体的文案，再换成点阵。
+     对一个记账应用来说，「晚一点变好看」好过「先什么都不显示」。
+     字体入库且被 HTTP 缓存后，后续访问不会再发生替换。 */
+  font-display: swap;
+}
+
 :root {
   /* ── 纸与墨 ── */
   --counter: #e8e8e8; /* 台面 —— 小票躺在它上面（中性灰，不偏色） */
@@ -162,24 +203,27 @@
   --radius-lg: var(--radius-control);
   --radius-xl: var(--radius-control);
 
-  /* 两套字体，分工与真实小票一致：
-       - 机器打出来的东西（数字、日期、编号、拉丁字母标签）走等宽。
-         热敏打印机的字模就是等宽的，而等宽让小数点跨行对齐 ——
-         这是「能竖着读成一列算术」的前提。
-       - 人写的店名与品名（中文）走系统中文无衬线。
-         真实中文小票上汉字与数字本来就来自两套字模，宽度也不一样。
-
-     ★ 等宽栈里**必须**把中文字体排在通用 `monospace` 之前。
-     踩过的坑：只写 'IBM Plex Mono', ..., monospace 时，
-     英文与数字都正常，而中文会一直往下回退到**浏览器默认的衬线体**
-     （Windows/Chrome 上是宋体）—— 于是刚从小票体系里去掉的衬线
-     又从后门回来了，而且各平台回退到不同字体，版面还不一致。
-     汉字在等宽上下文里应当用与正文同一套无衬线中文字，\n     这也正是真实小票的样子。 */
+  /*
+   * 两套字体，分工与真实小票一致：
+   *   - 汉字走点阵（'Shibei Dot'），那是热敏打印机的质感。
+   *   - 数字与拉丁走等宽（IBM Plex Mono）：等宽让小数点跨行对齐，
+   *     而「能竖着读成一列算术」是这个设计的全部价值。
+   *
+   * ★ 点阵字体必须排在两个栈的**最前面**。
+   *
+   *   踩过的坑：macOS / iOS 上的 `-apple-system` 本身就能渲染中文
+   *   （它映射到系统 UI 字体，而系统 UI 字体含 CJK）。
+   *   把点阵字体排在它后面时，中文永远不会走到点阵字体 ——
+   *   字体相当于没接上，而且**没有任何报错**，只是看起来「没生效」。
+   *
+   *   排在最前面之所以安全，是因为子集里刻意不含 ASCII：
+   *   汉字命中点阵（栈里只有它有），而数字/拉丁继续往下落到 Plex Mono。
+   */
   --font-mono:
-    'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'PingFang SC',
-    'HarmonyOS Sans SC', 'MiSans', 'Noto Sans SC', 'Microsoft YaHei', monospace;
+    'Shibei Dot', 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas,
+    'PingFang SC', 'HarmonyOS Sans SC', 'MiSans', 'Noto Sans SC', 'Microsoft YaHei', monospace;
   --font-sans:
-    -apple-system, BlinkMacSystemFont, 'PingFang SC', 'HarmonyOS Sans SC', 'MiSans',
+    'Shibei Dot', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'HarmonyOS Sans SC', 'MiSans',
     'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
 }
 
@@ -243,15 +287,20 @@
      小字号 + 拉开字距，是热敏打印机的字模观感。 */
   .machine {
     font-family: var(--font-mono);
-    font-size: 0.6875rem;
+    /* 12px —— 点阵字体的设计尺寸。见 .receipt-label 的说明。 */
+    font-size: 0.75rem;
     letter-spacing: 0.08em;
     color: var(--ink-faint);
   }
 
-  /* ── 票面分区标题 ──────────────────────────────────────────────────── */
+  /* ── 票面分区标题 ────────────────────────────────────────────────────
+     字号 12px 不是随手取的：点阵字体只有在**设计尺寸的整数倍**下才锐利，
+     而这份字体的设计尺寸是 12px。非整数倍时像素会被拉成小数个设备像素，
+     结果是灰蒙蒙的一片 —— 恰好毁掉「机械感」。
+     实测 11px 就已明显发虚（对比过 12/15/18/24 的字号阶梯）。 */
   .receipt-label {
     font-family: var(--font-mono);
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     letter-spacing: 0.16em;
     color: var(--ink-faint);
   }

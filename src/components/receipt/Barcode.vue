@@ -58,6 +58,6 @@ const bars = computed(() => barsFor(props.value))
         :style="{ width: `${width}px` }"
       ></span>
     </div>
-    <span class="num mt-1.5 text-[0.625rem] tracking-[0.2em] text-ink-faint">{{ value }}</span>
+    <span class="num mt-1.5 text-[0.75rem] tracking-[0.2em] text-ink-faint">{{ value }}</span>
   </div>
 </template>

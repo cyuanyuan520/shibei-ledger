@@ -59,7 +59,7 @@ const isCurrentMonth = computed(() => props.modelValue === toMonthKey(new Date()
     <button
       v-if="!isCurrentMonth"
       type="button"
-      class="px-0.5 text-[0.6875rem] text-ink underline decoration-dotted underline-offset-2"
+      class="px-0.5 text-[0.75rem] text-ink underline decoration-dotted underline-offset-2"
       @click="emit('update:modelValue', toMonthKey(new Date()))"
     >
       本月

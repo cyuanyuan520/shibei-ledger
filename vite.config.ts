@@ -24,9 +24,13 @@ export default defineConfig({
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: PWA_MANIFEST,
       workbox: {
-        // 只预缓存应用外壳。字体刻意排除在外：中文衬线体有上百个 unicode-range
-        // 分片，全量预缓存会在首次安装时产生几十 MB 下载，交给 HTTP 缓存按需取即可。
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+        // 只预缓存应用外壳，加上那一个小票字体。
+        //
+        // 字体以前是排除在外的，因为宋体有上百个 unicode-range 分片，
+        // 全量预缓存会在首次安装时产生几十 MB 下载。
+        // 现在只有一个子集化的点阵字体（104KB），理由不再成立 ——
+        // 而它对这本账簿的观感是决定性的，离线时丢掉它会直接变成另一套字体。
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,woff2}'],
         navigateFallback: '/index.html',
         // 账目数据绝不能进缓存：私人账本经不起「看到过期数字」
         navigateFallbackDenylist: [/^\/api\//],

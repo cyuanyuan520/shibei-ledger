@@ -94,7 +94,7 @@ const detail = computed(() => {
       </span>
     </div>
 
-    <p v-if="detail" class="mt-0.5 truncate text-[0.6875rem] leading-snug text-ink-faint">
+    <p v-if="detail" class="mt-0.5 truncate text-[0.75rem] leading-snug text-ink-faint">
       {{ detail }}
     </p>
   </div>

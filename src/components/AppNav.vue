@@ -39,7 +39,7 @@ const right = [
           exact-active-class="border-paper text-paper"
         >
           <component :is="item.icon" :size="19" :stroke-width="1.75" aria-hidden="true" />
-          <span class="text-[0.6875rem] leading-none">{{ item.label }}</span>
+          <span class="text-[0.75rem] leading-none">{{ item.label }}</span>
         </RouterLink>
       </li>
 
@@ -50,7 +50,7 @@ const right = [
           @click="openTxnSheet"
         >
           <Plus :size="20" :stroke-width="2.25" aria-hidden="true" />
-          <span class="text-[0.6875rem] leading-none font-medium">记一笔</span>
+          <span class="text-[0.75rem] leading-none font-medium">记一笔</span>
         </button>
       </li>
 
@@ -61,7 +61,7 @@ const right = [
           exact-active-class="border-paper text-paper"
         >
           <component :is="item.icon" :size="19" :stroke-width="1.75" aria-hidden="true" />
-          <span class="text-[0.6875rem] leading-none">{{ item.label }}</span>
+          <span class="text-[0.75rem] leading-none">{{ item.label }}</span>
         </RouterLink>
       </li>
     </ul>

@@ -106,14 +106,14 @@ const dayIncome = computed(() => props.group.incomeCents)
           -->
           <template v-else>
             <ReceiptTotal label="日计" :amount-cents="0" sign="none" />
-            <p class="mt-1.5 text-right text-[0.6875rem] leading-snug text-ink-faint">
+            <p class="mt-1.5 text-right text-[0.75rem] leading-snug text-ink-faint">
               本日只有转账，不计入收支
             </p>
           </template>
         </div>
       </template>
 
-      <p v-else class="pt-3 pb-1 text-[0.6875rem] leading-relaxed text-ink-faint">
+      <p v-else class="pt-3 pb-1 text-[0.75rem] leading-relaxed text-ink-faint">
         这一天的记录未全部显示，因此不结算日计。
       </p>
     </div>

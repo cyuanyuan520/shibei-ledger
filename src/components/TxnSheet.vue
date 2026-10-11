@@ -373,7 +373,7 @@ async function remove(): Promise<void> {
 
         <p v-else class="pb-2 font-mono text-[0.875rem] tracking-wide text-ink">
           修改{{ KINDS.find((k) => k.value === kind)?.label }}
-          <span class="ml-2 text-[0.6875rem] tracking-normal text-ink-faint">不可改类型</span>
+          <span class="ml-2 text-[0.75rem] tracking-normal text-ink-faint">不可改类型</span>
         </p>
       </SheetHeader>
 
@@ -508,7 +508,7 @@ async function remove(): Promise<void> {
 
       <p
         v-if="blockedReason && !saving"
-        class="flex items-center gap-1.5 px-5 pb-3 text-[0.6875rem] text-ink-faint"
+        class="flex items-center gap-1.5 px-5 pb-3 text-[0.75rem] text-ink-faint"
       >
         <AlarmClock :size="12" :stroke-width="1.6" aria-hidden="true" />
         {{ blockedReason }}

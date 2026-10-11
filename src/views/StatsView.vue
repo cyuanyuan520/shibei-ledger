@@ -32,7 +32,7 @@ import ReceiptRule from '@/components/receipt/ReceiptRule.vue'
         还没有可以统计的账目
       </p>
 
-      <p class="pb-2 text-center text-[0.6875rem] leading-relaxed text-ink-faint">
+      <p class="pb-2 text-center text-[0.75rem] leading-relaxed text-ink-faint">
         记过几笔之后，这里会按月列出分类占比与走势
       </p>
 

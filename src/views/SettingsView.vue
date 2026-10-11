@@ -215,9 +215,9 @@ async function logout(): Promise<void> {
                 :class="account.archived ? 'text-ink-faint' : 'text-ink'"
               >
                 {{ account.name }}
-                <span v-if="account.archived" class="ml-1.5 text-[0.6875rem]">已归档</span>
+                <span v-if="account.archived" class="ml-1.5 text-[0.75rem]">已归档</span>
               </span>
-              <span class="mt-0.5 block text-[0.6875rem] text-ink-faint">
+              <span class="mt-0.5 block text-[0.75rem] text-ink-faint">
                 {{ ACCOUNT_KIND_LABELS[account.kind] }}
                 <template v-if="!account.includeInNetWorth"> · 不计入净资产</template>
                 <template v-if="account.transactionCount > 0">
@@ -235,7 +235,7 @@ async function logout(): Promise<void> {
         </div>
 
         <div class="px-5 pt-2 pb-4">
-          <p class="text-[0.6875rem] leading-relaxed text-ink-faint">
+          <p class="text-[0.75rem] leading-relaxed text-ink-faint">
             账户余额由流水推导，不需要手工维护。
             <template v-if="ledger.netWorthCents !== 0">
               当前净资产
@@ -299,7 +299,7 @@ async function logout(): Promise<void> {
                         aria-hidden="true"
                       />
                       <span class="truncate text-[0.9375rem] text-ink">{{ node.name }}</span>
-                      <span class="num shrink-0 text-[0.6875rem] text-ink-faint">
+                      <span class="num shrink-0 text-[0.75rem] text-ink-faint">
                         {{ node.children.length }}
                       </span>
                     </button>
@@ -321,7 +321,7 @@ async function logout(): Promise<void> {
                         @click="editCategory(child.id)"
                       >
                         <span class="truncate">{{ child.name }}</span>
-                        <span v-if="child.isSystem" class="ml-2 text-[0.625rem] text-ink-faint">
+                        <span v-if="child.isSystem" class="ml-2 text-[0.75rem] text-ink-faint">
                           内置
                         </span>
                       </button>
@@ -344,7 +344,7 @@ async function logout(): Promise<void> {
         </div>
 
         <div class="px-5 pt-3 pb-4">
-          <p class="text-[0.6875rem] leading-relaxed text-ink-faint">
+          <p class="text-[0.75rem] leading-relaxed text-ink-faint">
             分类只有两级，图标只属于一级。内置分类可以改名、可以归档，
             改名不会让它复活成两条。
           </p>
@@ -402,7 +402,7 @@ async function logout(): Promise<void> {
             </p>
             <p
               v-if="health.missingEnvVars.length > 0"
-              class="num mt-1.5 text-[0.6875rem] leading-relaxed text-ink-soft"
+              class="num mt-1.5 text-[0.75rem] leading-relaxed text-ink-soft"
             >
               {{ health.missingEnvVars.join('、') }}
             </p>
@@ -415,7 +415,7 @@ async function logout(): Promise<void> {
               以及连接串末尾是否保留 <span class="num">sslmode=require</span>。
             </p>
 
-            <p v-else class="text-[0.6875rem] leading-relaxed text-ink-faint">
+            <p v-else class="text-[0.75rem] leading-relaxed text-ink-faint">
               数据库连通、环境变量齐全，这本账簿可以正常使用。
             </p>
           </div>
@@ -463,7 +463,7 @@ async function logout(): Promise<void> {
           <ReceiptRule variant="perf" />
         </div>
 
-        <p class="pt-3 text-center text-[0.6875rem] leading-relaxed text-ink-faint">
+        <p class="pt-3 text-center text-[0.75rem] leading-relaxed text-ink-faint">
           账目只存放在你自己的数据库里
         </p>
 

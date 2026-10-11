@@ -166,7 +166,7 @@ function showMore(): void {
         <p class="py-8 text-center text-[0.875rem] leading-relaxed text-ink-soft">
           这个月还没有记过一笔
         </p>
-        <p class="pb-2 text-center text-[0.6875rem] leading-relaxed text-ink-faint">
+        <p class="pb-2 text-center text-[0.75rem] leading-relaxed text-ink-faint">
           点下方中间的「记一笔」，第一笔就会出现在这里
         </p>
       </ReceiptPaper>
