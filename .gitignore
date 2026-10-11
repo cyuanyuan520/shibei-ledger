@@ -1,0 +1,45 @@
+# 依赖
+node_modules
+.pnp
+.pnp.js
+
+# 构建产物
+dist
+dist-ssr
+*.local
+
+# 环境变量（绝不入库）
+.env
+.env.*
+!.env.example
+
+# Vercel / Neon 本地状态
+.vercel
+.neon
+.neon-kit
+neon.ts.bak
+
+# 日志
+logs
+*.log
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# 编辑器 / 系统
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+Thumbs.db
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# TypeScript
+*.tsbuildinfo
+
+# Deepwork 工作流状态（代理过程记录，非交付物）
+.slim/deepwork/

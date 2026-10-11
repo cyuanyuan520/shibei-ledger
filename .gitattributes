@@ -1,0 +1,19 @@
+# 统一换行符：仓库内存 LF。
+#
+# 本项目在 Windows 上开发、部署到 Linux（Vercel）。若不统一，Windows 检出的
+# CRLF 会进到仓库，让贡献者的 diff 里每个文件都显示为全量修改，噪声盖过真实改动。
+# 显式写 eol=lf（而不是只用 text=auto）是为了让检出也保持 LF，
+# 避免「本地是 CRLF、线上是 LF」这类只在一边复现的怪问题。
+* text=auto eol=lf
+
+# 二进制资源不做任何换行转换
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.webp binary
+
+# 锁文件与生成物在 diff 里没有阅读价值
+package-lock.json linguist-generated=true -diff
