@@ -17,6 +17,8 @@ export interface ApiRequest extends IncomingMessage {
   query?: Record<string, string | string[] | undefined>
   body?: unknown
   cookies?: Record<string, string | undefined>
+  /** 动态路由参数。与 query 分开保存，避免 ?id= 劫持路径里的 id。 */
+  params?: Record<string, string | undefined>
 }
 
 export type ApiResponse = ServerResponse
@@ -48,6 +50,29 @@ export function json(res: ApiResponse, status: number, payload: unknown): void {
   res.end(body)
 }
 
+/**
+ * 读取动态路由参数。
+ *
+ * 与 req.query 分开：查询串里也能写 `?id=`，如果两者共用一个袋子，
+ * `DELETE /api/transactions/<真实id>?id=<另一个id>` 会删掉 URL 里的那一条 ——
+ * 而且 Vercel 与本地运行时的合并优先级并不一致，属于典型的「本地过、线上挂」。
+ */
+export function queryParam(
+  req: {
+    params?: Record<string, string | undefined>
+    query?: Record<string, string | string[] | undefined>
+  },
+  key: string,
+): string | undefined {
+  const fromParams = req.params?.[key]
+  if (typeof fromParams === 'string' && fromParams !== '') return fromParams
+
+  // 兼容运行时未注入 params 的情况（例如直接调处理函数的测试）
+  const raw = req.query?.[key]
+  if (raw === undefined) return undefined
+  return Array.isArray(raw) ? raw[0] : raw
+}
+
 /** 读取单值查询参数；数组形式取第一个 */
 export function queryValue(req: ApiRequest, key: string): string | undefined {
   const raw = req.query?.[key]
@@ -57,12 +82,33 @@ export function queryValue(req: ApiRequest, key: string): string | undefined {
 
 /** 读取并校验请求体；失败抛 400，且只暴露安全的字段路径信息 */
 export function parseBody<T>(req: ApiRequest, schema: ZodType<T>): T {
-  const result = schema.safeParse(req.body ?? {})
+  return validate(schema, req.body ?? {}, '请求体')
+}
+
+/**
+ * 读取并校验查询参数。
+ *
+ * 注意 req.query 里在本地运行时也可能出现动态路由参数（dev-api 为兼容已同时注入两者），
+ * 所以 schema 不能写成 strict。默认的非 strict 对象会忽略未知字段，正是这里需要的。
+ */
+export function parseQuery<T>(req: ApiRequest, schema: ZodType<T>): T {
+  return validate(schema, req.query ?? {}, '查询参数')
+}
+
+/**
+ * 共用的校验入口。
+ *
+ * 存在的理由很具体：直接写 `schema.parse(x)` 时，ZodError 不是 ApiError，
+ * 会被 route() 的错误边界当成「未预期异常」而返回 500 —— 参数写错本该是 400。
+ * 一个只在运行时才暴露的状态码错误，值得用一个函数彻底堵住。
+ */
+function validate<T>(schema: ZodType<T>, input: unknown, label: string): T {
+  const result = schema.safeParse(input)
   if (result.success) return result.data
 
   const issue = result.error.issues[0]
-  const where = issue?.path.length ? issue.path.join('.') : '请求体'
-  throw new ApiError(400, `${where}: ${issue?.message ?? '参数不合法'}`, 'invalid_body')
+  const where = issue?.path.length ? issue.path.join('.') : label
+  throw new ApiError(400, `${where}: ${issue?.message ?? '参数不合法'}`, 'invalid_input')
 }
 
 /**

@@ -11,6 +11,7 @@
  *   - `sameOrigin` 默认为 true。对没有 Origin 头的请求（GET、非浏览器客户端）
  *     自动放行，所以不会妨碍正常使用。
  */
+import { isCheckViolation, isReferenceViolation, isUniqueViolation, pgErrorCode } from './db.ts'
 import { requireSession } from './auth.ts'
 import {
   ApiError,
@@ -26,6 +27,8 @@ export {
   assertSameOrigin,
   json,
   parseBody,
+  parseQuery,
+  queryParam,
   queryValue,
 } from './http.ts'
 export type { ApiRequest, ApiResponse, Handler, HttpMethod } from './http.ts'
@@ -59,10 +62,24 @@ export function route(
 
       await handler(req, res)
     } catch (err) {
-      if (res.writableEnded) return
+      // 已经写出部分响应时，只能把它结束掉。
+      // 不处理的话请求会挂到网关超时 —— 用户看到的是转圈，不是报错。
+      if (res.headersSent) {
+        if (!res.writableEnded) res.end()
+        return
+      }
 
       if (err instanceof ApiError) {
         json(res, err.status, { error: err.message, code: err.code })
+        return
+      }
+
+      // 数据库约束违例是「可预期的业务错误」，不是 500。
+      // 收口在这里而不是每个接口各写一遍 —— 上一轮就是因此有六处返回了 500。
+      const mapped = mapDatabaseError(err, method)
+      if (mapped) {
+        console.error('[api] 数据库约束拦下了一次写入:', pgErrorCode(err), '-', err)
+        json(res, mapped.status, { error: mapped.message, code: mapped.code })
         return
       }
 
@@ -71,4 +88,45 @@ export function route(
       json(res, 500, { error: '服务器内部错误', code: 'internal_error' })
     }
   }
+}
+
+interface MappedError {
+  status: number
+  message: string
+  code: string
+}
+
+/**
+ * 把 Postgres 约束违例翻译成合适的 HTTP 状态。
+ *
+ * 唯一约束没法按语义细分（不同表的冲突含义不同），所以给出通用但准确的说法；
+ * 其余映射都依赖方法，因为同一个 SQLSTATE 在不同动作下含义相反 ——
+ * `23503` 在 DELETE 时是「还被引用着」（409），在 POST/PATCH 时是
+ * 「指定的关联行不存在」（400），不能一概而论。
+ */
+function mapDatabaseError(err: unknown, method: HttpMethod): MappedError | null {
+  if (isUniqueViolation(err)) {
+    return { status: 409, message: '和已有数据冲突了，请检查是否重复。', code: 'conflict' }
+  }
+
+  const referencesBlocking =
+    isReferenceViolation(err) || pgErrorCode(err) === '23001'
+
+  if (referencesBlocking && method === 'DELETE') {
+    return {
+      status: 409,
+      message: '还有其它数据在引用它，不能删除。可以改为归档。',
+      code: 'in_use',
+    }
+  }
+
+  if (pgErrorCode(err) === '23503' || isCheckViolation(err)) {
+    return {
+      status: 400,
+      message: '数据不符合约束，请检查填写的内容。',
+      code: 'invalid_input',
+    }
+  }
+
+  return null
 }
