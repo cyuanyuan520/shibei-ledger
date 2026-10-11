@@ -10,6 +10,7 @@ import type { CategoryKind } from '../../shared/domain.ts'
 import { and, eq, isNull } from 'drizzle-orm'
 import { categories } from '../../db/schema.ts'
 import { db, isUniqueViolation, sql } from '../_lib/db.ts'
+import { categoryDtoFrom, loadCategory } from '../_lib/queries.ts'
 import { ApiError, json, parseBody, route } from '../_lib/route.ts'
 import { categoryCreateSchema } from '../_lib/validators.ts'
 
@@ -20,16 +21,9 @@ export async function loadAllCategories(): Promise<CategoryDto[]> {
     .where(isNull(categories.archivedAt))
     .orderBy(categories.sortOrder, categories.createdAt)
 
-  return rows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    kind: row.kind,
-    parentId: row.parentId,
-    icon: row.icon,
-    sortOrder: row.sortOrder,
-    isSystem: row.isSystem,
-    archived: row.archivedAt !== null,
-  }))
+  // 映射器在 _lib/queries.ts，与 loadCategory 放在一起：
+  // 同一个形状要在列表与写操作后回读两处出现。
+  return rows.map(categoryDtoFrom)
 }
 
 /**
@@ -163,6 +157,9 @@ export default route({
         throw err
       })
 
-    json(res, 201, { id: created?.id ?? null })
+    // 与账户、流水一致：所有写操作都返回被改动的那个资源。
+    // 这里曾经只返回 { id }，而前端把返回类型声明成了 { category: CategoryDto } ——
+    // 类型断言是编译期的，拦不住这种「声明与实现不一致」，只在运行时表现为 undefined。
+    json(res, 201, { category: created ? await loadCategory(created.id) : null })
   },
 })

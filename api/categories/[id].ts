@@ -8,6 +8,7 @@
 import { and, eq, isNull } from 'drizzle-orm'
 import { categories } from '../../db/schema.ts'
 import { db, sql } from '../_lib/db.ts'
+import { loadCategory } from '../_lib/queries.ts'
 import { ApiError, json, parseBody, route } from '../_lib/route.ts'
 import { categoryUpdateSchema, pathId } from '../_lib/validators.ts'
 
@@ -91,7 +92,7 @@ export default route({
       await db().update(categories).set(patch).where(eq(categories.id, id))
     }
 
-    json(res, 200, { ok: true })
+    json(res, 200, { category: await loadCategory(id) })
   },
 
   DELETE: async (req, res) => {

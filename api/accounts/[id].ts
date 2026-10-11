@@ -8,6 +8,7 @@
 import { eq } from 'drizzle-orm'
 import { accounts } from '../../db/schema.ts'
 import { db, isReferenceViolation } from '../_lib/db.ts'
+import { loadAccount } from '../_lib/queries.ts'
 import { ApiError, json, parseBody, route } from '../_lib/route.ts'
 import { accountUpdateSchema, pathId } from '../_lib/validators.ts'
 
@@ -37,7 +38,11 @@ export default route({
     if (input.archived !== undefined) patch.archivedAt = input.archived ? new Date() : null
 
     await db().update(accounts).set(patch).where(eq(accounts.id, id))
-    json(res, 200, { ok: true })
+
+    // 回读整个资源而不是回一句 { ok: true }。
+    // 客户端据此直接更新本地列表，而不需要为一个改名再拉一次全量列表 ——
+    // 更重要的是：只有回读才能让「服务端实际存下来的是什么」成为客户端的真相。
+    json(res, 200, { account: await loadAccount(id) })
   },
 
   DELETE: async (req, res) => {

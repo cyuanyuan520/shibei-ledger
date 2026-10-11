@@ -11,9 +11,12 @@
 import { and, desc, eq, gte, lte, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { accounts, categories, transactions } from '../../db/schema.ts'
-import type { TransactionDto } from '../../shared/contracts.ts'
-import type { TransactionKind } from '../../shared/domain.ts'
-import { db } from './db.ts'
+import type { AccountDto, CategoryDto, TransactionDto } from '../../shared/contracts.ts'
+import type { AccountKind, TransactionKind } from '../../shared/domain.ts'
+// 注意别与 drizzle-orm 的 sql 标签模板重名：那是构造 SQL 片段的，
+// 这是拿 neon 客户端的。两者用途完全不同，混起来会得到很难懂的报错。
+import { db, sql as neonSql } from './db.ts'
+import { toCents } from './money.ts'
 
 const parentCategory = alias(categories, 'parent_category')
 const toAccount = alias(accounts, 'to_account')
@@ -171,4 +174,113 @@ export const KIND_LABELS: Record<TransactionKind, string> = {
   expense: '支出',
   income: '收入',
   transfer: '转账',
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 账户与分类的回读
+// ─────────────────────────────────────────────────────────────────────────────
+//
+// 放在这里的原因与流水一样：同一个 DTO 形状要在「列表」「新建后回读」
+// 「修改后回读」三处出现。各写一份的结果一定是三处慢慢长得不一样，
+// 而客户端的类型声明只是一句断言 —— 它挡不住这种偏差，
+// 偏差只在运行时表现为「某个字段是 undefined」。
+//
+// 这两个函数服务的是一条契约：**所有写操作都返回被改动的那个资源**。
+// 曾经不是这样：POST /api/categories 只返回 { id }，
+// 两个 PATCH 返回 { ok: true }，而前端把它们的返回类型声明成了
+// { category: CategoryDto } / { account: AccountDto }。
+// 三处不一致，且没有任何东西会拦住它 —— 于是就有了下面这一段。
+
+export interface RawAccountRow {
+  id: string
+  name: string
+  kind: string
+  icon: string
+  initial_balance_cents: string | number
+  balance_cents: string | number | null
+  include_in_net_worth: boolean
+  sort_order: number
+  archived_at: Date | string | null
+  txn_count: string | number
+}
+
+export function accountDtoFrom(row: RawAccountRow): AccountDto {
+  return {
+    id: String(row.id),
+    name: String(row.name),
+    kind: row.kind as AccountKind,
+    icon: String(row.icon),
+    initialBalanceCents: toCents(row.initial_balance_cents),
+    balanceCents: toCents(row.balance_cents),
+    includeInNetWorth: Boolean(row.include_in_net_worth),
+    sortOrder: Number(row.sort_order),
+    archived: row.archived_at !== null,
+    transactionCount: Number(row.txn_count),
+  }
+}
+
+/**
+ * 读回单个账户，带推导出来的余额。
+ *
+ * 余额的算法必须与列表完全一致 —— 所以这里复制的是同一条 SQL，
+ * 只多一个 where。两处算法分叉的话，用户在设置页看到的余额
+ * 会和记账时看到的不一样，而两个数字都「看起来对」。
+ */
+export async function loadAccount(id: string): Promise<AccountDto | null> {
+  const rows = (await neonSql()`
+    select
+      a.id,
+      a.name,
+      a.kind,
+      a.icon,
+      a.initial_balance_cents,
+      a.include_in_net_worth,
+      a.sort_order,
+      a.archived_at,
+      a.initial_balance_cents + coalesce(sum(
+        case
+          when t.kind = 'income'   and t.account_id    = a.id then  t.amount_cents
+          when t.kind = 'expense'  and t.account_id    = a.id then -t.amount_cents
+          when t.kind = 'transfer' and t.to_account_id = a.id then  t.amount_cents
+          when t.kind = 'transfer' and t.account_id    = a.id then -t.amount_cents
+          else 0
+        end
+      ), 0) as balance_cents,
+      count(t.id) as txn_count
+    from accounts a
+    left join transactions t on (t.account_id = a.id or t.to_account_id = a.id)
+    where a.id = ${id}
+    group by a.id
+  `) as unknown as RawAccountRow[]
+
+  const row = rows[0]
+  return row ? accountDtoFrom(row) : null
+}
+
+type CategoryRow = typeof categories.$inferSelect
+
+export function categoryDtoFrom(row: CategoryRow): CategoryDto {
+  return {
+    id: row.id,
+    name: row.name,
+    kind: row.kind,
+    parentId: row.parentId,
+    icon: row.icon,
+    sortOrder: row.sortOrder,
+    isSystem: row.isSystem,
+    archived: row.archivedAt !== null,
+  }
+}
+
+/**
+ * 读回单个分类。
+ *
+ * 刻意**不带** archived 过滤（列表带了）：刚归档完的分类如果读不回来，
+ * 这个函数就会在成功路径上返回 null，而调用方只能把它写成 404 ——
+ * 于是「归档成功」对客户端表现为「这个东西不存在」。
+ */
+export async function loadCategory(id: string): Promise<CategoryDto | null> {
+  const rows = await db().select().from(categories).where(eq(categories.id, id)).limit(1)
+  const row = rows[0]
+  return row ? categoryDtoFrom(row) : null
 }

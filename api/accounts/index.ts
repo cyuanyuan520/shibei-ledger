@@ -7,9 +7,8 @@
  * txn_account_idx 索引撑住性能（个人账簿的流水量级下，这条聚合是微秒级）。
  */
 import type { AccountDto, AccountsResponse } from '../../shared/contracts.ts'
-import type { AccountKind } from '../../shared/domain.ts'
 import { db, sql } from '../_lib/db.ts'
-import { toCents } from '../_lib/money.ts'
+import { accountDtoFrom, loadAccount } from '../_lib/queries.ts'
 import { json, parseBody, route } from '../_lib/route.ts'
 import { accountCreateSchema } from '../_lib/validators.ts'
 import { accounts } from '../../db/schema.ts'
@@ -27,20 +26,11 @@ interface RawAccountRow {
   txn_count: string | number
 }
 
-function toDto(row: RawAccountRow): AccountDto {
-  return {
-    id: String(row.id),
-    name: String(row.name),
-    kind: row.kind as AccountKind,
-    icon: String(row.icon),
-    initialBalanceCents: toCents(row.initial_balance_cents),
-    balanceCents: toCents(row.balance_cents),
-    includeInNetWorth: Boolean(row.include_in_net_worth),
-    sortOrder: Number(row.sort_order),
-    archived: row.archived_at !== null,
-    transactionCount: Number(row.txn_count),
-  }
-}
+/**
+ * 账户行 → DTO 的映射器在 _lib/queries.ts（与 loadAccount 放在一起）：
+ * 同一个形状要在「列表」与「写操作后回读」两处出现，
+ * 各写一份的结果是三处慢慢长得不一样。
+ */
 
 /**
  * 一条 SQL 算完所有账户的余额。
@@ -76,7 +66,7 @@ async function listAccounts(): Promise<AccountDto[]> {
     order by (a.archived_at is not null), a.sort_order, a.created_at
   `) as unknown as RawAccountRow[]
 
-  return rows.map(toDto)
+  return rows.map(accountDtoFrom)
 }
 
 export default route({
@@ -110,8 +100,9 @@ export default route({
       })
       .returning({ id: accounts.id })
 
-    const list = await listAccounts()
-    const created0 = list.find((a) => a.id === created?.id)
-    json(res, 201, { account: created0 ?? null })
+    // 只读回刚建的那一个，而不是把全部账户的余额再算一遍再 find。
+    // 原先那种写法在账户变多以后会变成一次越来越慢的无用聚合，
+    // 而它花掉的这段时间全在用户点完「添加」之后的等待里。
+    json(res, 201, { account: created ? await loadAccount(created.id) : null })
   },
 })
