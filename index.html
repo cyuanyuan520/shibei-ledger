@@ -8,7 +8,7 @@
     />
     <title>拾贝记账</title>
     <meta name="description" content="拾贝记账 —— 开源、个人自部署的记账应用" />
-    <meta name="theme-color" content="#EFEDE7" />
+    <meta name="theme-color" content="#E8E8E8" />
     <meta name="color-scheme" content="light" />
 
     <!-- 添加到手机主屏 -->
@@ -22,7 +22,121 @@
     <meta name="format-detection" content="telephone=no" />
   </head>
   <body>
-    <div id="app"></div>
+    <!--
+      首屏占位。
+
+      ★ 这一段存在的理由是一个真实的时间窗口：
+
+      应用启动时要先问一次会话是否有效（冷启动的 Neon 可能要好几秒），
+      然后还要等周期记账补生成 —— 而这两件事都发生在路由守卫里、
+      发生在任何视图渲染之前。于是用户看到的是**一片空白**，长度不可预知。
+
+      一片空白与「正在读取」在用户那里的区别很大：前者让人怀疑应用坏了
+      或者网断了，后者只是等待。而这一段不需要任何 JS ——
+      它由 HTML 与内联 CSS 直接画出来，所以在任何脚本执行之前就已经在了。
+
+      Vue 挂载时会整个替换 #app 的内容，所以这里不需要清理逻辑。
+      样式内联而不是引外部 css：外部样式表要等一次网络往返，
+      而这几百毫秒正是这个占位要盖住的东西。
+
+      形状与真小票一致（白色纸 + 上下锯齿边），所以后续内容出现时
+      不是「从空白变成一张票」，而是「票上开始打出字来」。
+    -->
+    <div id="app">
+      <div class="boot">
+        <div class="boot__paper">
+          <p class="boot__title">拾贝记账</p>
+        </div>
+      </div>
+    </div>
+
+    <style>
+      /* 只服务于首屏占位。真样式在 src/assets/main.css 里 ——
+         这里重复的几个值（#E8E8E8 / #FCFAF6 / 10px / 5px）必须与那里一致，
+         否则会出现一次可见的跳变。 */
+      .boot {
+        min-height: 100dvh;
+        background: #e8e8e8;
+        padding: 1rem 0.75rem;
+        /* 禁用橡皮筋回弹，与应用主体一致 */
+        overscroll-behavior-y: none;
+      }
+      .boot__paper {
+        max-width: 25rem;
+        margin: 0 auto;
+        background: #fcfaf6;
+        padding: 2.5rem 1.25rem;
+        text-align: center;
+        /* 上下锯齿撕边，与 .receipt-paper 同一个做法：
+           用 conic-gradient 画出纸色的三角，缝隙真正透明。 */
+        --tooth-w: 10px;
+        --tooth-h: 5px;
+      }
+      .boot__paper::before,
+      .boot__paper::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: var(--tooth-h);
+        background: conic-gradient(
+          from -45deg at 50% 100%,
+          #fcfaf6 0deg 90deg,
+          transparent 90deg 360deg
+        );
+        background-size: var(--tooth-w) var(--tooth-h);
+        background-repeat: repeat-x;
+      }
+      .boot__paper {
+        position: relative;
+      }
+      .boot__paper::before {
+        top: calc(var(--tooth-h) * -1);
+        transform: scaleY(-1);
+      }
+      .boot__paper::after {
+        bottom: calc(var(--tooth-h) * -1);
+      }
+      .boot__title {
+        margin: 0;
+        /*
+         * ★ 中文字体必须排在通用 `monospace` **之前**。
+         *
+         * 这个坑在 main.css 里踩过一次，而首屏占位把同一个坑又踩了一遍：
+         * 写成 `ui-monospace, monospace` 时，英文与数字都正常，
+         * 而中文会一直往下回退到**浏览器默认的衬线体**（Windows 上是宋体）——
+         * 于是小票第一眼看到的是宋体，而那是整套设计早就去掉的东西。
+         *
+         * 这里拿不到点阵字体（它被构建成带哈希的文件名，HTML 里写不出路径），
+         * 所以退而求其次：用与 main.css 同一套中文无衬线回退链。
+         * 等 Vue 挂载并且字体到位之后，它会换成点阵字。（一次跳变，
+         * 但那比一上来就显示宋体好。）
+         */
+        font-family:
+          ui-monospace, SFMono-Regular, Menlo, Consolas, 'PingFang SC', 'HarmonyOS Sans SC',
+          'MiSans', 'Noto Sans SC', 'Microsoft YaHei', monospace;
+        font-size: 1.125rem;
+        letter-spacing: 0.3em;
+        text-indent: 0.3em;
+        color: #0a0a0a;
+      }
+      /* 三秒之后才开始脉冲：加载快的时候不应该有任何动静 */
+      @media (prefers-reduced-motion: no-preference) {
+        .boot__title {
+          animation: boot-pulse 1.4s ease-in-out 3s infinite;
+        }
+      }
+      @keyframes boot-pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.45;
+        }
+      }
+    </style>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

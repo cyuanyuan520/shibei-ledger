@@ -31,10 +31,10 @@ export const PWA_MANIFEST = {
   scope: '/',
   display: 'standalone',
   orientation: 'portrait',
-  /** 珠母白 —— 启动画面底色，与 --paper 一致 */
-  background_color: '#EFEDE7',
+  /** 台面色 —— 与 main.css 的 --counter 一致，见下方说明 */
+  background_color: '#E8E8E8',
   /** 状态栏配色。首版不做深色模式，所以只有一个值。 */
-  theme_color: '#EFEDE7',
+  theme_color: '#E8E8E8',
   categories: ['finance', 'productivity'],
   icons: [
     { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
