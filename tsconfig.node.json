@@ -32,13 +32,13 @@
   },
   "include": [
     "vite.config.ts",
+    "vitest.config.ts",
     "pwa-manifest.ts",
     "drizzle.config.ts",
     "neon.ts",
     "api/**/*.ts",
     "db/**/*.ts",
     "tools/**/*.ts",
-    "test/**/*.ts",
     "shared/**/*.ts"
   ]
 }

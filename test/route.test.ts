@@ -8,7 +8,7 @@
  * 跑法：npm test（Node 原生类型剥离，无需任何测试框架或构建步骤）
  */
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { test } from 'vitest'
 import { ApiError, json, route, type ApiRequest, type ApiResponse } from '../api/_lib/route.ts'
 
 interface ResState {

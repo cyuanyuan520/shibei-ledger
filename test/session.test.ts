@@ -12,7 +12,7 @@
  * 这是有意的 —— 如果哪天改了它们却没改这里，测试会立刻失败，那正是我想要的。
  */
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { test } from 'vitest'
 import { SignJWT } from 'jose'
 import { json, route, type ApiRequest, type ApiResponse } from '../api/_lib/route.ts'
 

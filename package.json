@@ -13,8 +13,8 @@
     "dev:lan": "vite --host",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
-    "typecheck": "vue-tsc -p tsconfig.json && tsc -p tsconfig.node.json",
-    "test": "node --test \"test/**/*.test.*\"",
+    "typecheck": "vue-tsc -p tsconfig.json && tsc -p tsconfig.node.json && vue-tsc -p tsconfig.test.json",
+    "test": "vitest run",
     "test:e2e": "node --test --test-concurrency=1 \"test/*.integration.mjs\"",
     "secrets": "node scripts/secrets.mjs",
     "icons": "node scripts/gen-icons.mjs",
@@ -23,7 +23,8 @@
     "db:seed": "node db/seed.ts",
     "db:setup": "npm run db:migrate && npm run db:seed",
     "db:push": "drizzle-kit push",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.0",
@@ -52,11 +53,14 @@
     "@types/node": "^24.0.0",
     "@vitejs/plugin-vue": "^6.0.10",
     "@vue/compiler-sfc": "^3.5.43",
+    "@vue/test-utils": "^2.5.1",
     "drizzle-kit": "^0.31.11",
+    "happy-dom": "^20.14.6",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.9.3",
     "vite": "^8.3.4",
     "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.0.3",
     "vue-tsc": "^3.3.13"
   }
 }

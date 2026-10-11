@@ -33,11 +33,25 @@
  * 它零依赖、跑得快、而且只在真的出现这个模式时才报。
  */
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
-import { test } from 'node:test'
+import { test } from 'vitest'
 
-const SRC = path.resolve(import.meta.dirname, '..', 'src')
+/**
+ * 项目根目录。
+ *
+ * 不能用 `import.meta.url` / `import.meta.dirname`：vitest 会转换模块，
+ * 到时 `import.meta.url` 不再是 file: 协议，`fileURLToPath` 会抛
+ * 「The URL must be of scheme file」。vitest 默认把 cwd 设为配置所在目录，
+ * 而 `npm test` 也总是从项目根跑，所以 cwd 是稳的。
+ */
+const SRC = path.resolve(process.cwd(), 'src')
+
+// 一条静态检查最怕的是「它其实什么也没检查」：目录推导错了、扫到空集合，
+// 于是永远绿灯。所以先把这个前提本身断言掉。
+if (!existsSync(SRC)) {
+  throw new Error(`找不到 src 目录（${SRC}）。这条守卫会静默失效，所以直接失败。`)
+}
 
 /** 递归收集 src 下的所有 .vue 文件 */
 function walk(dir: string): string[] {
@@ -113,4 +127,13 @@ test('守卫本身有效：空样本通过，典型样本报错', () => {
   assert.deepEqual(findPropSnapshots('  const a = props.x\n'), [], '缩进的不该报（在回调体内是安全的）')
   assert.equal(findPropSnapshots('const a = props.x.y\n').length, 1)
   assert.equal(findPropSnapshots('const a = props.x\n').length, 1)
+})
+
+test('守卫扫到了真实的文件（防止目录推导错导致空转）', () => {
+  const files = walk(SRC)
+  assert.ok(files.length > 20, `只扫到 ${files.length} 个 .vue 文件，目录推导大概有问题`)
+  assert.ok(
+    files.some((f) => f.endsWith(`${path.sep}LedgerDay.vue`)),
+    '连 LedgerDay.vue 都没扫到，说明 scan 的根目录不对',
+  )
 })

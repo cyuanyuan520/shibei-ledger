@@ -12,7 +12,7 @@
  * （断言恰好没覆盖被抹掉的字段）。所以把它钉成一条与具体字段无关的不变量。
  */
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { test } from 'vitest'
 import {
   accountCreateSchema,
   accountUpdateSchema,
