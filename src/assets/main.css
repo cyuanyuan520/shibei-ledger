@@ -259,22 +259,26 @@
   /* ══ 撕边 ══════════════════════════════════════════════════════════
      小票上下的锯齿。票与票之间露出台面色。
 
-     ★ 实现：不裁纸，而是在纸外**画一条台面色带**，
-       再把纸色的三角填进去。之所以能这么做，是因为台面是一层平色。
+     ★ 关键：齿条上**只画纸色的三角，没有底色**。
 
-       三角用 `conic-gradient` 而不是内联 SVG 图案 —— 后者有两个真实的毛病：
-         - 数据 URI 里读不到 CSS 变量，齿色必须**手写成硬编码的十六进制**。
-           纸色一改（比如从纯白改成暖白）齿色就与纸对不上了，
-           而这种色差很小、很难第一眼看出，却会让整张票看起来脏。
-         - 图案要写三遍（两遍上齿、一遍下齿），改一处就得记得改三处。
-       conic-gradient 能直接写 `var(--paper)`，齿色永远等于纸色。
+       齿与齿之间必须是**真透明**，而不能是「画一条台面色带、再把纸色的三角
+       填上去」—— 后者看起来一样，但它的 alpha 轮廓是一个矩形：
+         · drop-shadow 只能沿那个矩形投，齿边得不到影子；
+         · 而那条台面色带本身会投出一圈与纸边错开 5px 的淡影，
+           在屏幕上就是一条凭空出现的横线。
+
+       真透明还顺带消掉了一个限制：不再要求台面是平色 ——
+       缺口里露出的就是台面本身。
+
+     ★ 三角用 `conic-gradient` 而不是内联 SVG 图案：
+       数据 URI 里读不到 CSS 变量，齿色必须手写成硬编码的十六进制。
+       纸色一改（比如从纯白改成暖白）齿色就与纸对不上了，
+       而这种色差很小、很难第一眼看出，却会让整张票看起来脏。
 
      ★ 几何：`from 135deg at 50% 0%` 是一个从瓦片顶部中心向下张开的 90° 楔形。
        在距中心 h 处它横向跨 −h..+h，于是底边宽 = 2×高 ——
        所以瓦片的**宽高比必须是 2:1**（--tooth-w 是 --tooth-h 的两倍），
-       否则三角要么短一截要么被切掉。
-
-     ⚠ 代价：台面必须保持平色。给台面加纹理或渐变时这里要换成 mask 方案。 */
+       否则三角要么短一截要么被切掉。 */
 
   /* 上沿：齿朝上，底边贴在纸边上 */
   .tear::before,
@@ -285,14 +289,17 @@
     right: 0;
     bottom: 100%;
     height: var(--tooth-h);
-    background-color: var(--counter);
-    background-image: conic-gradient(
+    background-color: var(--paper);
+    mask-image: conic-gradient(from 135deg at 50% 0%, #000 0 90deg, transparent 90deg);
+    -webkit-mask-image: conic-gradient(
       from 135deg at 50% 0%,
-      var(--paper) 0 90deg,
+      #000 0 90deg,
       transparent 90deg
     );
-    background-size: var(--tooth-w) var(--tooth-h);
-    background-repeat: repeat-x;
+    mask-size: var(--tooth-w) var(--tooth-h);
+    -webkit-mask-size: var(--tooth-w) var(--tooth-h);
+    mask-repeat: repeat-x;
+    -webkit-mask-repeat: repeat-x;
     pointer-events: none;
   }
 
@@ -305,14 +312,17 @@
     right: 0;
     top: 100%;
     height: var(--tooth-h);
-    background-color: var(--counter);
-    background-image: conic-gradient(
+    background-color: var(--paper);
+    mask-image: conic-gradient(from -45deg at 50% 100%, #000 0 90deg, transparent 90deg);
+    -webkit-mask-image: conic-gradient(
       from -45deg at 50% 100%,
-      var(--paper) 0 90deg,
+      #000 0 90deg,
       transparent 90deg
     );
-    background-size: var(--tooth-w) var(--tooth-h);
-    background-repeat: repeat-x;
+    mask-size: var(--tooth-w) var(--tooth-h);
+    -webkit-mask-size: var(--tooth-w) var(--tooth-h);
+    mask-repeat: repeat-x;
+    -webkit-mask-repeat: repeat-x;
     pointer-events: none;
   }
 
@@ -366,22 +376,42 @@
   }
 
   /* ── 票面骨架 ────────────────────────────────────────────────────────
-     一张小票：纸、方角、上下撕边。
-     宽度刻意收窄 —— 真实小票是窄条的，而窄条让「一列数字」更容易被读完。
+     一张小票由**两层**组成：
+       .receipt        定位上下文，本身什么都不画
+       .receipt-paper  纸本身（底色 + 撕边 + 投影），绝对定位、无内容
+       .receipt-body   内容层，压在纸之上
+
+     ★ 为什么纸必须独立成一层，而不能就是 .receipt 的 background：
+
+       `filter` 作用于元素**及其整个子树**。如果把 drop-shadow 加在 .receipt 上，
+       票面上每一个字都会各自投一次影 —— 文字边缘发虚，
+       而子像素级的重影几乎无法归因。影子只应该跟着纸走。
 
      投影用 `filter: drop-shadow` 而不是 `box-shadow`：
-     票的轮廓是**锯齿**，而 box-shadow 只会按矩形盒子投影子，
-     会在齿边上露出一圈方影，把小票变成「带锯齿的卡片」。
-     drop-shadow 跟的是实际绘制出的 alpha 形状，所以影子沿着齿走。
+     纸的轮廓是**锯齿**，而 box-shadow 只按矩形盒子投影，
+     会在齿边上露出一圈方影，恰恰把小票变回「带锯齿的卡片」。
 
-     只有两层而且很轻 —— 它的职责是让纸「离开台面一点点」，
+     两层而且很轻 —— 它的职责是让纸「离开台面一点点」，
      不是把票变成一张带阴影的网页卡片。加厚就不再像纸了。 */
   .receipt {
     position: relative;
+  }
+
+  .receipt-paper {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
     background-color: var(--paper);
     border-radius: var(--radius-paper);
     filter: drop-shadow(0 1px 1px rgb(10 10 10 / 0.07))
       drop-shadow(0 4px 8px rgb(10 10 10 / 0.05));
+  }
+
+  /* 内容层要显式压在纸上面：纸是绝对定位的，
+     而同层级里绝对定位元素默认会盖住静态元素。 */
+  .receipt-body {
+    position: relative;
+    z-index: 1;
   }
 
   .page-x {
@@ -414,9 +444,14 @@
   background-color: rgb(10 10 10 / 0.28);
 }
 
-/* 浮层就是纸。没有投影 —— 投影属于另一套语言（Material），
-   而这里表达层级的手段是**撕边**：抽屉的上沿是锯齿，
-   它一眼就是「一张新纸推上来了」。 */
+/* 浮层就是纸。
+
+   ★ 这里**不加投影**，虽然抽屉的上沿是撕边。两个理由：
+     1. 浮层压在遮罩上，遮罩本身已经把层级说清楚了；
+     2. 更关键：`filter` 作用于元素**及其整个子树** —— 给抽屉加 drop-shadow
+        会让面板里每一个字都各自投一次影，文字发虚。
+        要正确地只给纸投影，得像 .receipt-paper 那样把纸拆成独立一层，
+        而 SheetContent 是注册表拉来的组件，不值得为它改结构。 */
 [data-slot='dialog-content'],
 [data-slot='alert-dialog-content'],
 [data-slot='sheet-content'],
@@ -428,14 +463,6 @@
   box-shadow: none;
   border-color: var(--ink);
   background-color: var(--paper);
-}
-
-/* 浮层也带走齿边的那一圈影子（理由同 .receipt：box-shadow 会在齿边露出方影） */
-[data-slot='dialog-content'],
-[data-slot='alert-dialog-content'],
-[data-slot='sheet-content'] {
-  filter: drop-shadow(0 1px 1px rgb(10 10 10 / 0.08))
-    drop-shadow(0 6px 14px rgb(10 10 10 / 0.1));
 }
 
 /* 底部抽屉的上沿：一条锯齿撕边，而不是圆角加投影。
@@ -457,14 +484,14 @@
   right: 0;
   bottom: 100%;
   height: var(--tooth-h);
-  background-color: var(--counter);
-  background-image: conic-gradient(
-    from 135deg at 50% 0%,
-    var(--paper) 0 90deg,
-    transparent 90deg
-  );
-  background-size: var(--tooth-w) var(--tooth-h);
-  background-repeat: repeat-x;
+  /* 只画纸色的三角，齿间是**真透明**（理由见 .tear 的说明） */
+  background-color: var(--paper);
+  mask-image: conic-gradient(from 135deg at 50% 0%, #000 0 90deg, transparent 90deg);
+  -webkit-mask-image: conic-gradient(from 135deg at 50% 0%, #000 0 90deg, transparent 90deg);
+  mask-size: var(--tooth-w) var(--tooth-h);
+  -webkit-mask-size: var(--tooth-w) var(--tooth-h);
+  mask-repeat: repeat-x;
+  -webkit-mask-repeat: repeat-x;
   pointer-events: none;
 }
 
