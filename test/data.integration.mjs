@@ -425,7 +425,7 @@ describe('修改与删除', { skip }, () => {
     const name = `临时-${MARK}`
     const created0 = await post('/api/categories', { name, kind: 'expense' })
     assert.equal(created0.status, 201, JSON.stringify(created0.body))
-    const categoryId = created0.body.id
+    const categoryId = created0.body.category.id
     created.categories.push(categoryId)
 
     const txn = await post('/api/transactions', {
@@ -449,11 +449,11 @@ describe('修改与删除', { skip }, () => {
   test('同级重名被拒', async () => {
     const name = `重名-${MARK}`
     const first = await post('/api/categories', { name, kind: 'expense' })
-    if (first.body?.id) created.categories.push(first.body.id)
+    if (first.body?.category?.id) created.categories.push(first.body.category.id)
     assert.equal(first.status, 201)
 
     const second = await post('/api/categories', { name, kind: 'expense' })
-    if (second.body?.id) created.categories.push(second.body.id)
+    if (second.body?.category?.id) created.categories.push(second.body.category.id)
     assert.equal(second.status, 409)
     assert.equal(second.body.code, 'duplicate_category')
   })
@@ -461,23 +461,23 @@ describe('修改与删除', { skip }, () => {
   test('分类最多两级', async () => {
     const root = await post('/api/categories', { name: `甲-${MARK}`, kind: 'expense' })
     assert.equal(root.status, 201, JSON.stringify(root.body))
-    created.categories.push(root.body.id)
+    created.categories.push(root.body.category.id)
 
     const child = await post('/api/categories', {
       name: `乙-${MARK}`,
       kind: 'expense',
-      parentId: root.body.id,
+      parentId: root.body.category.id,
     })
     assert.equal(child.status, 201, JSON.stringify(child.body))
-    created.categories.push(child.body.id)
+    created.categories.push(child.body.category.id)
 
     const three = await post('/api/categories', {
       name: `丙-${MARK}`,
       kind: 'expense',
-      parentId: child.body.id,
+      parentId: child.body.category.id,
     })
     // 防御性登记：万一没被拒（说明约束失效了），也要把它清掉
-    if (three.body?.id) created.categories.push(three.body.id)
+    if (three.body?.category?.id) created.categories.push(three.body.category.id)
     assert.equal(three.status, 400)
     assert.equal(three.body.code, 'too_deep')
   })
@@ -485,14 +485,14 @@ describe('修改与删除', { skip }, () => {
   test('子分类必须与上级同属支出或收入', async () => {
     const root = await post('/api/categories', { name: `收-${MARK}`, kind: 'income' })
     assert.equal(root.status, 201, JSON.stringify(root.body))
-    created.categories.push(root.body.id)
+    created.categories.push(root.body.category.id)
 
     const res = await post('/api/categories', {
       name: `错-${MARK}`,
       kind: 'expense',
-      parentId: root.body.id,
+      parentId: root.body.category.id,
     })
-    if (res.body?.id) created.categories.push(res.body.id)
+    if (res.body?.category?.id) created.categories.push(res.body.category.id)
     assert.equal(res.status, 400)
     assert.equal(res.body.code, 'kind_mismatch')
   })
@@ -527,6 +527,357 @@ describe('鉴权默认', { skip }, () => {
       }
     } finally {
       cookie = saved
+    }
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Gate 2 复审指出的三个证据缺口。
+//
+// 它们有一个共同点：都是「已经实现、手工验过、但没有任何断言」的行为。
+// 手工验证过的东西最危险 —— 它在下次重构时没有任何东西拦着它坏掉，
+// 而所有人都会以为它已经被覆盖了。
+
+/**
+ * 用一个远离现实的月份做隔离。
+ *
+ * 不能用 TODAY 所在的那个月：同一文件里别的用例会往那里写数据，
+ * 于是「本月有几笔」这个前提会随着用例顺序变化 —— 那类测试会偶尔变红，
+ * 而偶尔变红的测试最后总是被忽略。
+ * 选 2097 是因为约束测试用的是 2099，两个文件共享同一个数据库。
+ */
+const ISOLATED_MONTH = '2097-03'
+const ISOLATED_DAY = '2097-03-15'
+
+// ---------------------------------------------------------------------------
+// 写操作的响应形状。
+//
+// 这条不变量曾经是破的，而且破了很久没人发现：
+//   POST  /api/transactions → { transaction: {...完整 DTO} }
+//   POST  /api/categories   → { id: "..." }          ← 不一致
+//   PATCH /api/categories   → { ok: true }           ← 不一致
+//   PATCH /api/accounts     → { ok: true }           ← 不一致
+//
+// 而前端把它们的返回类型都声明成了 { category: CategoryDto } / { account: AccountDto }。
+//
+// 这类错误**编译器拦不住**：响应体的类型是运行时才有的，
+// 客户端那句泛型参数只是一句断言。唯一能拦住它的，
+// 是一个真的去看响应体的测试。
+//
+// 要求「返回资源」而不是「返回 { ok: true }」的理由是具体的：
+// 客户端据此可以直接更新本地状态，而不必为了确认一次改名是否正确
+// 再拉一遍全量列表（那在冷启动的 Neon 上是好几秒）。
+// ---------------------------------------------------------------------------
+
+describe('写操作都返回受影响的资源', { skip }, () => {
+  test('新建与修改的响应体带有命名后的完整资源', async () => {
+    const account = await post('/api/accounts', { name: `${MARK}形状`, kind: 'cash' })
+    assert.equal(account.status, 201)
+    created.accounts.push(account.body.account?.id)
+    assert.ok(
+      account.body.account?.id && typeof account.body.account.balanceCents === 'number',
+      `POST /api/accounts 应返回 { account: AccountDto }，实际 ${JSON.stringify(account.body)}`,
+    )
+
+    const accountPatch = await patch(`/api/accounts/${account.body.account.id}`, {
+      name: `${MARK}形状2`,
+    })
+    assert.equal(accountPatch.status, 200)
+    assert.equal(
+      accountPatch.body.account?.name,
+      `${MARK}形状2`,
+      `PATCH /api/accounts/:id 应返回 { account: AccountDto }，实际 ${JSON.stringify(accountPatch.body)}`,
+    )
+
+    const root = findRoot('expense', '餐饮')
+    assert.ok(root)
+
+    const category = await post('/api/categories', {
+      name: `${MARK}形状`,
+      kind: 'expense',
+      parentId: root.id,
+    })
+    assert.equal(category.status, 201)
+    created.categories.push(category.body.category?.id)
+    assert.ok(
+      category.body.category?.id && category.body.category.parentId === root.id,
+      `POST /api/categories 应返回 { category: CategoryDto }，实际 ${JSON.stringify(category.body)}`,
+    )
+
+    const categoryPatch = await patch(`/api/categories/${category.body.category.id}`, {
+      name: `${MARK}形状2`,
+    })
+    assert.equal(categoryPatch.status, 200)
+    assert.equal(
+      categoryPatch.body.category?.name,
+      `${MARK}形状2`,
+      `PATCH /api/categories/:id 应返回 { category: CategoryDto }，实际 ${JSON.stringify(categoryPatch.body)}`,
+    )
+
+    const transaction = await post('/api/transactions', {
+      kind: 'expense',
+      amountCents: 100,
+      occurredOn: ISOLATED_DAY,
+      categoryId: root.id,
+      accountId: accountId('现金'),
+    })
+    assert.equal(transaction.status, 201)
+    created.transactions.push(transaction.body.transaction?.id)
+    assert.ok(
+      transaction.body.transaction?.id &&
+        typeof transaction.body.transaction.amountCents === 'number',
+      `POST /api/transactions 应返回 { transaction: TransactionDto }，实际 ${JSON.stringify(transaction.body)}`,
+    )
+
+    const transactionPatch = await patch(
+      `/api/transactions/${transaction.body.transaction.id}`,
+      { amountCents: 200 },
+    )
+    assert.equal(transactionPatch.status, 200)
+    assert.equal(
+      transactionPatch.body.transaction?.amountCents,
+      200,
+      `PATCH /api/transactions/:id 应返回 { transaction: TransactionDto }，实际 ${JSON.stringify(transactionPatch.body)}`,
+    )
+
+    // 删除只回一个确认 —— 资源已经不在了，没有东西可回
+    const removed = await del(`/api/transactions/${transaction.body.transaction.id}`)
+    assert.equal(removed.status, 200)
+    assert.deepEqual(removed.body, { ok: true })
+    created.transactions.pop()
+  })
+})
+
+describe('分页截断', { skip }, () => {
+  const made = []
+
+  test('超出 limit 时必须给出 hasMore / totalCount，并标出被截断的那一天', async () => {
+    const before = await get(`/api/transactions?month=${ISOLATED_MONTH}`)
+    assert.equal(before.body.totalCount, 0, '这个隔离月份应当是空的，请检查是否有残留数据')
+
+    const root = findRoot('expense', '餐饮')
+    assert.ok(root, '找不到预置一级分类「餐饮」')
+
+    for (let i = 0; i < 3; i += 1) {
+      const res = await post('/api/transactions', {
+        kind: 'expense',
+        amountCents: 100 + i,
+        occurredOn: ISOLATED_DAY,
+        categoryId: root.id,
+        accountId: accountId('现金'),
+        note: `${MARK}-分页-${i}`,
+      })
+      assert.equal(res.status, 201)
+      made.push(res.body.transaction.id)
+    }
+
+    const full = await get(`/api/transactions?month=${ISOLATED_MONTH}`)
+    assert.equal(full.body.totalCount, 3)
+    assert.equal(full.body.hasMore, false)
+
+    const cut = await get(`/api/transactions?month=${ISOLATED_MONTH}&limit=2`)
+    assert.equal(cut.body.limit, 2)
+    assert.equal(cut.body.totalCount, 3, 'totalCount 必须是区间全量，不受 limit 影响')
+    assert.equal(cut.body.hasMore, true, '被截断了却不说 —— 用户会以为这个月只有 2 笔')
+    assert.equal(cut.body.days.flatMap((d) => d.items).length, 2)
+    assert.ok(
+      cut.body.days.some((d) => d.partial),
+      '被截断的那一天必须标 partial：它的日计不是全天合计，画成结算双横线等于让纸说谎',
+    )
+
+    // 不截断时不该有 partial —— 否则这个信号没有信息量
+    assert.ok(full.body.days.every((d) => d.partial === false))
+  })
+
+  after(async () => {
+    for (const id of made) {
+      try {
+        await del(`/api/transactions/${id}`)
+      } catch {
+        /* 已经不在了 */
+      }
+    }
+  })
+})
+
+describe('分类筛选包含子目', { skip }, () => {
+  const made = { transactions: [], categories: [] }
+
+  test('按一级分类筛选时，挂在子目上的账也要出现', async () => {
+    const root = findRoot('expense', '餐饮')
+    const created_ = await post('/api/categories', {
+      name: `${MARK}咖啡`,
+      kind: 'expense',
+      parentId: root.id,
+    })
+    // 先把 id 记进清理列表再断言。
+    // 反过来的话，只要断言挂了，这条刚建出来的数据就永远没人清 ——
+    // 而残留的分类会让下一次跑「分类总数 96」那条用例莫名其妙地变红，
+    // 排查半天才会发现根因在上一次失败的运行里。
+    assert.equal(created_.status, 201)
+    const child = created_.body.category
+    assert.ok(
+      child?.id,
+      `POST /api/categories 必须返回 { category: {...} }，实际拿到 ${JSON.stringify(created_.body)}`,
+    )
+    made.categories.push(child.id)
+
+    const txn = await post('/api/transactions', {
+      kind: 'expense',
+      amountCents: 2900,
+      occurredOn: ISOLATED_DAY,
+      categoryId: child.id,
+      accountId: accountId('现金'),
+      note: `${MARK}-子目筛选`,
+    })
+    assert.equal(txn.status, 201)
+    assert.ok(txn.body.transaction?.id)
+    made.transactions.push(txn.body.transaction.id)
+
+    const byRoot = await get(
+      `/api/transactions?month=${ISOLATED_MONTH}&categoryId=${root.id}`,
+    )
+    assert.equal(
+      byRoot.body.totalCount,
+      1,
+      '点「餐饮」看不到挂在「午餐」上的账 —— 用户会直接理解成数据丢了',
+    )
+
+    const byChild = await get(
+      `/api/transactions?month=${ISOLATED_MONTH}&categoryId=${child.id}`,
+    )
+    assert.equal(byChild.body.totalCount, 1)
+
+    // 另一个一级分类不该被带进来
+    const other = findRoot('expense', '交通')
+    const byOther = await get(
+      `/api/transactions?month=${ISOLATED_MONTH}&categoryId=${other.id}`,
+    )
+    assert.equal(byOther.body.totalCount, 0)
+  })
+
+  after(async () => {
+    for (const id of made.transactions) {
+      try {
+        await del(`/api/transactions/${id}`)
+      } catch {
+        /* 已经不在了 */
+      }
+    }
+    for (const id of made.categories) {
+      try {
+        await del(`/api/categories/${id}`)
+      } catch {
+        /* 已经被引用 */
+      }
+    }
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 预置数据的幂等性。
+//
+// 这条曾经只是「手工验过」：改名之后重跑 seed 会不会把它复活成两条？
+// 归档之后重跑会不会又冒出来？
+//
+// 手工验证在这里特别不可靠 —— 第一次跑 seed 会引入 seed_key，
+// 而第二次跑之后数据已经变了，靠肉眼比对 96 行根本看不出多了哪一行。
+// 所以这个用例真的去跑一次 `npm run db:seed`，然后断言。
+// ---------------------------------------------------------------------------
+
+describe('预置数据重跑不复活已改动的项', { skip }, () => {
+  test('改名 + 归档的子目不被 seed 复活；一级分类的图标仍然被同步', async () => {
+    const { execFile } = await import('node:child_process')
+    const { promisify } = await import('node:util')
+    const path = await import('node:path')
+    const run = promisify(execFile)
+    const root = path.resolve(import.meta.dirname, '..')
+
+    const all = (await get('/api/categories')).body.all
+    const systemChild = all.find(
+      (c) => c.isSystem && c.parentId !== null && c.name === '早餐',
+    )
+    assert.ok(systemChild, '找不到预置子目「早餐」')
+
+    const rootCategory = all.find((c) => c.isSystem && c.parentId === null && c.name === '餐饮')
+    assert.ok(rootCategory, '找不到预置一级分类「餐饮」')
+
+    const totalBefore = all.length
+    const customName = `${MARK}早饭`
+    const originalIcon = rootCategory.icon
+
+    // 改掉用户可见的两样东西：子目的名字、一级分类的图标
+    assert.equal((await patch(`/api/categories/${systemChild.id}`, { name: customName })).status, 200)
+    assert.equal(
+      (await patch(`/api/categories/${systemChild.id}`, { archived: true })).status,
+      200,
+    )
+    assert.equal(
+      (await patch(`/api/categories/${rootCategory.id}`, { icon: 'PiggyBank' })).status,
+      200,
+    )
+
+    try {
+      // 真跑一次 seed。
+      //
+      // 用异步版本而不是 execFileSync：同步版会把**测试进程的整个事件循环**
+      // 整整堵住十几秒。期间 HTTP 的 keep-alive 套接字会被服务端回收，
+      // 而下一个复用它的 fetch 就会拿到 ECONNRESET —— 一个看起来像网络故障、
+      // 实际上是测试自己造成的失败。
+      await run('node', ['db/seed.ts'], { cwd: root })
+
+      const after = (await get('/api/categories')).body.all
+
+      // 列表接口只返回未归档的分类，所以我归档的那一条会从 103 变成 102。
+      // 真正要断言的不是总数，而是「它没有被当成缺失而重建」：
+      // 一旦 seed 退回按名字匹配，这里会多出一条叫「早餐」的新分类，
+      // 而总数反而会变回 103 —— 那样看起来「数字对了」，实际多了一行幽灵数据。
+      const resurrection = after.find((c) => c.name === '早餐')
+      assert.equal(
+        resurrection,
+        undefined,
+        'seed 把用户改过名的分类当成缺失，重新创建了一条同名的 —— 这就是「改一个名字换来一行幽灵数据」',
+      )
+      assert.equal(
+        after.length,
+        totalBefore - 1,
+        `归档的那一条应当从列表里消失（${totalBefore} → ${after.length}，期望 ${totalBefore - 1}）`,
+      )
+
+      // 列表接口只返回**未归档**的分类，所以刚归档的那一条此刻不在 after 里。
+      // 于是这里先取消归档再查一次 —— 顺序不能反：
+      // 「总数少了一」正是「seed 没有把它重新插一遍」的证据，
+      // 而先取消归档就正好把这条证据抹掉了。
+      assert.equal(
+        (await patch(`/api/categories/${systemChild.id}`, { archived: false })).status,
+        200,
+      )
+
+      const revived = (await get('/api/categories')).body.all
+      const stillThere = revived.find((c) => c.id === systemChild.id)
+      assert.ok(stillThere, '原分类不见了：seed 没有按 seed_key 匹配，而是按名字重新插了一条')
+      assert.equal(stillThere.name, customName, 'seed 把用户改的名字覆盖回去了')
+
+      // 取消归档之后应当只多出这一条，而不是「这一条 + 一条新的『早餐』」。
+      // filtered 的那个断言看起来多余，但它说的是另一件事：
+      // 总数对上有很多种可能，「没有第二条同名的」只有一种。
+      assert.equal(revived.length, totalBefore)
+      assert.equal(
+        revived.filter((c) => c.name === '早餐').length,
+        0,
+        '取消归档之后出现了第二条「早餐」—— 那就是一行名字对得上、内容重复的鬼数据',
+      )
+
+      const rootAfter = revived.find((c) => c.id === rootCategory.id)
+      assert.equal(
+        rootAfter.icon,
+        originalIcon,
+        '一级分类的图标应当被 seed 同步回预置值 —— 那是 seed 的职责，与「不碰名字」并不矛盾',
+      )
+    } finally {
+      // 无论断言成败都要还原，否则后面的用例会缺一个「早餐」
+      await patch(`/api/categories/${systemChild.id}`, { archived: false, name: '早餐' })
+      await patch(`/api/categories/${rootCategory.id}`, { icon: originalIcon })
     }
   })
 })
