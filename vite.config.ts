@@ -40,6 +40,8 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
+      // 跨端共享的领域类型与契约；服务端侧走相对路径，以便普通 Node 也能直接跑
+      '@shared': fileURLToPath(new URL('./shared', import.meta.url)),
     },
   },
 

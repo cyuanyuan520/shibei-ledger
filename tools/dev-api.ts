@@ -126,6 +126,11 @@ function readdirSafe(dir: string): Dirent[] {
   }
 }
 
+/** `[xxx]` 形式的动态段 */
+const DYNAMIC_SEGMENT = /^\[([A-Za-z0-9_]+)\]$/
+/** `[...xxx]` 形式的捕获全段 */
+const CATCH_ALL_SEGMENT = /^\[\.\.\.([A-Za-z0-9_]+)\]$/
+
 /**
  * 把路径段解析成 api/ 下的文件，同时收集动态段的参数。
  *
@@ -152,28 +157,43 @@ function resolveIn(root: string, segments: string[]): Resolved | null {
     if (isFile(exactFile)) return { file: exactFile, params: {} }
   }
 
-  for (const entry of readdirSafe(root)) {
-    const single = /^\[([A-Za-z0-9_]+)\]$/.exec(entry.name)
-    if (!single) continue
-    const name = single[1]!
+  const entries = readdirSafe(root)
 
+  // `[param]`：单个路径段。
+  // 文件名要先去掉 `.ts` 再匹配 —— 拿 `[id].ts` 去匹配 `^\[[\w]+\]$` 永远不会命中，
+  // 而症状是「路由明明存在却返回 404」，很难一眼看出来。
+  for (const entry of entries) {
     if (entry.isDirectory()) {
+      const matched = DYNAMIC_SEGMENT.exec(entry.name)
+      if (!matched) continue
       const found = resolveIn(path.join(root, entry.name), rest)
-      if (found) return { file: found.file, params: { [name]: head, ...found.params } }
-    } else if (rest.length === 0 && entry.isFile() && entry.name.endsWith('.ts')) {
-      return { file: path.join(root, entry.name), params: { [name]: head } }
+      if (found) return { file: found.file, params: { [matched[1]!]: head, ...found.params } }
+      continue
+    }
+
+    if (rest.length > 0 || !entry.isFile() || !entry.name.endsWith('.ts')) continue
+    const matched = DYNAMIC_SEGMENT.exec(entry.name.slice(0, -3))
+    if (matched) {
+      return { file: path.join(root, entry.name), params: { [matched[1]!]: head } }
     }
   }
 
-  for (const entry of readdirSafe(root)) {
-    const catchAll = /^\[\.\.\.([A-Za-z0-9_]+)\]$/.exec(entry.name)
-    if (!catchAll) continue
-    const params = { [catchAll[1]!]: segments.join('/') }
+  // `[...slug]`：吃掉剩余所有段
+  for (const entry of entries) {
+    const matched = entry.isFile()
+      ? CATCH_ALL_SEGMENT.exec(entry.name.replace(/\.ts$/, ''))
+      : CATCH_ALL_SEGMENT.exec(entry.name)
+    if (!matched) continue
+
+    const params = { [matched[1]!]: segments.join('/') }
 
     if (entry.isDirectory()) {
       const index = path.join(root, entry.name, 'index.ts')
       if (isFile(index)) return { file: index, params }
-    } else if (entry.isFile() && entry.name.endsWith('.ts')) {
+      continue
+    }
+
+    if (entry.isFile() && entry.name.endsWith('.ts')) {
       return { file: path.join(root, entry.name), params }
     }
   }
@@ -256,8 +276,11 @@ export function devApi(): Plugin {
             }
 
             const augmented = req as IncomingMessage & Record<string, unknown>
-            // 动态段合并进 query，与 Vercel 的行为一致
-            augmented.query = { ...resolved.params, ...parseQuery(url) }
+            // 路由参数与查询串**分开保存**，不混成一个袋子。
+            // 合并的话 ?id= 会盖掉路径里的 id，而 Vercel 的优先级恰好相反 ——
+            // 那就成了「本地删 A、线上删 B」这类最难查的分叉。
+            augmented.params = resolved.params
+            augmented.query = parseQuery(url)
             augmented.cookies = parseCookies(req.headers.cookie)
             augmented.body = await readBody(req)
 
