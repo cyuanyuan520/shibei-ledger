@@ -204,4 +204,129 @@
   .page-x {
     padding-inline: 1.25rem;
   }
+
+  /* 账簿的小节标题。宋体 + 一条单横线，是页面里重复最多的一种分组语言。 */
+  .ledger-section-title {
+    font-family: var(--font-serif);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  /* 骨架屏：一条淡淡的横线，形状与它替代的那行文字一致。
+     用横线而不是灰块，才不会在账簿里凭空出现一堆「卡片」。 */
+  .ledger-skeleton {
+    background-color: var(--paper-sunk);
+    border-radius: 2px;
+    animation: ledger-pulse 1.6s ease-in-out infinite;
+  }
+
+  @keyframes ledger-pulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.45;
+    }
+  }
+}
+
+/* ==========================================================================
+   浮层的账簿化改造 —— 覆盖 shadcn 的库默认值
+   ==========================================================================
+
+   ★ 这一段刻意写在**任何 @layer 之外**。
+
+   Tailwind v4 的层序是 theme → base → components → utilities，
+   工具类永远压过 components 层。shadcn 组件把颜色直接写在 class 上
+   （`bg-black/80`），所以想改它只能：
+     a) 改那 102 个组件文件 —— 但它们是注册表拉来的，
+        下次 fetch-shadcn.mjs 重跑就被覆盖，改动会无声消失；
+     b) 用 !important —— 能工作，但下一个接手的人没法知道哪些是「故意的」；
+     c) 用无层级 CSS（这里）—— 无层级的普通声明在层叠里优先于所有 @layer。
+
+   选 (c)：覆盖集中在一处、按 data-slot 定位（组件自己声明的稳定钩子）、
+   且注释说明了每一条为什么与库默认不同。
+   ========================================================================== */
+
+/* 遮罩。
+   库默认是 bg-black/80 —— 一块几乎不透明的黑板。
+   但这是一本纸账簿：浮层应该读作「一张纸压在上面」，
+   底下的纸页仍然隐约可辨，人才知道自己没有离开当前这一页。
+   所以改成墨色的淡罩，并去掉纯黑（纯黑在暖白纸上会偏冷）。 */
+[data-slot='dialog-overlay'],
+[data-slot='alert-dialog-overlay'],
+[data-slot='sheet-overlay'],
+[data-slot='drawer-overlay'] {
+  background-color: color-mix(in oklab, var(--ink) 34%, transparent);
+}
+
+/* 浮层的投影。
+   正文流水严格无阴影（线分组，不用容器分组）—— 但浮层必须表达「在纸面之上」，
+   否则它和正文分不出层级。
+   这里把库的 shadow-lg 换成墨色调、贴得很近的两层：
+   纸不会飘很高，影子的职责只是让人看出边界。 */
+[data-slot='dialog-content'],
+[data-slot='alert-dialog-content'],
+[data-slot='sheet-content'],
+[data-slot='popover-content'],
+[data-slot='dropdown-menu-content'],
+[data-slot='select-content'] {
+  box-shadow:
+    0 1px 2px color-mix(in oklab, var(--ink) 8%, transparent),
+    0 10px 28px -10px color-mix(in oklab, var(--ink) 22%, transparent);
+}
+
+/* 底部抽屉：上沿加一条账簿横线。
+   它是「另起一页」而不是「长出一个面板」。 */
+[data-slot='sheet-content'][data-side='bottom'] {
+  border-top: 1px solid var(--rule);
+}
+
+/* 进度条。
+   库默认是 rounded-full 的胶囊 —— 这个形状不属于账簿（--radius 是 2px）。
+   改成一条底槽加一条墨条，和账簿里「已用 / 预算」这种比列关系的读法一致。 */
+[data-slot='progress'] {
+  border-radius: 2px;
+  background-color: var(--rule-soft);
+  height: 0.375rem;
+}
+
+[data-slot='progress-indicator'] {
+  background-color: var(--ink);
+}
+
+/* 超支时进度条转朱砂。选择器放在这里而不是组件里，
+   是因为「超支」是账务语义，不该由通用进度条组件承担。 */
+[data-slot='progress'][data-over='true'] [data-slot='progress-indicator'] {
+  background-color: var(--danger);
+}
+
+/* 骨架屏统一底色 */
+[data-slot='skeleton'] {
+  background-color: var(--paper-sunk);
+  border-radius: 2px;
+}
+
+/* 滚动条的刺猬感太强，账簿里不需要那么显眼 */
+[data-slot='scroll-area-thumb'] {
+  background-color: var(--rule);
+}
+
+/* ==========================================================================
+   路由切换：一页翻过去
+   ========================================================================== */
+
+/* 极短的淡入。目的是让「换了一页」这件事可感知，
+   而不是做一段动画给人看 —— 超过 200ms 在记账时会变成阻碍。
+   写在无层级处，同时受 prefers-reduced-motion 的全全局降级保护。 */
+.page-enter-active,
+.page-leave-active {
+  transition: opacity 0.14s ease-out;
+}
+
+.page-enter-from,
+.page-leave-to {
+  opacity: 0;
 }

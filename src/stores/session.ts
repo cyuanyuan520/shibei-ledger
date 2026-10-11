@@ -7,6 +7,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { ApiError, SESSION_EXPIRED_EVENT, api } from '@/lib/api'
+import { useLedgerStore } from '@/stores/ledger'
 
 export type SessionStatus = 'unknown' | 'checking' | 'authenticated' | 'anonymous'
 
@@ -73,6 +74,9 @@ export const useSessionStore = defineStore('session', () => {
       // 否则用户会以为自己没登出成功而反复点击。
     }
     status.value = 'anonymous'
+    // 账户与分类是上一本账簿的。不清掉的话，用户用另一个密钥登录后
+    // 会在写入之前的一瞬间看到上一本的账户列表 —— 那看起来就像数据串了。
+    useLedgerStore().reset()
   }
 
   function clearError(): void {
@@ -82,6 +86,7 @@ export const useSessionStore = defineStore('session', () => {
   /** 任意请求遇到 401 时，把状态切回未登录，由路由守卫把人送回密钥页 */
   function handleExpired(): void {
     if (status.value === 'authenticated') status.value = 'anonymous'
+    useLedgerStore().reset()
   }
 
   window.addEventListener(SESSION_EXPIRED_EVENT, handleExpired)
