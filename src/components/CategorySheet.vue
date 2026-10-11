@@ -168,7 +168,7 @@ async function remove(): Promise<void> {
   <Sheet :open="open" @update:open="emit('update:open', $event)">
     <SheetContent side="bottom" class="gap-0 p-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       <SheetHeader class="page-x pt-5 pb-3 text-left">
-        <SheetTitle class="font-serif text-[1.0625rem] font-semibold text-ink">
+        <SheetTitle class="font-mono text-[1.0625rem] font-semibold text-ink">
           <template v-if="isEdit">编辑分类</template>
           <template v-else-if="parent">在「{{ parent.name }}」下添加子目</template>
           <template v-else>添加一级分类</template>
@@ -178,7 +178,7 @@ async function remove(): Promise<void> {
         </SheetDescription>
       </SheetHeader>
 
-      <div class="rule-t"></div>
+      <div class="perf"></div>
 
       <div class="max-h-[64dvh] overflow-y-auto">
         <div class="page-x">
@@ -190,7 +190,7 @@ async function remove(): Promise<void> {
             :placeholder="parent ? '如：下午茶' : '如：宠物'"
             class="h-11 rounded-sm border-rule-soft bg-transparent text-[0.9375rem] focus-visible:border-ink focus-visible:ring-0"
           />
-          <p v-if="duplicate" class="pt-1.5 text-[0.75rem] text-danger">
+          <p v-if="duplicate" class="pt-1.5 text-[0.75rem] alert">
             同一级里已经有叫「{{ trimmedName }}」的分类了。
           </p>
         </div>
@@ -229,7 +229,7 @@ async function remove(): Promise<void> {
           <Button
             v-if="category && category.parentId !== null"
             variant="ghost"
-            class="w-full text-danger hover:bg-paper-sunk"
+            class="w-full alert hover:bg-paper-sunk"
             :disabled="saving"
             @click="remove"
           >
@@ -242,7 +242,7 @@ async function remove(): Promise<void> {
         </div>
       </div>
 
-      <div class="rule-t mt-5"></div>
+      <div class="perf"></div>
       <div class="page-x pt-3">
         <Button class="w-full" size="lg" :disabled="!canSave" @click="save">
           {{ saving ? '正在保存' : isEdit ? '保存修改' : '添加分类' }}

@@ -1,99 +1,123 @@
 /**
- * 拾贝记账 — 设计令牌与账簿基础样式
+ * 拾贝记账 — 设计令牌
  * =====================================================================
- * 「贝账 · 账簿风」
+ * 「热敏小票」
  *
- * 母题来自名字本身：贝 = 贝壳，也是古代贝币。账、财、货、购、贮、赚、赔
- * 都从「贝」。所以这本账的气质不是「理财 App」，而是一页纸账簿。
+ * 这本账簿的形制取自一张购物小票，因为它就是这个东西：一笔交易的凭证。
+ * 小票不是被选来当装饰的风格 —— 它是这个题材本来的样子。
  *
- * 三条不可让渡的设计语言：
- *   1. 单横线是分隔（笔与笔之间），双横线是结算（日小计、月合计）。
- *      这是真账簿的结账语言，不是装饰。
- *   2. 金额栏一律等宽字体 + 表格数字，小数点必须跨行严格对齐。
- *      能竖着把一列数字读成算术，是这套设计的全部价值所在。
- *   3. 没有卡片、没有阴影、没有圆角。纸和墨只有线和面。
- *      --radius 统一 2px，只留给按钮与输入框，保留一点可点按的暗示。
+ * 三条来自实物的规矩：
  *
- * 颜色对比度已按 WCAG AA 核算（相对页面底色 --paper #EFEDE7）：
- *   ink 15.2:1 · ink-soft 6.8:1 · ink-faint 5.2:1
- *   primary 8.4:1 · shell 5.2:1 · danger 5.0:1
- * 全部通过正文 4.5:1 门槛，没有为了好看而牺牲可读性。
- * ink-faint 的取值还被下沉底色（--paper-sunk）约束：按钮按下态与禁用态会把
- * 它放在 #E4E1D9 上，那里只有 4.63:1，再浅一点就会跌破 AA。
- * 朱砂只承担「超支」与「删除」两种语义，绝不参与装饰。
+ *   1. **纯黑白。** 没有第二种颜色。热敏纸只有黑与白，
+ *      而这条限制恰好帮了忙：收入与支出的区别由**符号与字重**承担，
+ *      超支只是一个负数。颜色没有被剥夺，是本来就不需要 ——
+ *      能竖着读成一列算术，靠的是等宽与右对齐，不是颜色。
+ *
+ *   2. **等宽承载全部数字与机器信息。** 收据打印机用的就是等宽字体，
+ *      这不是巧合：等宽让小数点跨行严格对齐。宋体已从体系里去掉 ——
+ *      小票上不该有衬线。
+ *
+ *   3. **锯齿撕边是纸的边，不是画上去的花纹。** 每张小票上下各有一道
+ *      撕开的齿边（.tear-t / .tear-b），票与票之间露出台面色。
+ *      实现上是在纸外画一条台面色带，再把纸色的三角填进去 ——
+ *      不用 mask，因为台面色是平的（见下方 .tear 的注释）。
+ *
+ * 对比度已按 WCAG AA 核算（小票纸 #FFFFFF）：
+ *   ink 20.6:1 · ink-soft 9.0:1 · ink-faint 5.6:1
+ * 全部通过正文 4.5:1 门槛。ink-faint 的取值被台面色约束：
+ * 台面上（#E9E9E9）只有 4.6:1，再浅一点就跌破 AA。
  */
 
 @import 'tailwindcss' source(none);
 @import 'tw-animate-css';
 
-/* 显式声明扫描范围，关闭自动探测：服务端代码里的字符串不该被当成类名 */
 @source '../../index.html';
 @source '../../src';
 
-/* 首版不做深色模式。把 dark: 变体限定为「祖先带 .dark 类」，
-   而我们从不下发该类 —— 这样 shadcn 组件里残留的 dark: 工具类
-   不会因为用户手机开了深色模式而误触发，把账簿变成一团黑。 */
+/* 首版不做深色模式。把 dark: 变体限定为「祖先带 .dark 类」，而我们从不下发该类 ——
+   这样 shadcn 组件里残留的 dark: 工具类不会因为手机开了深色模式而误触发。 */
 @custom-variant dark (&:is(.dark *));
 
 :root {
   /* ---------- 纸与墨 ---------- */
-  --paper: #efede7; /* 珠母白 —— 页面底 */
-  --paper-sunk: #e4e1d9; /* 下沉纸色 —— 日期栏、输入框底 */
-  --paper-raised: #f7f5f0; /* 抬起纸色 —— 抽屉、弹层 */
+  --counter: #e9e9e9; /* 台面 —— 小票躺在它上面 */
+  --paper: #ffffff; /* 小票纸 */
+  --paper-sunk: #f4f4f4; /* 票面上的浅底（分组带、输入底） */
 
-  --ink: #1a1d1c; /* 墨 —— 正文与金额 */
-  --ink-soft: #4e524d; /* 淡墨 —— 分类·账户等次级信息 */
-  --ink-faint: #616459; /* 更淡 —— 星期、时间戳 */
+  /* 不用纯 #000：纯黑压在纯白上在小屏上会产生光晕，
+     笔画细的等宽数字尤其明显。20.6:1 已经远超需要的对比度。 */
+  --ink: #0a0a0a;
+  --ink-soft: #4a4a4a;
+  --ink-faint: #6b6b6b;
 
-  --rule: #b8b3a7; /* 账簿单横线 */
-  --rule-soft: #d3cfc5; /* 更轻的内部细分隔线 */
+  --rule: #d6d6d6; /* 票面细线 */
+  --rule-soft: #ebebeb; /* 更轻的内部线 */
+  --perf: #ababab; /* 齿孔虚线的颜色 */
 
-  /* ---------- 彩 ---------- */
-  --primary: #26475e; /* 靛墨 —— 收入、主按钮、焦点环 */
-  --primary-deep: #1a3346; /* 靛墨加深 —— 按下态 */
-  --shell: #7a5c43; /* 贝齿褐 —— 日期栏、次级强调 */
-  --danger: #b33a2b; /* 朱砂 —— 仅超支与删除 */
+  /* ---------- 几何 ----------
+     纸张是方的（撕边本身就是它的「圆角」），
+     而控件留一点圆角：纸是记录，控件是机器。两者的区别是有意的。 */
+  --radius-paper: 0px;
+  --radius-control: 6px;
+  --radius-pill: 999px;
+
+  --tooth-w: 14px; /* 撕边一个齿的宽度 */
+  --tooth-h: 7px; /* 撕边齿的高度 */
 
   /* ---------- shadcn-vue 语义层 ----------
-     组件只认这些名字，于是组件库能和我们自己的调色板共存而不打架。 */
+     组件只认这些名字，于是组件库能和这套黑白体系共存。
+
+     ★ `--background` 必须是**纸**，不能是台面。
+
+     踩过的坑：一开始把它指向台面色（“页面背景就是台面嘛”），
+     结果 shadcn 的 DialogContent / SheetContent / AlertDialogContent /
+     Switch 的圆钮都写着 `bg-background` —— 它们指的是
+     “**组件渲染在上面的那个面**”，而那应当是纸。
+     于是抽屉变成一块台面灰，浮在小票上像一块补丁。
+
+     这个坑很难用眼睛发现：灰度差很小（#E9E9E9 与 #FFFFFF），
+     而我确实是靠**量出来的 RGB** 才确认的。
+
+     台面是本设计自己的概念（`--counter`），由 body 单独给，
+     不往组件库的词汇里塞。 */
   --background: var(--paper);
   --foreground: var(--ink);
-  --card: var(--paper-raised);
+  --card: var(--paper);
   --card-foreground: var(--ink);
-  --popover: var(--paper-raised);
+  --popover: var(--paper);
   --popover-foreground: var(--ink);
+  --primary: var(--ink);
   --primary-foreground: var(--paper);
   --secondary: var(--paper-sunk);
   --secondary-foreground: var(--ink);
   --muted: var(--paper-sunk);
-  --muted-foreground: var(--ink-soft);
+  --muted-foreground: var(--ink-faint);
   --accent: var(--paper-sunk);
   --accent-foreground: var(--ink);
-  --destructive: var(--danger);
+  /* 危险态也是黑的。小票上没有红字 ——
+     删除的「危险」由字重与下划线承担，见 Button 的 destructive 变体。 */
+  --destructive: var(--ink);
   --destructive-foreground: var(--paper);
   --border: var(--rule);
-  --input: var(--rule-soft);
-  --ring: var(--primary);
+  --input: var(--rule);
+  --ring: var(--ink);
 
-  --radius: 2px;
+  --radius: var(--radius-control);
 }
 
 /* 原始值定义在 :root，再由 @theme inline 映射成工具类。
    这样做而不是直接写 @theme —— 因为 Tailwind 会摇掉「没被工具类用到」的
    主题变量，而上面 :root 里的 var() 引用它看不见，会导致变量凭空消失。 */
 @theme inline {
+  --color-counter: var(--counter);
   --color-paper: var(--paper);
   --color-paper-sunk: var(--paper-sunk);
-  --color-paper-raised: var(--paper-raised);
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
   --color-ink-faint: var(--ink-faint);
   --color-rule: var(--rule);
   --color-rule-soft: var(--rule-soft);
-  --color-primary: var(--primary);
-  --color-primary-deep: var(--primary-deep);
-  --color-shell: var(--shell);
-  --color-danger: var(--danger);
+  --color-perf: var(--perf);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -101,6 +125,7 @@
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -114,19 +139,27 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  /* 账簿没有圆角。给按钮与输入框留 2px，仅此而已。 */
-  --radius-sm: 2px;
-  --radius-md: 2px;
-  --radius-lg: 2px;
-  --radius-xl: 3px;
+  --radius-sm: var(--radius-control);
+  --radius-md: var(--radius-control);
+  --radius-lg: var(--radius-control);
+  --radius-xl: var(--radius-control);
 
-  /* 标题与中文用宋体（只加载 600 一档）—— 账簿的骨。
-     分工规则：宋体只承担账簿的印刷性标签（月份、结余、小节标题、应用名），
-     凡是「应用在对你说话」的句子都用黑体：宋体在手机小字号下笔画会发虚。
-     金额用等宽 —— 对齐是本设计的记忆点。
-     正文用系统中文无衬线栈：不额外下载第二套中文字体，首屏最快。 */
-  --font-serif: 'Noto Serif SC', 'Songti SC', 'SimSun', Georgia, serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* 两套字体，分工与真实小票一致：
+       - 机器打出来的东西（数字、日期、编号、拉丁字母标签）走等宽。
+         热敏打印机的字模就是等宽的，而等宽让小数点跨行对齐 ——
+         这是「能竖着读成一列算术」的前提。
+       - 人写的店名与品名（中文）走系统中文无衬线。
+         真实中文小票上汉字与数字本来就来自两套字模，宽度也不一样。
+
+     ★ 等宽栈里**必须**把中文字体排在通用 `monospace` 之前。
+     踩过的坑：只写 'IBM Plex Mono', ..., monospace 时，
+     英文与数字都正常，而中文会一直往下回退到**浏览器默认的衬线体**
+     （Windows/Chrome 上是宋体）—— 于是刚从小票体系里去掉的衬线
+     又从后门回来了，而且各平台回退到不同字体，版面还不一致。
+     汉字在等宽上下文里应当用与正文同一套无衬线中文字，\n     这也正是真实小票的样子。 */
+  --font-mono:
+    'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'PingFang SC',
+    'HarmonyOS Sans SC', 'MiSans', 'Noto Sans SC', 'Microsoft YaHei', monospace;
   --font-sans:
     -apple-system, BlinkMacSystemFont, 'PingFang SC', 'HarmonyOS Sans SC', 'MiSans',
     'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
@@ -134,7 +167,7 @@
 
 @layer base {
   /* Tailwind v4 的 border-color 默认取 currentColor；
-     账簿里的线永远是线的颜色，不跟着文字走。 */
+     票面上的线永远是线的颜色，不跟着文字走。 */
   *,
   ::before,
   ::after {
@@ -148,8 +181,8 @@
 
   body {
     margin: 0;
-    background-color: var(--background);
-    color: var(--foreground);
+    background-color: var(--counter);
+    color: var(--ink);
     font-family: var(--font-sans);
     /* 这是应用而不是网页：禁用橡皮筋回弹，避免整页跟着手指位移 */
     overscroll-behavior-y: none;
@@ -157,14 +190,13 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  /* 键盘可达性：实线焦点环，形状清晰，
-     比半透明阴影在任何底色上都更容易被看见 */
+  /* 键盘可达性：实线焦点环。黑白体系里没有比墨色更醒目的东西，
+     所以用 2px 墨色实线 + 留白，而不是半透明阴影。 */
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
 
-  /* 尊重系统的「减弱动态效果」设置 */
   @media (prefers-reduced-motion: reduce) {
     *,
     ::before,
@@ -178,21 +210,9 @@
 }
 
 @layer components {
-  /* 账簿单横线：分隔两笔 */
-  .rule-t {
-    border-top: 1px solid var(--rule);
-  }
-
-  /* 账簿结算线。
-     真账簿在合计处画一粗一细两条线，表示「这一栏已经结清」。
-     3px double 正好渲染成两条细线，是账簿通用的结算语言。
-     这条线承载的是信息（此处发生了结算），不是装饰。 */
-  .rule-settle {
-    border-top: 3px double var(--ink);
-  }
-
-  /* 金额栏。所有金额都必须带这个类 ——
-     一旦有一行不是等宽，整列的数字就对不起，设计的全部价值随之消失。 */
+  /* ── 等宽栏 ────────────────────────────────────────────────────────────
+     所有金额、日期、编号都必须带这个类。一旦有一行不是等宽，
+     整列的数字就对不起，「竖着读成一列算术」这个全部价值随之消失。 */
   .num {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
@@ -200,95 +220,211 @@
     letter-spacing: -0.01em;
   }
 
-  /* 账簿页宽：手机上是全宽，桌面上是一页纸的宽度 */
-  .page-x {
-    padding-inline: 1.25rem;
+  /* ── 机器信息 ──────────────────────────────────────────────────────────
+     小票上那些非数字的机器信息：接口名、单号前缀、操作员编号。
+     小字号 + 拉开字距，是热敏打印机的字模观感。 */
+  .machine {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.08em;
+    color: var(--ink-faint);
   }
 
-  /* 账簿的小节标题。宋体 + 一条单横线，是页面里重复最多的一种分组语言。 */
-  .ledger-section-title {
-    font-family: var(--font-serif);
-    font-size: 0.9375rem;
-    font-weight: 600;
+  /* ── 票面分区标题 ──────────────────────────────────────────────────── */
+  .receipt-label {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.16em;
+    color: var(--ink-faint);
+  }
+
+  /* ── 撕边 ────────────────────────────────────────────────────────────
+     小票上下的锯齿。票与票之间露出台面色。
+
+     ★ 实现方式：不裁纸，而是在纸外**画一条台面色带**，
+       再把纸色的三角填进去。之所以能这么做，是因为台面是一层平色。
+
+       这样做而不是用 mask-image，有两个实际理由：
+         - 不用处理 mask 的浏览器差异与 mask-mode 的字形；
+         - 三角是**画出来的实色**，缩放时不会因为抗锯齿而出现灰边 ——
+           而灰色出现在一个承诺「纯黑白」的设计里格外显眼。
+
+       代价：台面必须保持平色。如果将来给台面加纹理或渐变，
+       这里要换成 mask 方案。 */
+  .tear {
+    position: relative;
+  }
+
+  .tear::before,
+  .tear::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: var(--tooth-h);
+    background-color: var(--counter);
+    background-repeat: repeat-x;
+    background-size: var(--tooth-w) var(--tooth-h);
+    pointer-events: none;
+  }
+
+  /* 上边：三角朝上，底边贴着纸 */
+  .tear::before {
+    bottom: 100%;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='7'%3E%3Cpath d='M0 7L7 0L14 7Z' fill='%23fff'/%3E%3C/svg%3E");
+  }
+
+  /* 下边：三角朝下 */
+  .tear::after {
+    top: 100%;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='7'%3E%3Cpath d='M0 0L7 7L14 0Z' fill='%23fff'/%3E%3C/svg%3E");
+  }
+
+  /* 只贴上边或只贴下边（底部导航上沿之类的位置用得上） */
+  .tear-t::before,
+  .tear-t::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: var(--tooth-h);
+    pointer-events: none;
+  }
+
+  .tear-t::before {
+    display: none;
+  }
+
+  .tear-t::after {
+    bottom: 100%;
+    top: auto;
+    background-color: var(--counter);
+    background-repeat: repeat-x;
+    background-size: var(--tooth-w) var(--tooth-h);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='7'%3E%3Cpath d='M0 7L7 0L14 7Z' fill='%23fff'/%3E%3C/svg%3E");
+  }
+
+  /* ── 齿孔虚线 ────────────────────────────────────────────────────────
+     小票上分隔段落的那条点断线（「此处撕开」那种）。
+     用 repeating-linear-gradient 而不是 border-style: dashed ——
+     后者的虚线长度由浏览器决定，各平台不一样，而这条线是版面骨架。 */
+  .perf {
+    height: 1px;
+    background-image: repeating-linear-gradient(
+      90deg,
+      var(--perf) 0 5px,
+      transparent 5px 10px
+    );
+  }
+
+  /* ── 结算双线 ═══ ────────────────────────────────────────────────────
+     小票在上合计之前打的那条双线。这是本设计里唯一从账簿直接继承下来的
+     符号，而它恰好也是小票自己的语言：它表示「下面这一行是合计」。 */
+  .rule-double {
+    border-top: 3px double var(--ink);
+  }
+
+  /* ── 出错行 ────────────────────────────────────────────────────────────
+     黑白体系里没有红色可用。而热敏打印机也只有四种强调手段：
+     加粗、下划线、反白、放大 —— 它打不出颜色。
+
+     所以出错的行用一个**实心方点**起头（印刷品上标「注意」的传统做法），
+     再加一档字重。不用反白：反白是留给「结余」那种唯一一个最重要的数的，
+     用第二次就不再是重点了。 */
+  .alert {
+    font-weight: 500;
     color: var(--ink);
   }
 
-  /* 骨架屏：一条淡淡的横线，形状与它替代的那行文字一致。
-     用横线而不是灰块，才不会在账簿里凭空出现一堆「卡片」。 */
-  .ledger-skeleton {
-    background-color: var(--paper-sunk);
-    border-radius: 2px;
-    animation: ledger-pulse 1.6s ease-in-out infinite;
+  .alert::before {
+    content: '';
+    display: inline-block;
+    width: 0.375rem;
+    height: 0.375rem;
+    margin-right: 0.4375rem;
+    background-color: var(--ink);
+    vertical-align: 0.0625em;
   }
 
-  @keyframes ledger-pulse {
-    0%,
-    100% {
-      opacity: 1;
-    }
-    50% {
-      opacity: 0.45;
-    }
+  /* ── 票面骨架 ────────────────────────────────────────────────────────
+     一张小票：白纸、方角、上下撕边。
+     宽度刻意收窄 —— 真实小票是窄条的，而窄条让「一列数字」更容易被读完。 */
+  .receipt {
+    position: relative;
+    background-color: var(--paper);
+    border-radius: var(--radius-paper);
+  }
+
+  .page-x {
+    padding-inline: 1.25rem;
   }
 }
 
-/* ==========================================================================
-   浮层的账簿化改造 —— 覆盖 shadcn 的库默认值
-   ==========================================================================
+/* ══════════════════════════════════════════════════════════════════════════
+   浮层的改造 —— 覆盖 shadcn 的库默认值
 
    ★ 这一段刻意写在**任何 @layer 之外**。
 
    Tailwind v4 的层序是 theme → base → components → utilities，
    工具类永远压过 components 层。shadcn 组件把颜色直接写在 class 上
-   （`bg-black/80`），所以想改它只能：
-     a) 改那 102 个组件文件 —— 但它们是注册表拉来的，
+   （`bg-popover`、`rounded-md`、`shadow-lg`），所以想改它只能：
+     a) 改那 102 个组件文件 —— 但它们是从注册表拉来的，
         下次 fetch-shadcn.mjs 重跑就被覆盖，改动会无声消失；
      b) 用 !important —— 能工作，但下一个接手的人没法知道哪些是「故意的」；
      c) 用无层级 CSS（这里）—— 无层级的普通声明在层叠里优先于所有 @layer。
-
-   选 (c)：覆盖集中在一处、按 data-slot 定位（组件自己声明的稳定钩子）、
-   且注释说明了每一条为什么与库默认不同。
-   ========================================================================== */
+   选 (c)。
+   ══════════════════════════════════════════════════════════════════════════ */
 
 /* 遮罩。
    库默认是 bg-black/80 —— 一块几乎不透明的黑板。
-   但这是一本纸账簿：浮层应该读作「一张纸压在上面」，
-   底下的纸页仍然隐约可辨，人才知道自己没有离开当前这一页。
-   所以改成墨色的淡罩，并去掉纯黑（纯黑在暖白纸上会偏冷）。 */
+   小票的语言里，「浮层」是另一张纸压在上面，底下的票据仍应隐约可辨，
+   人才知道自己没有离开当前这一页。所以是墨色淡罩，不是黑板。 */
 [data-slot='dialog-overlay'],
 [data-slot='alert-dialog-overlay'],
-[data-slot='sheet-overlay'],
-[data-slot='drawer-overlay'] {
-  background-color: color-mix(in oklab, var(--ink) 34%, transparent);
+[data-slot='sheet-overlay'] {
+  background-color: rgb(10 10 10 / 0.28);
 }
 
-/* 浮层的投影。
-   正文流水严格无阴影（线分组，不用容器分组）—— 但浮层必须表达「在纸面之上」，
-   否则它和正文分不出层级。
-   这里把库的 shadow-lg 换成墨色调、贴得很近的两层：
-   纸不会飘很高，影子的职责只是让人看出边界。 */
+/* 浮层就是纸。没有投影 —— 投影属于另一套语言（Material），
+   而这里表达层级的手段是**撕边**：抽屉的上沿是锯齿，
+   它一眼就是「一张新纸推上来了」。 */
 [data-slot='dialog-content'],
 [data-slot='alert-dialog-content'],
 [data-slot='sheet-content'],
 [data-slot='popover-content'],
 [data-slot='dropdown-menu-content'],
-[data-slot='select-content'] {
-  box-shadow:
-    0 1px 2px color-mix(in oklab, var(--ink) 8%, transparent),
-    0 10px 28px -10px color-mix(in oklab, var(--ink) 22%, transparent);
+[data-slot='select-content'],
+[data-slot='command'] {
+  border-radius: 0;
+  box-shadow: none;
+  border-color: var(--ink);
 }
 
-/* 底部抽屉：上沿加一条账簿横线。
-   它是「另起一页」而不是「长出一个面板」。 */
+/* 底部抽屉的上沿：一条锯齿撕边，而不是圆角加投影。
+   这是整个设计里最重要的一个「用形制代替装饰」的地方 ——
+   「记一笔」面板看起来就是一张正在从打印机里吐出来的纸。 */
 [data-slot='sheet-content'][data-side='bottom'] {
-  border-top: 1px solid var(--rule);
+  border-top: none;
 }
 
-/* 进度条。
-   库默认是 rounded-full 的胶囊 —— 这个形状不属于账簿（--radius 是 2px）。
-   改成一条底槽加一条墨条，和账簿里「已用 / 预算」这种比列关系的读法一致。 */
+[data-slot='sheet-content'][data-side='bottom']::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: var(--tooth-h);
+  background-color: var(--counter);
+  background-repeat: repeat-x;
+  background-size: var(--tooth-w) var(--tooth-h);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='7'%3E%3Cpath d='M0 7L7 0L14 7Z' fill='%23fff'/%3E%3C/svg%3E");
+  pointer-events: none;
+}
+
+/* 进度条：一条墨色的实条压在浅槽上。
+   不用胶囊形状 —— 小票上没有胶囊。 */
 [data-slot='progress'] {
-  border-radius: 2px;
+  border-radius: 0;
   background-color: var(--rule-soft);
   height: 0.375rem;
 }
@@ -297,67 +433,42 @@
   background-color: var(--ink);
 }
 
-/* 超支时进度条转朱砂。选择器放在这里而不是组件里，
-   是因为「超支」是账务语义，不该由通用进度条组件承担。 */
-[data-slot='progress'][data-over='true'] [data-slot='progress-indicator'] {
-  background-color: var(--danger);
-}
-
-/* 骨架屏统一底色 */
 [data-slot='skeleton'] {
   background-color: var(--paper-sunk);
-  border-radius: 2px;
+  border-radius: 0;
 }
 
-/* 滚动条的刺猬感太强，账簿里不需要那么显眼 */
 [data-slot='scroll-area-thumb'] {
   background-color: var(--rule);
 }
 
 /* 分类面板的组标题吸顶。
    96 个分类滚起来很长，而一旦滚过组标题，用户就不知道自己在哪一组里了。
-   吸顶用底色而不是投影或边框来表达遮挡 —— 账簿里就只有一个纸色。
-
-   底色必须是 sheet 上实际存在的那一层（--background），而不是 --popover：
-   CategoryPicker 给 Command 根节点传了 bg-transparent，把库默认的
-   bg-popover 去掉了，所以背景实际上是 sheet 的纸色。
-   用 --popover 的话，吸顶标题会是一条比周围**更亮**的横带。 */
+   底色必须是票面白（不是台面色）—— 它压着的面就是纸。 */
 [data-slot='command-group'] [data-slot='command-group-heading'] {
   position: sticky;
   top: 0;
   z-index: 1;
-  background-color: var(--background);
-  /* 标题下面补一条细分隔线，否则吸顶时它和下面的条目会粘连 */
+  background-color: var(--paper);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.16em;
   box-shadow: inset 0 -1px 0 var(--rule-soft);
 }
 
-/* 分类条目的行高。
-   库默认 py-1.5 是为桌面鼠标设计的；在手机上 96 项需要更紧凑的扫描节奏，
-   但也不能小到点不中 —— min-height 2.5rem 让点击区约 40px，
-   接近 iOS 的 44pt 下限。
-
-   注意它是 min-height 而不是 padding，所以与条目自己的 py 不冲突。 */
 [data-slot='command-item'] {
   min-height: 2.5rem;
+  border-radius: 0;
 }
 
-/* 命令面板的滚动容器：把滚动链断在面板内，
-   否则到底之后继续滑会让下面的页面跟着滚。 */
 [data-slot='command-list'] {
   overscroll-behavior: contain;
 }
 
 /* ── 标签页 ────────────────────────────────────────────────────────────
-   库默认是一套「灰底 + 胶囊 + 柔和阴影」的分段控件（iOS 那种）。
-   在账簿里，标签页的角色是**索引标签**：一行文字，选中的那个下面压一道墨线。
-   所以底色、圆角、阴影全部去掉，只留位置状态。
-
-   库里还写了一句 `data-[state=active]:border-ink` 式的边框默认值，
-   它会把四条边一起上色 —— 结果就是选中的标签被描了一个方框，
-   而账簿里没有方框。所以这里连 border 一起接管。
-
-   写在无层级处（理由见本文件顶部说明），因此对所有用到 Tabs 的地方生效 ——
-   这是有意为之：这本账簿里的标签页只有这一种长相。 */
+   库默认是灰底胶囊分段控件。这里是小票上的两个词加一道墨线 ——
+   小票没有分段控件，它只有印刷体。
+   写在无层级处所以对所有 Tabs 生效，这是有意为之：这套体系里标签页只有一种长相。 */
 [data-slot='tabs-list'] {
   background-color: transparent;
   border-radius: 0;
@@ -384,17 +495,11 @@
   border-bottom-color: var(--ink);
   background-color: transparent;
   color: var(--ink);
-  font-weight: 500;
+  font-weight: 600;
   box-shadow: none;
 }
 
-/* ==========================================================================
-   路由切换：一页翻过去
-   ========================================================================== */
-
-/* 极短的淡入。目的是让「换了一页」这件事可感知，
-   而不是做一段动画给人看 —— 超过 200ms 在记账时会变成阻碍。
-   写在无层级处，同时受 prefers-reduced-motion 的全全局降级保护。 */
+/* ── 路由切换：一页翻过去 ────────────────────────────────────────────── */
 .page-enter-active,
 .page-leave-active {
   transition: opacity 0.14s ease-out;

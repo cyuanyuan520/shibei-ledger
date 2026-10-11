@@ -1,8 +1,12 @@
 <script setup lang="ts">
 /**
- * 设置 —— 账簿的维护台。
+ * 设置 —— 一叠小票。
  *
- * 三件事按「用户多久用一次」排序：账户、分类、运行状态。
+ * 与「一天一张票」是同一条规则：**一段独立的东西就是一张独立的纸**。
+ * 账户、分类、运行状态、这台设备、关于，各是一张票，票与票之间露出台面色。
+ *
+ * 控件（「添加」「编辑」）与页面抬头放在灰台面上，不放在票里 ——
+ * 票是记录，机器那一侧才放能改变状态的东西。
  *
  * 自部署项目最常见的失败是「环境变量没配好」和「连接串写错」，
  * 而部署者能看到的往往只有一句 500。所以运行状态把服务端自检结果原样摊开：
@@ -16,7 +20,8 @@ import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import AccountSheet from '@/components/AccountSheet.vue'
 import CategorySheet from '@/components/CategorySheet.vue'
-import LedgerHead from '@/components/LedgerHead.vue'
+import ReceiptPaper from '@/components/receipt/ReceiptPaper.vue'
+import ReceiptRule from '@/components/receipt/ReceiptRule.vue'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { resolveIcon } from '@/lib/icons'
@@ -85,9 +90,7 @@ function openCategory(category: CategoryDto | null, parent: CategoryNodeDto | nu
  *
  * 拿不到就直接不打开面板。反过来的话，`openCategory(null, null)` 会让面板
  * 渲染成「添加一级分类」—— 用户点的是「编辑」，却会提交出一个新分类。
- *
- * 今天这不可达（树与 categoryById 同源），但「找不到」被映射成「新建」这个
- * fallback 形状本身就是错的，不该留着。
+ * 「找不到」被映射成「新建」这个 fallback 形状本身就是错的。
  */
 function editCategory(id: string): void {
   const category = ledger.categoryById.get(id)
@@ -135,6 +138,10 @@ const accessText = computed(() => {
   return health.value.accessConfigured ? '已配置' : '未配置'
 })
 
+const runtimeOk = computed(
+  () => databaseOk.value && health.value?.missingEnvVars.length === 0,
+)
+
 async function logout(): Promise<void> {
   loggingOut.value = true
   await session.logout()
@@ -144,267 +151,325 @@ async function logout(): Promise<void> {
 </script>
 
 <template>
-  <div class="pb-10">
-    <LedgerHead title="设置" />
+  <div class="px-3 pt-4 pb-6">
+    <header class="mb-3 px-2">
+      <h1 class="font-mono text-[1.75rem] leading-none font-medium tracking-[0.06em] text-ink">
+        设置
+      </h1>
+    </header>
 
-    <!-- ══ 账户 ══════════════════════════════════════════════════════════ -->
-    <section class="page-x mt-6" aria-labelledby="settings-accounts">
-      <div class="flex items-baseline justify-between gap-4">
-        <h2 id="settings-accounts" class="ledger-section-title">账户</h2>
-        <button
-          type="button"
-          class="flex items-center gap-1 text-[0.75rem] text-ink-soft transition-colors active:text-ink"
-          @click="openAccount(null)"
+    <div class="space-y-6">
+      <!-- ══ 账户 ════════════════════════════════════════════════════════ -->
+      <ReceiptPaper flush>
+        <div class="px-5 pt-4">
+          <div class="flex items-baseline justify-between gap-3">
+            <h2 class="font-mono text-[0.9375rem] font-medium text-ink">账户</h2>
+            <button
+              type="button"
+              class="flex items-center gap-1 text-[0.75rem] text-ink-soft"
+              @click="openAccount(null)"
+            >
+              <Plus :size="13" :stroke-width="2" aria-hidden="true" />
+              添加
+            </button>
+          </div>
+        </div>
+
+        <div class="px-5 pt-3">
+          <ReceiptRule variant="solid" />
+        </div>
+
+        <!-- 错误态排在空态之前：失败时不能让界面说出「还没有账户」这句假话 -->
+        <div v-if="ledger.error" class="px-5 py-4">
+          <p class="alert text-[0.8125rem]">{{ ledger.error }}</p>
+          <Button variant="outline" size="sm" class="mt-3" @click="ledger.ensure()">
+            重新载入
+          </Button>
+        </div>
+
+        <p
+          v-else-if="ledger.loading && ledger.accounts.length === 0"
+          class="px-5 py-4 text-[0.8125rem] text-ink-faint"
         >
-          <Plus :size="13" :stroke-width="2" aria-hidden="true" />
-          添加
-        </button>
-      </div>
-      <div class="rule-t mt-2.5"></div>
+          正在载入账户…
+        </p>
 
-      <p
-        v-if="ledger.loading && ledger.accounts.length === 0 && !ledger.error"
-        class="py-3 text-[0.8125rem] text-ink-faint"
-      >
-        正在载入账户…
-      </p>
-
-      <!-- 错误态排在空态之前：失败时不能让界面说出「还没有账户」这句假话 -->
-      <div v-else-if="ledger.error" class="py-3">
-        <p class="text-[0.8125rem] text-danger">{{ ledger.error }}</p>
-        <Button variant="outline" size="sm" class="mt-3" @click="ledger.ensure()">
-          重新载入
-        </Button>
-      </div>
-
-      <ul v-else class="divide-y divide-rule-soft">
-        <li v-for="account in ledger.accounts" :key="account.id">
+        <div v-else class="px-5 py-1">
           <button
+            v-for="account in ledger.accounts"
+            :key="account.id"
             type="button"
-            class="flex w-full items-center gap-3 py-3 text-left transition-colors active:bg-paper-sunk"
+            class="flex w-full items-baseline gap-3 py-2.5 text-left transition-colors active:bg-paper-sunk"
             @click="openAccount(account)"
           >
             <component
               :is="resolveIcon(account.icon)"
-              :size="17"
+              :size="15"
               :stroke-width="1.6"
-              class="shrink-0 text-ink-faint"
+              class="shrink-0 self-center text-ink-faint"
               aria-hidden="true"
             />
             <span class="min-w-0 flex-1">
-              <span class="block truncate text-[0.9375rem]" :class="account.archived ? 'text-ink-faint' : 'text-ink'">
+              <span
+                class="block truncate text-[0.9375rem] leading-snug"
+                :class="account.archived ? 'text-ink-faint' : 'text-ink'"
+              >
                 {{ account.name }}
-                <span v-if="account.archived" class="ml-1.5 text-[0.75rem]">已归档</span>
+                <span v-if="account.archived" class="ml-1.5 text-[0.6875rem]">已归档</span>
               </span>
-              <span class="mt-0.5 block text-[0.75rem] text-ink-faint">
+              <span class="mt-0.5 block text-[0.6875rem] text-ink-faint">
                 {{ ACCOUNT_KIND_LABELS[account.kind] }}
                 <template v-if="!account.includeInNetWorth"> · 不计入净资产</template>
-                <template v-if="account.transactionCount > 0"> · {{ account.transactionCount }} 笔</template>
+                <template v-if="account.transactionCount > 0">
+                  · {{ account.transactionCount }} 笔
+                </template>
               </span>
             </span>
-            <span class="num shrink-0 text-[0.9375rem]" :class="account.balanceCents < 0 ? 'text-danger' : 'text-ink'">
+            <span
+              class="num shrink-0 text-[0.9375rem]"
+              :class="account.balanceCents < 0 ? 'font-medium text-ink' : 'text-ink'"
+            >
               {{ formatYuanWithSymbol(account.balanceCents) }}
             </span>
           </button>
-        </li>
-      </ul>
+        </div>
 
-      <p class="pt-2.5 text-[0.75rem] leading-relaxed text-ink-faint">
-        账户余额由流水推导，不需要手工维护。
-        <template v-if="ledger.netWorthCents !== 0">
-          当前净资产
-          <span class="num text-ink-soft">{{ formatYuanWithSymbol(ledger.netWorthCents) }}</span>。
-        </template>
-      </p>
-    </section>
+        <div class="px-5 pt-2 pb-4">
+          <p class="text-[0.6875rem] leading-relaxed text-ink-faint">
+            账户余额由流水推导，不需要手工维护。
+            <template v-if="ledger.netWorthCents !== 0">
+              当前净资产
+              <span class="num text-ink-soft">{{ formatYuanWithSymbol(ledger.netWorthCents) }}</span
+              >。
+            </template>
+          </p>
+        </div>
+      </ReceiptPaper>
 
-    <!-- ══ 分类 ══════════════════════════════════════════════════════════ -->
-    <section class="page-x mt-9" aria-labelledby="settings-categories">
-      <div class="flex items-baseline justify-between gap-4">
-        <h2 id="settings-categories" class="ledger-section-title">分类</h2>
-        <button
-          type="button"
-          class="flex items-center gap-1 text-[0.75rem] text-ink-soft transition-colors active:text-ink"
-          @click="openCategory(null, null)"
-        >
-          <Plus :size="13" :stroke-width="2" aria-hidden="true" />
-          添加一级
-        </button>
-      </div>
-      <div class="rule-t mt-2.5"></div>
+      <!-- ══ 分类 ════════════════════════════════════════════════════════ -->
+      <ReceiptPaper flush>
+        <div class="px-5 pt-4">
+          <div class="flex items-baseline justify-between gap-3">
+            <h2 class="font-mono text-[0.9375rem] font-medium text-ink">分类</h2>
+            <button
+              type="button"
+              class="flex items-center gap-1 text-[0.75rem] text-ink-soft"
+              @click="openCategory(null, null)"
+            >
+              <Plus :size="13" :stroke-width="2" aria-hidden="true" />
+              添加一级
+            </button>
+          </div>
+        </div>
 
-      <Tabs v-model="categoryKind" class="mt-3">
-        <!--
-          标签页的外观全部在 main.css 里按 data-slot 接管了
-          （库默认是灰底胶囊分段控件，与账簿语言冲突），
-          所以这里不写一长串 data-[state=...] 覆盖 —— 那种写法会随着
-          库版本变动而失效，而且同一个调整要重复两遍。
-        -->
-        <TabsList>
-          <TabsTrigger value="expense" class="text-[0.875rem]">支出</TabsTrigger>
-          <TabsTrigger value="income" class="text-[0.875rem]">收入</TabsTrigger>
-        </TabsList>
+        <div class="px-5 pt-3">
+          <Tabs v-model="categoryKind">
+            <TabsList>
+              <TabsTrigger value="expense" class="text-[0.875rem]">支出</TabsTrigger>
+              <TabsTrigger value="income" class="text-[0.875rem]">收入</TabsTrigger>
+            </TabsList>
 
-        <TabsContent v-for="kindValue in ['expense', 'income'] as const" :key="kindValue" :value="kindValue" class="mt-0">
-          <ul class="divide-y divide-rule-soft">
-            <li v-for="node in nodes" :key="node.id">
-              <!-- 一级分类 -->
-              <div class="flex items-center gap-2">
-                <button
-                  type="button"
-                  class="flex min-w-0 flex-1 items-center gap-2.5 py-3 text-left transition-colors active:bg-paper-sunk"
-                  :aria-expanded="expanded.has(node.id)"
-                  @click="toggleExpand(node.id)"
-                >
-                  <component
-                    :is="expanded.has(node.id) ? ChevronDown : ChevronRight"
-                    :size="14"
-                    :stroke-width="1.9"
-                    class="shrink-0 text-ink-faint"
-                    aria-hidden="true"
-                  />
-                  <component
-                    :is="resolveIcon(node.icon)"
-                    :size="17"
-                    :stroke-width="1.6"
-                    class="shrink-0 text-ink-soft"
-                    aria-hidden="true"
-                  />
-                  <span class="truncate text-[0.9375rem] text-ink">{{ node.name }}</span>
-                  <span class="num shrink-0 text-[0.75rem] text-ink-faint">
-                    {{ node.children.length }}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  class="flex size-8 shrink-0 items-center justify-center text-ink-faint transition-colors active:bg-paper-sunk"
-                  :aria-label="`编辑${node.name}`"
-                  @click="editCategory(node.id)"
-                >
-                  <span class="text-[0.75rem]">编辑</span>
-                </button>
-              </div>
-
-              <!-- 子目 -->
-              <ul v-if="expanded.has(node.id)" class="pb-2">
-                <li v-for="child in node.children" :key="child.id">
-                  <div class="flex items-center gap-2 pl-9">
+            <TabsContent
+              v-for="kindValue in ['expense', 'income'] as const"
+              :key="kindValue"
+              :value="kindValue"
+              class="mt-0"
+            >
+              <ul>
+                <li v-for="node in nodes" :key="node.id" class="border-b border-rule-soft last:border-b-0">
+                  <div class="flex items-center gap-2">
                     <button
                       type="button"
-                      class="min-w-0 flex-1 py-2.5 text-left text-[0.875rem] text-ink-soft transition-colors active:bg-paper-sunk"
-                      @click="editCategory(child.id)"
+                      class="flex min-w-0 flex-1 items-center gap-2.5 py-3 text-left transition-colors active:bg-paper-sunk"
+                      :aria-expanded="expanded.has(node.id)"
+                      @click="toggleExpand(node.id)"
                     >
-                      <span class="truncate">{{ child.name }}</span>
-                      <span v-if="child.isSystem" class="ml-2 text-[0.6875rem] text-ink-faint">内置</span>
+                      <component
+                        :is="expanded.has(node.id) ? ChevronDown : ChevronRight"
+                        :size="14"
+                        :stroke-width="2"
+                        class="shrink-0 text-ink-faint"
+                        aria-hidden="true"
+                      />
+                      <component
+                        :is="resolveIcon(node.icon)"
+                        :size="16"
+                        :stroke-width="1.6"
+                        class="shrink-0 text-ink-soft"
+                        aria-hidden="true"
+                      />
+                      <span class="truncate text-[0.9375rem] text-ink">{{ node.name }}</span>
+                      <span class="num shrink-0 text-[0.6875rem] text-ink-faint">
+                        {{ node.children.length }}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      class="shrink-0 px-2 py-1 text-[0.75rem] text-ink-soft"
+                      :aria-label="`编辑${node.name}`"
+                      @click="editCategory(node.id)"
+                    >
+                      编辑
                     </button>
                   </div>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    class="flex w-full items-center gap-1.5 py-2.5 pl-9 text-left text-[0.8125rem] text-ink-faint transition-colors active:bg-paper-sunk"
-                    @click="openCategory(null, node)"
-                  >
-                    <Plus :size="13" :stroke-width="1.9" aria-hidden="true" />
-                    在「{{ node.name }}」下添加子目
-                  </button>
+
+                  <ul v-if="expanded.has(node.id)" class="pb-1">
+                    <li v-for="child in node.children" :key="child.id">
+                      <button
+                        type="button"
+                        class="w-full py-2 pl-9 pr-2 text-left text-[0.875rem] text-ink-soft transition-colors active:bg-paper-sunk"
+                        @click="editCategory(child.id)"
+                      >
+                        <span class="truncate">{{ child.name }}</span>
+                        <span v-if="child.isSystem" class="ml-2 text-[0.625rem] text-ink-faint">
+                          内置
+                        </span>
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        type="button"
+                        class="flex w-full items-center gap-1.5 py-2 pl-9 pr-2 text-left text-[0.8125rem] text-ink-faint transition-colors active:bg-paper-sunk"
+                        @click="openCategory(null, node)"
+                      >
+                        <Plus :size="12" :stroke-width="2" aria-hidden="true" />
+                        在「{{ node.name }}」下添加子目
+                      </button>
+                    </li>
+                  </ul>
                 </li>
               </ul>
-            </li>
-          </ul>
-        </TabsContent>
-      </Tabs>
+            </TabsContent>
+          </Tabs>
+        </div>
 
-      <p class="pt-3 text-[0.75rem] leading-relaxed text-ink-faint">
-        分类只有两级。内置分类可以改名、可以归档，改名不会让它复活成两条。
-      </p>
-    </section>
+        <div class="px-5 pt-3 pb-4">
+          <p class="text-[0.6875rem] leading-relaxed text-ink-faint">
+            分类只有两级，图标只属于一级。内置分类可以改名、可以归档，
+            改名不会让它复活成两条。
+          </p>
+        </div>
+      </ReceiptPaper>
 
-    <!-- ══ 运行状态 ══════════════════════════════════════════════════════ -->
-    <section class="page-x mt-9" aria-labelledby="settings-runtime">
-      <h2 id="settings-runtime" class="ledger-section-title">运行状态</h2>
-      <div class="rule-t mt-2.5"></div>
+      <!-- ══ 运行状态 ════════════════════════════════════════════════════ -->
+      <ReceiptPaper>
+        <h2 class="font-mono text-[0.9375rem] font-medium text-ink">运行状态</h2>
 
-      <p v-if="healthLoading" class="py-3 text-[0.8125rem] text-ink-faint">正在读取自检结果…</p>
-      <p v-else-if="healthError" class="py-3 text-[0.8125rem] text-danger">{{ healthError }}</p>
+        <div class="pt-3">
+          <ReceiptRule variant="solid" />
+        </div>
 
-      <template v-else-if="health">
-        <dl class="divide-y divide-rule-soft">
-          <div class="flex items-baseline justify-between gap-4 py-3">
-            <dt class="text-[0.9375rem] text-ink-soft">数据库</dt>
-            <dd class="text-[0.9375rem]" :class="databaseOk ? 'text-ink' : 'text-danger'">
-              {{ databaseText }}
-            </dd>
+        <p v-if="healthLoading" class="py-4 text-[0.8125rem] text-ink-faint">
+          正在读取自检结果…
+        </p>
+        <p v-else-if="healthError" class="alert py-4 text-[0.8125rem]">{{ healthError }}</p>
+
+        <template v-else-if="health">
+          <dl class="py-1">
+            <div class="flex items-baseline justify-between gap-4 py-2.5">
+              <dt class="text-[0.875rem] text-ink-soft">数据库</dt>
+              <dd class="text-[0.875rem]" :class="databaseOk ? 'text-ink' : 'font-medium text-ink'">
+                {{ databaseText }}
+              </dd>
+            </div>
+            <div class="flex items-baseline justify-between gap-4 py-2.5">
+              <dt class="text-[0.875rem] text-ink-soft">环境变量</dt>
+              <dd
+                class="text-[0.875rem]"
+                :class="health.missingEnvVars.length === 0 ? 'text-ink' : 'font-medium text-ink'"
+              >
+                {{ envText }}
+              </dd>
+            </div>
+            <div class="flex items-baseline justify-between gap-4 py-2.5">
+              <dt class="text-[0.875rem] text-ink-soft">访问控制</dt>
+              <dd
+                class="text-[0.875rem]"
+                :class="health.accessConfigured ? 'text-ink' : 'font-medium text-ink'"
+              >
+                {{ accessText }}
+              </dd>
+            </div>
+          </dl>
+
+          <div class="pt-3">
+            <ReceiptRule variant="perf" />
           </div>
-          <div class="flex items-baseline justify-between gap-4 py-3">
-            <dt class="text-[0.9375rem] text-ink-soft">环境变量</dt>
-            <dd
-              class="text-[0.9375rem]"
-              :class="health.missingEnvVars.length === 0 ? 'text-ink' : 'text-danger'"
+
+          <div class="pt-3">
+            <p v-if="health.missingEnvVars.length > 0" class="alert text-[0.75rem] leading-relaxed">
+              请在部署环境里补上这些变量
+            </p>
+            <p
+              v-if="health.missingEnvVars.length > 0"
+              class="num mt-1.5 text-[0.6875rem] leading-relaxed text-ink-soft"
             >
-              {{ envText }}
-            </dd>
+              {{ health.missingEnvVars.join('、') }}
+            </p>
+
+            <p
+              v-else-if="!databaseOk"
+              class="text-[0.75rem] leading-relaxed text-ink-soft"
+            >
+              检查 DATABASE_URL 是否用了 pooler 主机名（地址里带 -pooler），
+              以及连接串末尾是否保留 <span class="num">sslmode=require</span>。
+            </p>
+
+            <p v-else class="text-[0.6875rem] leading-relaxed text-ink-faint">
+              数据库连通、环境变量齐全，这本账簿可以正常使用。
+            </p>
           </div>
-          <div class="flex items-baseline justify-between gap-4 py-3">
-            <dt class="text-[0.9375rem] text-ink-soft">访问控制</dt>
-            <dd class="text-[0.9375rem]" :class="health.accessConfigured ? 'text-ink' : 'text-danger'">
-              {{ accessText }}
-            </dd>
+        </template>
+      </ReceiptPaper>
+
+      <!-- ══ 这台设备 ════════════════════════════════════════════════════ -->
+      <ReceiptPaper>
+        <h2 class="font-mono text-[0.9375rem] font-medium text-ink">这台设备</h2>
+
+        <div class="pt-3">
+          <ReceiptRule variant="solid" />
+        </div>
+
+        <p class="pt-3 text-[0.75rem] leading-relaxed text-ink-soft">
+          退出后需要重新输入访问密钥。账目本身不受影响。
+        </p>
+
+        <Button variant="outline" size="lg" class="mt-3.5 w-full" :disabled="loggingOut" @click="logout">
+          <LogOut :size="16" aria-hidden="true" />
+          {{ loggingOut ? '正在退出' : '退出登录' }}
+        </Button>
+      </ReceiptPaper>
+
+      <!-- ══ 关于 ════════════════════════════════════════════════════════ -->
+      <ReceiptPaper>
+        <h2 class="font-mono text-[0.9375rem] font-medium text-ink">关于</h2>
+
+        <div class="pt-3">
+          <ReceiptRule variant="solid" />
+        </div>
+
+        <dl class="py-1">
+          <div class="flex items-baseline justify-between gap-4 py-2.5">
+            <dt class="text-[0.875rem] text-ink-soft">版本</dt>
+            <dd class="num text-[0.875rem] text-ink">{{ version }}</dd>
+          </div>
+          <div class="flex items-baseline justify-between gap-4 py-2.5">
+            <dt class="text-[0.875rem] text-ink-soft">许可证</dt>
+            <dd class="text-[0.875rem] text-ink">MIT</dd>
           </div>
         </dl>
 
-        <p v-if="health.missingEnvVars.length > 0" class="pt-3 text-[0.8125rem] leading-relaxed">
-          <span class="text-danger">请在部署环境里补上这些变量：</span>
-          <span class="num mt-1 block text-[0.75rem] text-ink-soft">
-            {{ health.missingEnvVars.join('、') }}
-          </span>
-        </p>
-        <p v-else-if="!databaseOk" class="pt-3 text-[0.8125rem] leading-relaxed text-ink-soft">
-          检查 DATABASE_URL 是否用了 pooler 主机名（地址里带 -pooler），
-          以及连接串末尾是否保留 <span class="num text-[0.75rem]">sslmode=require</span>。
-        </p>
-        <p v-else class="pt-3 text-[0.8125rem] leading-relaxed text-ink-faint">
-          数据库连通、环境变量齐全，这本账簿可以正常使用。
-        </p>
-      </template>
-    </section>
-
-    <!-- ══ 这台设备 ══════════════════════════════════════════════════════ -->
-    <section class="page-x mt-9" aria-labelledby="settings-session">
-      <h2 id="settings-session" class="ledger-section-title">这台设备</h2>
-      <div class="rule-t mt-2.5"></div>
-
-      <p class="pt-3 text-[0.8125rem] leading-relaxed text-ink-soft">
-        退出后需要重新输入访问密钥。账目本身不受影响。
-      </p>
-
-      <Button variant="outline" size="lg" class="mt-3.5 w-full" :disabled="loggingOut" @click="logout">
-        <LogOut :size="16" aria-hidden="true" />
-        {{ loggingOut ? '正在退出' : '退出登录' }}
-      </Button>
-    </section>
-
-    <!-- ══ 关于 ══════════════════════════════════════════════════════════ -->
-    <section class="page-x mt-9" aria-labelledby="settings-about">
-      <h2 id="settings-about" class="ledger-section-title">关于</h2>
-      <div class="rule-t mt-2.5"></div>
-
-      <dl class="divide-y divide-rule-soft">
-        <div class="flex items-baseline justify-between gap-4 py-3">
-          <dt class="text-[0.9375rem] text-ink-soft">版本</dt>
-          <dd class="num text-[0.9375rem] text-ink">{{ version }}</dd>
+        <div class="pt-3">
+          <ReceiptRule variant="perf" />
         </div>
-        <div class="flex items-baseline justify-between gap-4 py-3">
-          <dt class="text-[0.9375rem] text-ink-soft">许可证</dt>
-          <dd class="text-[0.9375rem] text-ink">MIT</dd>
-        </div>
-      </dl>
 
-      <div class="rule-settle mt-4"></div>
-      <p class="pt-3 text-[0.75rem] leading-relaxed text-ink-faint">
-        账目只存放在你自己的数据库里。
-      </p>
-    </section>
+        <p class="pt-3 text-center text-[0.6875rem] leading-relaxed text-ink-faint">
+          账目只存放在你自己的数据库里
+        </p>
+
+        <p v-if="runtimeOk" class="machine pt-3 text-center">谢谢惠顾</p>
+      </ReceiptPaper>
+    </div>
 
     <AccountSheet v-model:open="accountSheetOpen" :account="editingAccount" />
     <CategorySheet

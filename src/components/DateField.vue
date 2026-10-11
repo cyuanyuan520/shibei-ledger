@@ -2,15 +2,22 @@
 /**
  * 日期选择。
  *
- * 三个快捷按钮（今天 / 昨天 / 前天）承担绝大多数情况 —— 记账时十次有九次
- * 就是这几天，让用户为此展开一个日历是浪费。
- * 「其它日期」才打开日历。
+ * ── 这里曾经有一个日历图标，它造成了一个真实的版面错误 ──
  *
- * 日历用 shadcn 的 Calendar（reka-ui 的 CalendarRoot）：它会处理中文月份名、
- * 键盘方向键移动、屏幕阅读器的日期语义。自己写一个日历表格的话，
- * 光是「让屏幕阅读器正确念出 2026 年 8 月 14 日 星期五」这一件事就够写很久。
+ * 触发按钮是 `flex items-center`，第一个子项是那个 SVG。
+ * 而一个 flex 容器的基线取自**第一个参与基线对齐的子项** ——
+ * 对 SVG 来说那是它的底边。于是当这个按钮被放进一个 `items-baseline`
+ * 的父行里（「账户 现金 | 日期 今天」那一行），它整体被顶偏了，
+ * 「日期」两个字和左边的「账户」不在同一条水平线上。
+ *
+ * 修法不是在 CSS 里给图标打补丁，而是**把图标去掉**：
+ * 小票上没有图标。那是收据打印机做不到的事，不是一种风格选择。
+ * 去掉之后这一行是两段纯文本，基线天然对齐，
+ * 而版面少了一个需要单独伺候的元素。
+ *
+ * 三个快捷按钮（今天/昨天/前天）承担绝大多数情况：记账时十次有九次
+ * 就是这几天，为它展开一个日历是浪费。日历留给「其它日期」。
  */
-import { CalendarDays } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -55,22 +62,20 @@ function onCalendarUpdate(value: unknown): void {
 <template>
   <Popover v-model:open="open">
     <PopoverTrigger as-child>
-      <button
-        type="button"
-        class="flex min-w-0 items-center gap-1.5 text-left text-[0.9375rem] text-ink transition-colors"
-      >
-        <CalendarDays :size="15" :stroke-width="1.7" class="shrink-0 text-ink-faint" aria-hidden="true" />
-        <span class="truncate">{{ label }}</span>
+      <!-- 纯文本触发器：没有任何需要在基线里单独伺候的子元素 -->
+      <button type="button" class="min-w-0 text-left text-[0.9375rem] text-ink">
+        <span class="block truncate">{{ label }}</span>
       </button>
     </PopoverTrigger>
 
     <PopoverContent class="w-auto p-0" align="start" :side-offset="6">
-      <div class="flex items-center gap-1 border-b border-rule-soft p-2">
+      <div class="flex items-center border-b border-rule-soft">
         <button
-          v-for="quick in QUICK"
+          v-for="(quick, index) in QUICK"
           :key="quick.label"
           type="button"
-          class="flex-1 rounded-sm px-3 py-1.5 text-[0.8125rem] text-ink transition-colors hover:bg-paper-sunk active:bg-rule-soft"
+          class="num flex-1 px-3 py-2 text-[0.8125rem] text-ink transition-colors hover:bg-paper-sunk active:bg-rule-soft"
+          :class="index < QUICK.length - 1 ? 'border-r border-rule-soft' : ''"
           @click="choose(shiftDateKey(todayKey, quick.offset))"
         >
           {{ quick.label }}

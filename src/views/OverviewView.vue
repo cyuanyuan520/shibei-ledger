@@ -1,25 +1,39 @@
 <script setup lang="ts">
 /**
- * 概览 —— 翻开账簿先看结算。
+ * 概览 —— 一张月结小票。
  *
- * 三个数字（支出 / 收入 / 结余）右对齐在同一列，中间用账簿的结算双横线隔开，
- * 于是可以竖着读成一式算术。这是整套设计的落点，其它元素都为它让路。
+ * 整页是一张票：居中店名 → 支出/收入 → 结算双线 → 反白结余 → 明细 → 页脚条码。
  *
- * 数字全部来自 /api/summary 的**全月**合计，而不是最近几笔的合计：
- * 概览页显示的必须是「这个月怎么样」，而不是「最近这几笔怎么样」。
+ * ── 支出为什么要带减号 ──
+ *
+ *   支出            −712.50
+ *   收入         +18,500.00
+ *   ═════════════════════════
+ *   结余          17,787.50
+ *
+ * 上面两行**加起来正好是下面那个数**。这不是排版偏好：小票的全部价值
+ * 就是能竖着读成一列算术，而只要有一行的符号不对，这一列就退化成
+ * 三个碰巧排在一起的数字。所以支出是负的，哪怕它在语义上「是正数的支出额」。
+ *
+ * ── 反白块只出现一次 ──
+ *
+ * 结余用黑底白字。收据打印机只有黑白两色，反白是它能做到的最强对比，
+ * 所以它必须留给唯一一个最重要的数。用第二次就不再是重点了。
  */
 import { computed, ref, watch } from 'vue'
-import LedgerEmpty from '@/components/LedgerEmpty.vue'
-import LedgerHead from '@/components/LedgerHead.vue'
-import LedgerRow from '@/components/LedgerRow.vue'
-import LedgerSettlement from '@/components/LedgerSettlement.vue'
+import ReceiptFoot from '@/components/receipt/ReceiptFoot.vue'
+import ReceiptHead from '@/components/receipt/ReceiptHead.vue'
+import ReceiptLine from '@/components/receipt/ReceiptLine.vue'
+import ReceiptPaper from '@/components/receipt/ReceiptPaper.vue'
+import ReceiptRule from '@/components/receipt/ReceiptRule.vue'
+import ReceiptTotal from '@/components/receipt/ReceiptTotal.vue'
 import MonthSwitcher from '@/components/MonthSwitcher.vue'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { openTxnSheetForEdit } from '@/composables/useTxnSheet'
 import { useResource } from '@/composables/useResource'
-import { monthKeyLabel, toMonthKey } from '@/lib/date'
-import { formatYuan } from '@/lib/money'
+import { toMonthKey } from '@/lib/date'
+import { formatYuan, formatYuanWithSymbol } from '@/lib/money'
 import { queries } from '@/lib/queries'
 import { useLedgerStore } from '@/stores/ledger'
 
@@ -27,14 +41,15 @@ const ledger = useLedgerStore()
 
 const month = ref(toMonthKey(new Date()))
 
-/** 概览只展示最近几笔 —— 这里重要的是「结算」，不是流水全貌 */
+/** 票面上列出的最近几笔。概览要回答的是「这个月怎么样」，不是流水全貌。 */
 const RECENT = 5
 
 /**
- * 月份与它的载荷绑成一个单元，理由与 LedgerView 相同：
- * 月份是同步变化的，而响应是异步到达的，两者分开就会出现
- * 「四月的抬头配三月的数字」。这里只有一个来源，所以它只是「旧数字配新抬头」，
- * 但那同样是在笃定地展示一个错的东西。
+ * 月份与它的载荷绑成一个单元。
+ *
+ * 月份是同步变化的，而响应是异步到达的 —— 分开就会出现
+ * 「四月的抬头配三月的数字」，而那是页面在笃定地展示一个错的东西。
+ * 冷启动的 Neon 上这个窗口有 3 秒以上。
  */
 const page = useResource(async () => {
   const requested = month.value
@@ -48,23 +63,40 @@ const current = computed(() =>
 
 const loadingCurrent = computed(() => current.value === null && page.error.value === null)
 
-/**
- * 「最近几笔」没有按日分组。
- * 概览页把最近几笔摊平列出来就够了 —— 日结是「流水」页的职责，
- * 在这里再分一次组会让页面多出很多日期栏，把上面那三个数字挤下去。
- */
-const recent = computed(() => current.value?.summary.recent ?? [])
-const totals = computed(() => current.value?.summary.totals ?? null)
+const summary = computed(() => current.value?.summary ?? null)
+const totals = computed(() => summary.value?.totals ?? null)
+const recent = computed(() => summary.value?.recent ?? [])
 
-/** 已经是本月时，不再显示「本月支出」这类冗余说明 */
+/** 已经是本月时，抬头不写「本月」二字 —— 票头写的是这张票覆盖的期间 */
 const isCurrentMonth = computed(() => month.value === toMonthKey(new Date()))
 
+const year = computed(() => Number(month.value.slice(0, 4)))
+const monthNumber = computed(() => Number(month.value.slice(5, 7)))
+
+/** 票头副标题：2026 年 10 月 月结单 */
+const subtitle = computed(() => `${year.value} 年 ${monthNumber.value} 月`)
+
+/**
+ * 单号。小票上总有一个编号，而这个编号是真的 —— 它就是月份本身：
+ * 同一个月永远得到同一张票，换一个月就是另一个编号，条码也跟着变。
+ *
+ * 把「月结单」三个字并进这一行，而不是让它在副标题里再写一次：
+ * `2026 年 10 月 月结单` 里会出现两个「月」，读起来像打错了。
+ */
+const code = computed(() => `月结单 NO.${month.value.replace('-', '')}`)
+
 const averageLabel = computed(() => {
-  const cents = current.value?.summary.averageDailyExpenseCents
+  const cents = summary.value?.averageDailyExpenseCents
   return cents === undefined ? null : formatYuan(cents)
 })
 
-const year = computed(() => Number(month.value.slice(0, 4)))
+/** 页脚的机器信息行 */
+const footLines = computed(() => {
+  if (totals.value === null) return []
+  const lines = [`本月共 ${totals.value.count} 笔`]
+  if (averageLabel.value !== null) lines.push(`日均支出 ${averageLabel.value}`)
+  return lines
+})
 
 function reload(): void {
   void page.load()
@@ -72,120 +104,126 @@ function reload(): void {
 
 watch(month, reload, { immediate: true })
 watch(() => ledger.revision, reload)
-
-// 这里曾经还有一个 `watch(() => toDateKey(new Date()).slice(0, 7), reload)`，
-// 意图是「应用挂过夜之后自动换到新月份」。但那个 getter 里没有任何响应式依赖，
-// 所以它一次都不会触发 —— 一个看起来在做事的空壳比没有更糟：
-// 下一个人会以为跨零点已经处理过了。真要处理就得用定时器比对月份，
-// 首版不做；用户重新打开应用时页面本来就会重新挂载。
 </script>
 
 <template>
-  <div class="pb-4">
-    <LedgerHead :month="Number(month.slice(5, 7))" :year="year">
-      <template #aside>
-        <div class="flex items-center gap-2">
-          <span class="num text-[0.8125rem] leading-none text-ink-faint">{{ year }}</span>
-          <MonthSwitcher v-model="month" />
-        </div>
-      </template>
-    </LedgerHead>
+  <div class="px-3 pt-4 pb-6">
+    <!-- 月份开关压在票的外面 —— 它是「换一张票」，不是票上的内容。
+         放进票里会让抬头多出一行控制件，而小票上不该有按钮。 -->
+    <div class="mb-3 flex items-center justify-between px-2">
+      <span class="machine">{{ isCurrentMonth ? '本月' : '历史' }}</span>
+      <MonthSwitcher v-model="month" />
+    </div>
 
-    <!-- 首次加载：用与真实版面同形的骨架，避免加载完成后整页跳动 -->
-    <template v-if="loadingCurrent">
-      <section class="page-x pt-6" aria-busy="true">
-        <div v-for="n in 3" :key="n" class="flex items-baseline justify-between gap-4 py-2.5">
-          <Skeleton class="h-4 w-12 rounded-sm" />
-          <Skeleton class="h-4 w-24 rounded-sm" />
-        </div>
-        <div class="mt-1.5 h-[3px] border-t-[3px] border-double border-rule-soft"></div>
-        <div class="flex items-baseline justify-between gap-4 pt-3">
-          <Skeleton class="h-4 w-12 rounded-sm" />
-          <Skeleton class="h-6 w-32 rounded-sm" />
-        </div>
-        <span class="sr-only">正在载入本月结算</span>
-      </section>
-    </template>
+    <ReceiptPaper>
+      <ReceiptHead title="拾贝记账" :subtitle="subtitle" :code="code" />
 
-    <template v-else-if="page.error.value">
-      <section class="page-x pt-10">
-        <p class="text-[0.9375rem] text-danger">{{ page.error.value }}</p>
-        <Button variant="outline" class="mt-4" @click="reload">重新载入</Button>
-      </section>
-    </template>
-
-    <template v-else>
-      <LedgerSettlement
-        :expense-cents="totals ? totals.expenseCents : null"
-        :income-cents="totals ? totals.incomeCents : null"
-        :balance-cents="totals ? totals.balanceCents : null"
-      />
-
-      <!-- 日均支出。只在当月且有数据时给 —— 对一个还没过完的月份，
-           日均是「到目前为止的日均」，说清楚比不说好。 -->
-      <p
-        v-if="averageLabel && totals && totals.count > 0"
-        class="page-x pt-3.5 text-[0.75rem] text-ink-faint"
-      >
-        <template v-if="isCurrentMonth">本月日均支出</template>
-        <template v-else>当月日均支出</template>
-        <span class="num ml-1.5 text-ink-soft">{{ averageLabel }}</span>
-        <span class="ml-1.5">· 共 {{ totals.count }} 笔</span>
-      </p>
-
-      <section class="page-x mt-9" aria-labelledby="overview-recent">
-        <div class="flex items-baseline justify-between gap-4">
-          <h2 id="overview-recent" class="ledger-section-title">最近几笔</h2>
-          <RouterLink
-            v-if="totals && totals.count > 0"
-            :to="{ name: 'ledger' }"
-            class="text-[0.75rem] text-ink-soft underline decoration-dotted underline-offset-2"
-          >
-            全部流水
-          </RouterLink>
-        </div>
-        <div class="rule-t mt-2.5"></div>
-      </section>
-
-      <LedgerEmpty
-        v-if="recent.length === 0"
-        :headline="isCurrentMonth ? '本月还没有记过一笔。' : `${monthKeyLabel(month)}没有记过一笔。`"
-        hint="点下方中间的「记一笔」，第一笔就会出现在这里。"
-      />
-
-      <!--
-        最近几笔放在一个不分组的日结容器里（date 取最后一笔的日期），
-        以复用条目行与结算线的形制。这里刻意不画日计 ——
-        这只是一个「最近」的切片，不是一个完整的日子。
-      -->
-      <div v-else class="mt-1">
-        <LedgerRow
-          v-for="transaction in recent"
-          :key="transaction.id"
-          :title="transaction.kind === 'transfer' ? '转账' : (transaction.categoryName ?? '未分类')"
-          :meta="
-            [
-              transaction.kind === 'transfer'
-                ? `${transaction.accountName ?? '—'} → ${transaction.toAccountName ?? '—'}`
-                : transaction.accountName,
-              transaction.note,
-            ]
-              .filter(Boolean)
-              .join(' · ')
-          "
-          :amount-cents="
-            transaction.kind === 'expense' ? -transaction.amountCents : transaction.amountCents
-          "
-          :kind="transaction.kind"
-          :icon="transaction.categoryIcon"
-          clickable
-          @click="openTxnSheetForEdit(transaction)"
-        />
+      <div class="mt-4">
+        <ReceiptRule variant="perf" />
       </div>
 
-      <p v-if="recent.length > 0" class="page-x pt-2 text-[0.75rem] text-ink-faint">
-        点任意一笔可以修改。
-      </p>
-    </template>
+      <!-- 加载中：用与真实版面同形的骨架，加载完成后整页不会跳动 -->
+      <template v-if="loadingCurrent">
+        <div class="space-y-2 py-4" aria-busy="true">
+          <div class="flex justify-between gap-3">
+            <Skeleton class="h-4 w-10" />
+            <Skeleton class="h-4 w-24" />
+          </div>
+          <div class="flex justify-between gap-3">
+            <Skeleton class="h-4 w-10" />
+            <Skeleton class="h-4 w-28" />
+          </div>
+        </div>
+        <ReceiptRule variant="double" />
+        <div class="py-3">
+          <Skeleton class="h-7 w-full" />
+        </div>
+        <span class="sr-only">正在打印本月账单</span>
+      </template>
+
+      <div v-else-if="page.error.value" class="py-5">
+        <p class="text-[0.8125rem] leading-relaxed text-ink">{{ page.error.value }}</p>
+        <Button variant="outline" size="sm" class="mt-3" @click="reload">重新载入</Button>
+      </div>
+
+      <template v-else-if="totals">
+        <!-- 支出为负、收入为正：两行加起来正好是下面的结余 -->
+        <div class="py-3">
+          <div class="flex items-baseline justify-between gap-3">
+            <span class="text-[0.9375rem]">支出</span>
+            <span class="num text-[0.9375rem]">{{ '\u2212' + formatYuan(totals.expenseCents) }}</span>
+          </div>
+          <div class="mt-2 flex items-baseline justify-between gap-3">
+            <span class="text-[0.9375rem]">收入</span>
+            <span class="num text-[0.9375rem] font-medium">
+              {{ '+' + formatYuan(totals.incomeCents) }}
+            </span>
+          </div>
+        </div>
+
+        <ReceiptRule variant="double" />
+
+        <div class="pt-3">
+          <ReceiptTotal
+            label="结余"
+            :amount-cents="totals.balanceCents"
+            :sign="totals.balanceCents < 0 ? 'expense' : 'none'"
+            variant="reverse"
+          />
+        </div>
+
+        <div class="pt-4">
+          <ReceiptRule variant="perf" />
+        </div>
+
+        <!-- 最近几笔 -->
+        <div class="pt-3">
+          <p class="receipt-label text-center">最近几笔</p>
+        </div>
+
+        <p v-if="recent.length === 0" class="py-5 text-center text-[0.8125rem] text-ink-faint">
+          {{ isCurrentMonth ? '本月还没有记过一笔' : '这个月没有记过一笔' }}
+        </p>
+
+        <div v-else class="pt-1">
+          <button
+            v-for="transaction in recent"
+            :key="transaction.id"
+            type="button"
+            class="block w-full text-left transition-colors active:bg-paper-sunk"
+            @click="openTxnSheetForEdit(transaction)"
+          >
+            <ReceiptLine
+              :title="transaction.kind === 'transfer' ? '转账' : (transaction.categoryName ?? '未分类')"
+              :account="
+                transaction.kind === 'transfer'
+                  ? `${transaction.accountName ?? '—'} → ${transaction.toAccountName ?? '—'}`
+                  : transaction.accountName
+              "
+              :note="transaction.note || null"
+              :amount-cents="transaction.amountCents"
+              :kind="transaction.kind"
+            />
+          </button>
+        </div>
+
+        <div class="pt-3">
+          <ReceiptRule variant="perf" />
+        </div>
+      </template>
+
+      <div class="pt-4">
+        <ReceiptFoot :code="month.replace('-', '')" :lines="footLines" />
+      </div>
+    </ReceiptPaper>
+
+    <!-- 净资产放在票外：它是所有账户加总，不属于某一个月的账单。
+         塞进月结票里会让「这张票覆盖哪段时间」变得含糊。 -->
+    <div v-if="ledger.netWorthCents !== 0" class="mt-3 flex items-baseline justify-between px-2">
+      <span class="machine">全部账户净资产</span>
+      <span class="num text-[0.8125rem] text-ink-soft">
+        {{ formatYuanWithSymbol(ledger.netWorthCents) }}
+      </span>
+    </div>
   </div>
 </template>

@@ -8,7 +8,7 @@
  * 本项目有 58 项打到真实 HTTP + 真实 Neon 的端到端测试，它们对服务端很严格；
  * 但**前端一行都没有覆盖**。而这个缺口刚刚以最坏的形式暴露过一次：
  *
- *   LedgerDay.vue 里写着 `const dayExpense = props.group.expenseCents`。
+ *   DayReceipt.vue 里写着 `const dayExpense = props.group.expenseCents`。
  *
  * 父组件用 `v-for` + `:key="group.date"` 渲染它，所以同一天的分组实例是
  * **被复用而不是重建**的。props 解构成常量之后，那个常量停在首次渲染的值上 ——
@@ -133,7 +133,7 @@ test('守卫扫到了真实的文件（防止目录推导错导致空转）', ()
   const files = walk(SRC)
   assert.ok(files.length > 20, `只扫到 ${files.length} 个 .vue 文件，目录推导大概有问题`)
   assert.ok(
-    files.some((f) => f.endsWith(`${path.sep}LedgerDay.vue`)),
-    '连 LedgerDay.vue 都没扫到，说明 scan 的根目录不对',
+    files.some((f) => f.endsWith(`${path.sep}DayReceipt.vue`)),
+    '连 DayReceipt.vue 都没扫到，说明 scan 的根目录不对',
   )
 })

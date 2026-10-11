@@ -2,22 +2,31 @@
 /**
  * 访问密钥页 —— 这本账簿唯一的一扇门。
  *
- * 设计上的两个刻意选择：
+ * 它也是一张小票：从打印机里吐出来的第一张纸，上面印着「请输入密钥」。
+ * 于是整本账簿从第一屏起就是同一套语言 —— 用户看到的第一个界面
+ * 就已经是那叠纸的第一张。
+ *
+ * 两个保留的刻意选择：
  *   1. 输入框不是「框」，是一条墨线。写在这条线上的东西才像登录一本账簿，
  *      而不是登录一个后台系统。也刻意不放 placeholder：一条等着被写上的空线，
  *      比一句看起来像已填入内容的提示语更准确。
  *   2. 页脚把「数据在哪里」讲清楚。自部署的人最需要知道的就是这件事。
  */
-import { CircleAlert, LoaderCircle } from '@lucide/vue'
+import { LoaderCircle } from '@lucide/vue'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppMark from '@/components/AppMark.vue'
+import ReceiptHead from '@/components/receipt/ReceiptHead.vue'
+import ReceiptPaper from '@/components/receipt/ReceiptPaper.vue'
+import ReceiptRule from '@/components/receipt/ReceiptRule.vue'
 import { Button } from '@/components/ui/button'
 import { useSessionStore } from '@/stores/session'
 
 const session = useSessionStore()
 const route = useRoute()
 const router = useRouter()
+
+const version = __APP_VERSION__
 
 const key = ref('')
 const submitting = ref(false)
@@ -72,62 +81,76 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <div class="flex min-h-dvh flex-col bg-paper">
-    <div class="mx-auto w-full max-w-2xl flex-1 px-6 pt-[16vh]">
-      <div class="flex items-center gap-3">
-        <AppMark :size="32" class="text-ink" />
-        <p class="font-serif text-[1.625rem] leading-none font-semibold tracking-[0.18em] text-ink">
-          拾贝
-        </p>
-      </div>
-      <p class="mt-3.5 text-[0.8125rem] text-ink-soft">个人记账</p>
+  <div class="flex min-h-dvh flex-col px-3">
+    <div class="mx-auto flex w-full max-w-[25rem] flex-1 flex-col justify-center py-10">
+      <ReceiptPaper>
+        <!-- 票头：贝形标记 + 店名 -->
+        <div class="flex justify-center">
+          <AppMark :size="30" class="text-ink" />
+        </div>
 
-      <form class="mt-14" novalidate @submit.prevent="submit">
-        <label for="access-key" class="block text-[0.8125rem] text-ink-soft">访问密钥</label>
+        <div class="mt-3">
+          <ReceiptHead title="拾贝记账" subtitle="个人自部署账簿" :code="`v${version}`" />
+        </div>
 
-        <input
-          id="access-key"
-          ref="inputEl"
-          v-model="key"
-          type="password"
-          name="access-key"
-          autocomplete="current-password"
-          autocapitalize="off"
-          autocorrect="off"
-          spellcheck="false"
-          :aria-invalid="errorText ? 'true' : undefined"
-          aria-describedby="access-key-note"
-          class="num mt-3 h-12 w-full border-b-2 border-ink bg-transparent text-[1.0625rem] text-ink outline-none focus:border-primary"
-          @input="clearErrors()"
-        />
+        <div class="mt-4">
+          <ReceiptRule variant="perf" />
+        </div>
+
+        <form class="pt-4" novalidate @submit.prevent="submit">
+          <label for="access-key" class="receipt-label block">访问密钥</label>
+
+          <!-- 一条墨线，而不是一个框。写在线上的东西才像登录一本账簿。 -->
+          <input
+            id="access-key"
+            ref="inputEl"
+            v-model="key"
+            type="password"
+            name="access-key"
+            autocomplete="current-password"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
+            :aria-invalid="errorText ? 'true' : undefined"
+            aria-describedby="access-key-note"
+            class="num mt-2 h-11 w-full border-b-2 border-ink bg-transparent text-[1.0625rem] text-ink outline-none"
+            @input="clearErrors()"
+          />
+
+          <p
+            id="access-key-note"
+            class="mt-3 text-[0.75rem] leading-relaxed"
+            :class="errorText ? 'alert' : 'text-ink-faint'"
+          >
+            {{ errorText ?? '登录状态会保存在这台设备上，之后不必重复输入。' }}
+          </p>
+
+          <Button type="submit" size="lg" class="mt-6 w-full" :disabled="submitting">
+            <LoaderCircle v-if="submitting" :size="16" class="animate-spin" aria-hidden="true" />
+            {{ submitting ? '正在核对' : '进入账簿' }}
+          </Button>
+        </form>
+
+        <div class="pt-5">
+          <ReceiptRule variant="perf" />
+        </div>
+
+        <div class="pt-3 text-center">
+          <p class="machine leading-relaxed">账目保存在你自己的 PostgreSQL 数据库里</p>
+          <p class="machine leading-relaxed">访问密钥只在服务端比对，不会下发到浏览器</p>
+        </div>
+
+        <div class="pt-4">
+          <ReceiptRule variant="perf" />
+        </div>
 
         <p
-          id="access-key-note"
-          class="mt-3 flex items-start gap-1.5 text-[0.8125rem] leading-relaxed"
-          :class="errorText ? 'text-danger' : 'text-ink-faint'"
+          class="pt-4 text-center text-[0.8125rem] leading-none tracking-[0.28em] text-ink"
+          style="text-indent: 0.28em"
         >
-          <CircleAlert
-            v-if="errorText"
-            :size="15"
-            :stroke-width="2"
-            class="mt-px shrink-0"
-            aria-hidden="true"
-          />
-          <span>{{ errorText ?? '登录状态会保存在这台设备上，之后不必重复输入。' }}</span>
+          欢迎光临
         </p>
-
-        <Button type="submit" size="lg" class="mt-7 w-full" :disabled="submitting">
-          <LoaderCircle v-if="submitting" :size="16" class="animate-spin" aria-hidden="true" />
-          {{ submitting ? '正在核对' : '进入账簿' }}
-        </Button>
-      </form>
+      </ReceiptPaper>
     </div>
-
-    <footer class="mx-auto w-full max-w-2xl px-6 pb-[calc(1.75rem+env(safe-area-inset-bottom))]">
-      <div class="rule-t pt-4 text-[0.75rem] leading-relaxed text-ink-faint">
-        <p>账目保存在你自己的 PostgreSQL 数据库里。</p>
-        <p class="mt-0.5">访问密钥只在服务端比对，不会下发到浏览器。</p>
-      </div>
-    </footer>
   </div>
 </template>

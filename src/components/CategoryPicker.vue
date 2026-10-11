@@ -69,7 +69,7 @@ function pick(categoryId: string): void {
   <Sheet :open="open" @update:open="emit('update:open', $event)">
     <SheetContent side="bottom" class="flex h-[76dvh] flex-col gap-0 p-0">
       <SheetHeader class="px-5 pt-5 pb-3 text-left">
-        <SheetTitle class="font-serif text-[1.0625rem] font-semibold text-ink">
+        <SheetTitle class="font-mono text-[1.0625rem] font-semibold text-ink">
           选择分类
         </SheetTitle>
         <!-- 视觉上不需要这句，但对话框必须有一个描述，否则屏幕阅读器

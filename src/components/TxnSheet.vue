@@ -1,20 +1,36 @@
 <script setup lang="ts">
 /**
- * 「记一笔」面板 —— 应用里最重要的一个界面。
+ * 「记一笔」—— 一张正在打印的小票。
  *
- * 设计目标是「三次点击之内记完一笔」：
- *   1. 点数字（金额）
- *   2. 点分类
- *   3. 点「记下这笔」
+ * 面板从屏幕下沿推上来，上沿带锯齿撕边（样式在 main.css 的
+ * `[data-slot='sheet-content'][data-side='bottom']::before`）。
+ * 它读起来应该像一张纸正从打印机里吐出来 —— 这是整套设计里
+ * 「用形制代替装饰」最集中的一处：抽屉不需要圆角和投影来说明
+ * 「我在你上面」，撕边本身就把这件事说完了。
  *
- * 账户、日期、备注都有合理默认值（第一个账户、今天、空），
- * 不需要碰。九成的记账不需要碰它们，所以它们被压成一行三个格子，
- * 而不是各占一整行。
+ * ── 版面 ──
  *
- * 版面照抄一张账簿分录：
- *   上半是「事由 + 金额」这一行（分类在左、金额在右，中间一条单横线），
- *   下半是数字键盘。金额永远右对齐等宽 —— 这样即使还在输入，
- *   数字也已经在它将来会待的那一列上。
+ *   支出 · 收入 · 转账         ← 印刷体标签 + 一道墨线
+ *   分类 ▸ 午餐        32.50   ← 事由在左，金额在右（大号等宽）
+ *   ─────────────────────
+ *   备注
+ *   账户        日期           ← 字段：标签在上、值在下
+ *   现金        今天
+ *   ─────────────────────
+ *   1  2  3                    ← 收银机键盘
+ *   4  5  6
+ *   7  8  9
+ *   .  0  ⌫
+ *   [      记下这笔      ]     ← 黑块白字
+ *
+ * ── 字段为什么是「标签在上、值在下」 ──
+ *
+ * 原来的写法是「标签 值」同行，靠 `items-baseline` 对齐。
+ * 那是一个脆弱的结构：只要有一格里的值是个 flex 容器（比如带图标的日期），
+ * 它的基线就变成第一个子项的基线，整格会被顶偏 —— 这个错真的发生过。
+ *
+ * 改成上下两行之后，每一格的内部结构完全相同，对齐不再是「算出来的」
+ * 而是「不可能不对」。顺带它也真的更像小票：票面上的字段就是那样印的。
  */
 import { AlarmClock, ChevronRight, Trash2 } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
@@ -23,7 +39,14 @@ import AccountPicker from '@/components/AccountPicker.vue'
 import CategoryPicker from '@/components/CategoryPicker.vue'
 import DateField from '@/components/DateField.vue'
 import NumberPad from '@/components/NumberPad.vue'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import {
   Sheet,
   SheetContent,
@@ -34,7 +57,6 @@ import {
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/lib/api'
 import { toDateKey } from '@/lib/date'
-import { resolveIcon } from '@/lib/icons'
 import { centsToInputValue, parseYuanToCents, sanitizeAmountInput } from '@/lib/money'
 import { queries } from '@/lib/queries'
 import { useTxnSheet } from '@/composables/useTxnSheet'
@@ -58,6 +80,12 @@ const confirmingDelete = ref(false)
 const categoryPickerOpen = ref(false)
 const accountPickerOpen = ref(false)
 const transferPickerOpen = ref(false)
+
+const KINDS: { value: TransactionKind; label: string }[] = [
+  { value: 'expense', label: '支出' },
+  { value: 'income', label: '收入' },
+  { value: 'transfer', label: '转账' },
+]
 
 /**
  * 上次用过的账户记在本地。
@@ -90,12 +118,6 @@ function rememberAccountId(id: string): void {
     /* 同上 */
   }
 }
-
-const KINDS: { value: TransactionKind; label: string }[] = [
-  { value: 'expense', label: '支出' },
-  { value: 'income', label: '收入' },
-  { value: 'transfer', label: '转账' },
-]
 
 // ── 打开时初始化 ────────────────────────────────────────────────────────────
 
@@ -201,15 +223,6 @@ const categoryPath = computed(() => {
   return parent ? `${parent.name} › ${category.name}` : category.name
 })
 
-/** 一级分类负责显示图标，选到子目时取父级的图标 */
-const categoryIcon = computed(() => {
-  const category = selectedCategory.value
-  if (!category) return null
-  if (category.icon) return category.icon
-  if (category.parentId === null) return null
-  return ledger.categoryById.get(category.parentId)?.icon ?? null
-})
-
 // ── 账户显示 ────────────────────────────────────────────────────────────────
 
 const accountName = computed(() =>
@@ -244,9 +257,23 @@ function onTransferInPicked(id: string): void {
 const canSave = computed(() => {
   if (amountCents.value <= 0) return false
   if (kind.value === 'transfer') {
-    return accountId.value !== null && toAccountId.value !== null && accountId.value !== toAccountId.value
+    return (
+      accountId.value !== null && toAccountId.value !== null && accountId.value !== toAccountId.value
+    )
   }
   return categoryId.value !== null
+})
+
+/** 记不了的原因要说出来。一个灰掉的按钮不解释自己为什么灰。 */
+const blockedReason = computed(() => {
+  if (amountCents.value <= 0) return '输入金额后才能保存。'
+  if (kind.value === 'transfer') {
+    if (!toAccountName.value) return '转账需要选择转入账户。'
+    if (accountId.value === toAccountId.value) return '转出与转入不能是同一个账户。'
+    return null
+  }
+  if (!categoryPath.value) return '选择分类后才能保存。'
+  return null
 })
 
 // ── 提交 ────────────────────────────────────────────────────────────────────
@@ -316,16 +343,14 @@ async function remove(): Promise<void> {
       side="bottom"
       class="flex flex-col gap-0 p-0 pb-[env(safe-area-inset-bottom)]"
     >
-      <SheetHeader class="page-x pt-4 pr-14 pb-0 text-left">
+      <SheetHeader class="px-5 pt-4 pb-0 pr-14 text-left">
         <SheetTitle class="sr-only">{{ editing ? '修改这笔' : '记一笔' }}</SheetTitle>
-        <SheetDescription class="sr-only">
-          填写金额与分类，然后保存到账簿
-        </SheetDescription>
+        <SheetDescription class="sr-only">填写金额与分类，然后保存到账簿</SheetDescription>
 
         <!--
-          类型选择器。账簿风格的三个字 + 选中处一道墨线，
-          而不是彩色药丸：颜色在本应用里留给真正有语义的地方（收入、超支）。
-          只在新建时可选 —— 已存在的流水不允许改类型。
+          类型选择器。小票上没有分段控件，只有印刷体 ——
+          三个词，选中的那个下面压一道墨线。
+          只在新建时可选：已存在的流水不允许改类型。
         -->
         <div v-if="!editing" class="flex items-center gap-5" role="tablist" aria-label="记账类型">
           <button
@@ -334,7 +359,7 @@ async function remove(): Promise<void> {
             type="button"
             role="tab"
             :aria-selected="kind === item.value"
-            class="border-b-2 pb-2 text-[0.9375rem] transition-colors"
+            class="border-b-2 pb-2 font-mono text-[0.875rem] tracking-wide transition-colors"
             :class="
               kind === item.value
                 ? 'border-ink font-medium text-ink'
@@ -346,54 +371,56 @@ async function remove(): Promise<void> {
           </button>
         </div>
 
-        <p v-else class="pb-2 text-[0.9375rem] font-medium text-ink">
+        <p v-else class="pb-2 font-mono text-[0.875rem] tracking-wide text-ink">
           修改{{ KINDS.find((k) => k.value === kind)?.label }}
-          <span class="ml-1.5 text-[0.8125rem] font-normal text-ink-faint">不可改类型</span>
+          <span class="ml-2 text-[0.6875rem] tracking-normal text-ink-faint">不可改类型</span>
         </p>
       </SheetHeader>
 
       <!-- ── 分录行：事由在左，金额在右 ─────────────────────────────── -->
-      <div class="page-x pt-1">
+      <div class="px-5 pt-1">
         <div class="flex items-baseline justify-between gap-4">
           <!-- 支出 / 收入：选分类 -->
           <button
             v-if="kind !== 'transfer'"
             type="button"
-            class="flex min-w-0 items-center gap-1.5 pb-1 text-left"
+            class="flex min-w-0 items-baseline gap-1 pb-1.5 text-left"
             @click="categoryPickerOpen = true"
           >
-            <component
-              :is="resolveIcon(categoryIcon)"
-              v-if="categoryIcon"
-              :size="18"
-              :stroke-width="1.7"
-              class="shrink-0 text-ink-soft"
-              aria-hidden="true"
-            />
             <span
-              class="truncate text-[1.0625rem]"
+              class="truncate text-[1rem]"
               :class="categoryPath ? 'text-ink' : 'text-ink-faint'"
             >
               {{ categoryPath ?? '选择分类' }}
             </span>
-            <ChevronRight :size="15" :stroke-width="1.7" class="shrink-0 text-ink-faint" aria-hidden="true" />
+            <ChevronRight
+              :size="14"
+              :stroke-width="2"
+              class="shrink-0 text-ink-faint"
+              aria-hidden="true"
+            />
           </button>
 
           <!-- 转账：选转出账户 -->
           <button
             v-else
             type="button"
-            class="flex min-w-0 items-center gap-1.5 pb-1 text-left"
+            class="flex min-w-0 items-baseline gap-1 pb-1.5 text-left"
             @click="accountPickerOpen = true"
           >
-            <span class="truncate text-[1.0625rem]" :class="accountName ? 'text-ink' : 'text-ink-faint'">
+            <span class="truncate text-[1rem]" :class="accountName ? 'text-ink' : 'text-ink-faint'">
               {{ accountName ?? '选择转出账户' }}
             </span>
-            <ChevronRight :size="15" :stroke-width="1.7" class="shrink-0 text-ink-faint" aria-hidden="true" />
+            <ChevronRight
+              :size="14"
+              :stroke-width="2"
+              class="shrink-0 text-ink-faint"
+              aria-hidden="true"
+            />
           </button>
 
           <span
-            class="num shrink-0 text-[2rem] leading-none tracking-tight"
+            class="num shrink-0 text-[2rem] leading-none font-medium tracking-tight"
             :class="amountEmpty ? 'text-ink-faint' : 'text-ink'"
             aria-live="polite"
             :aria-label="`金额 ${amountDisplay} 元`"
@@ -402,54 +429,55 @@ async function remove(): Promise<void> {
           </span>
         </div>
 
-        <div class="rule-t mt-3"></div>
+        <div class="perf mt-3"></div>
 
-        <!--
-          备注。没有边框，只有一条下划线 —— 它就是账簿上金额旁边的
-          那半行小字。placeholder 保留：「备注」是一个不容易被想到的功能，
-          留一条空白线会让人以为这里不能写。
-        -->
+        <!-- 备注只有一条下划线，没有边框 —— 它就是票面上金额旁边那半行小字 -->
         <input
           v-model="note"
           type="text"
           maxlength="60"
           placeholder="备注"
+          class="w-full bg-transparent py-2.5 text-[0.875rem] text-ink outline-none placeholder:text-ink-faint"
           @keydown.enter="save"
-          class="w-full bg-transparent pt-2.5 pb-2 text-[0.875rem] text-ink outline-none placeholder:text-ink-faint"
         />
       </div>
 
-      <!-- ── 次级字段：账户 / 日期 ─────────────────────────────────────── -->
-      <div class="rule-t mt-1 flex items-center">
+      <!-- ── 字段：标签在上、值在下 ──────────────────────────────────── -->
+      <div class="grid grid-cols-2 border-t border-rule-soft">
         <button
           type="button"
-          class="flex min-w-0 flex-1 items-baseline gap-2 border-r border-rule-soft px-5 py-3 text-left"
+          class="border-r border-rule-soft px-5 py-2.5 text-left transition-colors active:bg-paper-sunk"
           @click="accountPickerOpen = true"
         >
-          <span class="shrink-0 text-[0.8125rem] text-ink-faint">
+          <span class="receipt-label block">
             {{ kind === 'transfer' ? '转出' : '账户' }}
           </span>
-          <span class="truncate text-[0.9375rem]" :class="accountName ? 'text-ink' : 'text-ink-faint'">
+          <span
+            class="mt-1 block truncate text-[0.9375rem] leading-snug"
+            :class="accountName ? 'text-ink' : 'text-ink-faint'"
+          >
             {{ accountName ?? '未选择' }}
           </span>
         </button>
 
-        <div class="flex min-w-0 flex-1 items-baseline gap-2 px-5 py-3">
-          <span class="shrink-0 text-[0.8125rem] text-ink-faint">日期</span>
-          <DateField v-model="occurredOn" />
+        <div class="px-5 py-2.5" :class="kind === 'transfer' ? 'border-r border-rule-soft' : ''">
+          <span class="receipt-label block">日期</span>
+          <div class="mt-1">
+            <DateField v-model="occurredOn" />
+          </div>
         </div>
-      </div>
 
-      <!-- 转账独有的「转入账户」行 -->
-      <div v-if="kind === 'transfer'" class="rule-t flex items-center">
+        <!-- 转账独有的转入账户。单独占满一行，因为它是转账的必要条件，
+             不跟别的字段挤在一起。 -->
         <button
+          v-if="kind === 'transfer'"
           type="button"
-          class="flex min-w-0 flex-1 items-baseline gap-2 px-5 py-3 text-left"
+          class="col-span-2 border-t border-rule-soft px-5 py-2.5 text-left transition-colors active:bg-paper-sunk"
           @click="transferPickerOpen = true"
         >
-          <span class="shrink-0 text-[0.8125rem] text-ink-faint">转入</span>
+          <span class="receipt-label block">转入</span>
           <span
-            class="truncate text-[0.9375rem]"
+            class="mt-1 block truncate text-[0.9375rem] leading-snug"
             :class="toAccountName ? 'text-ink' : 'text-ink-faint'"
           >
             {{ toAccountName ?? '选择转入账户' }}
@@ -457,17 +485,16 @@ async function remove(): Promise<void> {
         </button>
       </div>
 
-      <!-- ── 数字键盘 ──────────────────────────────────────────────────── -->
-      <div class="rule-t"></div>
+      <!-- ── 收银机键盘 ────────────────────────────────────────────────── -->
       <NumberPad @input="onPadInput" />
 
-      <!-- ── 提交 ──────────────────────────────────────────────────────── -->
-      <div class="rule-t flex items-center gap-2 px-5 py-3">
+      <!-- ── 提交：黑块白字 ────────────────────────────────────────────── -->
+      <div class="flex items-center gap-2 border-t border-ink px-5 py-3">
         <Button
           v-if="editing"
           variant="ghost"
           size="icon"
-          class="shrink-0 text-danger hover:bg-paper-sunk"
+          class="shrink-0 text-ink"
           aria-label="删除这一笔"
           @click="confirmingDelete = true"
         >
@@ -479,23 +506,12 @@ async function remove(): Promise<void> {
         </Button>
       </div>
 
-      <!--
-        「记不了」的原因要说出来。一个灰掉的按钮不解释自己为什么灰，
-        用户会挨个把字段试一遍 —— 而这里其实只差一个分类。
-      -->
       <p
-        v-if="!canSave && !saving"
-        class="page-x flex items-center gap-1.5 pb-3 text-[0.75rem] text-ink-faint"
+        v-if="blockedReason && !saving"
+        class="flex items-center gap-1.5 px-5 pb-3 text-[0.6875rem] text-ink-faint"
       >
-        <AlarmClock :size="13" :stroke-width="1.6" aria-hidden="true" />
-        <template v-if="amountCents <= 0">输入金额后才能保存。</template>
-        <template v-else-if="kind === 'transfer' && !toAccountName">转账需要选择转入账户。</template>
-        <template v-else-if="kind === 'transfer' && accountId === toAccountId">
-          转出与转入不能是同一个账户。
-        </template>
-        <template v-else-if="kind !== 'transfer' && !categoryPath">
-          选择分类后才能保存。
-        </template>
+        <AlarmClock :size="12" :stroke-width="1.6" aria-hidden="true" />
+        {{ blockedReason }}
       </p>
     </SheetContent>
   </Sheet>
@@ -525,7 +541,7 @@ async function remove(): Promise<void> {
   <Dialog v-model:open="confirmingDelete">
     <DialogContent class="max-w-[20rem]">
       <DialogHeader>
-        <DialogTitle class="font-serif font-semibold">删除这一笔？</DialogTitle>
+        <DialogTitle class="font-mono font-medium">删除这一笔？</DialogTitle>
         <DialogDescription class="text-[0.875rem] leading-relaxed text-ink-soft">
           删除后不可恢复，相关账户的余额会随之调整。
         </DialogDescription>

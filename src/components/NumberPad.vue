@@ -9,11 +9,16 @@
  *      这些都要在 onChange 里再修一遍，而修的过程会让光标跳。
  *   2. 系统键盘会占掉屏幕下半部分，把分类和账户选择挤到看不见的地方，
  *      用户刚填完的上下文就丢了。
- *   3. 记账的最高频操作是「小数部分基本是 .00 或 .5」，自绘键盘可以把
- *      这些路径缩短到一次点击。
+ *   3. 记账的最高频输入里小数部分基本是 .00 或 .5，自绘键盘可以把
+ *      这些路径缩短。
  *
- * 键盘布局照抄会计计算器的肌肉记忆：数字在左，操作键在右。
- * 每个键 54px 高，超过 iOS 44pt 的最小点按尺寸。
+ * ── 形制 ──
+ *
+ * 一台收银机的按键板：白键、墨色发丝分格、等宽字形。
+ * 键与键之间用线分格而不是用色块 —— 小票的世界里只有线和面，
+ * 没有第三种东西。每个键 54px 高，超过 iOS 44pt 的最小点按尺寸。
+ *
+ * 退格键用浅底与数字键区分开：它不是一个「数字」，而是一个操作。
  */
 import { Delete } from '@lucide/vue'
 import { onBeforeUnmount, ref } from 'vue'
@@ -72,7 +77,7 @@ function onBackspace(): void {
  *
  * `pointerup` 只有鼠标与触摸会触发 —— 键盘用户 Tab 到它、按 Enter 或空格
  * 什么都不会发生（WCAG 2.1.1）。而 `<button>` 对 Enter / 空格都会原生派发 click，
- * 所以改用 click 就自动両边都覆盖了。
+ * 所以改用 click 就自动覆盖两边。
  *
  * 长按清空仍靠 pointer 事件：键盘上没有「长按」这个概念，也不需要。
  * 两种情况由 `held` 区分 —— 长按已经清空过之后，抬手时那一次 click
@@ -83,17 +88,16 @@ onBeforeUnmount(cancelHold)
 </script>
 
 <template>
-  <div class="grid grid-cols-3 border-t border-rule">
+  <div class="grid grid-cols-3 border-t border-ink">
     <!--
-      键与键之间用账簿的单横线分隔：账簿用线分组，不用色块分组。
-      这里刻意不给按键做圆角、阴影或按下缩放 —— 一块纸上按下去的动作，
-      用底色变化表达就够了。
+      数字键。没有圆角、没有阴影、没有按下缩放 ——
+      一块纸上按下去的动作，用底色变化表达就够了。
     -->
     <button
       v-for="(key, index) in KEYS"
       :key="key"
       type="button"
-      class="h-[54px] select-none border-rule-soft text-[1.375rem] text-ink transition-colors active:bg-paper-sunk"
+      class="h-[54px] select-none border-rule-soft bg-paper text-[1.375rem] text-ink transition-colors active:bg-paper-sunk"
       :class="[
         // 竖线：每行除末列外都画；横线：除首行外都画
         index % 3 !== 2 ? 'border-r' : '',
@@ -105,14 +109,15 @@ onBeforeUnmount(cancelHold)
     </button>
 
     <!--
-      退格键。长按清空 —— 这是记账里最需要的一个快捷动作，
+      退格键。浅底把它和数字键分开：它不是一个「数字」，是一个操作。
+      长按清空 —— 这是记账里最需要的一个快捷动作，
       而它没有界面位置可以放（我不想为它在键盘上再开一格）。
       清空过程中键位本身给出反馈，用户才知道长按起了作用。
     -->
     <button
       type="button"
-      class="flex h-[54px] select-none items-center justify-center border-t border-rule-soft text-ink transition-colors active:bg-paper-sunk"
-      :class="clearing ? 'bg-paper-sunk text-danger' : ''"
+      class="flex h-[54px] select-none items-center justify-center border-t border-rule-soft bg-paper-sunk text-ink transition-colors active:bg-rule-soft"
+      :class="clearing ? 'bg-ink text-paper' : ''"
       :aria-label="clearing ? '正在清空' : '退格，长按清空'"
       @pointerdown="startHold"
       @click="onBackspace"

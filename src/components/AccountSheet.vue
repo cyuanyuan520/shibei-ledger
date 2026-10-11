@@ -137,13 +137,13 @@ async function toggleArchived(): Promise<void> {
   <Sheet :open="open" @update:open="emit('update:open', $event)">
     <SheetContent side="bottom" class="gap-0 p-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       <SheetHeader class="page-x pt-5 pb-3 text-left">
-        <SheetTitle class="font-serif text-[1.0625rem] font-semibold text-ink">
+        <SheetTitle class="font-mono text-[1.0625rem] font-semibold text-ink">
           {{ isEdit ? '编辑账户' : '添加账户' }}
         </SheetTitle>
         <SheetDescription class="sr-only">填写账户名称、类型与启用时的初始余额</SheetDescription>
       </SheetHeader>
 
-      <div class="rule-t"></div>
+      <div class="perf"></div>
 
       <div class="max-h-[64dvh] overflow-y-auto">
         <div class="page-x">
@@ -220,7 +220,7 @@ async function toggleArchived(): Promise<void> {
             当前余额 = 这个数 + 之后所有流水的影响。
             <template v-if="balanceWillShift">
               <br />
-              <span class="text-danger">
+              <span class="alert">
                 这个账户已经有 {{ props.account?.transactionCount }} 笔流水，
                 改这里会让当前余额随之变动。
               </span>
@@ -253,7 +253,7 @@ async function toggleArchived(): Promise<void> {
         </div>
       </div>
 
-      <div class="rule-t mt-5"></div>
+      <div class="perf"></div>
       <div class="page-x pt-3">
         <Button class="w-full" size="lg" :disabled="!canSave" @click="save">
           {{ saving ? '正在保存' : isEdit ? '保存修改' : '添加账户' }}

@@ -43,13 +43,13 @@ function pick(accountId: string): void {
   <Sheet :open="open" @update:open="emit('update:open', $event)">
     <SheetContent side="bottom" class="gap-0 p-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       <SheetHeader class="page-x pt-5 pb-3 text-left">
-        <SheetTitle class="font-serif text-[1.0625rem] font-semibold text-ink">
+        <SheetTitle class="font-mono text-[1.0625rem] font-semibold text-ink">
           {{ title }}
         </SheetTitle>
         <SheetDescription class="sr-only">选择一个账户</SheetDescription>
       </SheetHeader>
 
-      <div class="rule-t mx-5"></div>
+      <div class="perf"></div>
 
       <!--
         错误态必须排在空态**之前**。
@@ -58,7 +58,7 @@ function pick(accountId: string): void {
         这条规则适用于所有列表：「没有数据」与「没拿到数据」是两件事。
       -->
       <div v-if="ledger.error" class="page-x py-8">
-        <p class="text-[0.875rem] text-danger">{{ ledger.error }}</p>
+        <p class="text-[0.875rem] alert">{{ ledger.error }}</p>
         <Button variant="outline" class="mt-3" size="sm" @click="ledger.ensure()">
           重新载入
         </Button>

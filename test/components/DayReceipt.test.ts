@@ -5,7 +5,7 @@
  *
  * 它存在的直接原因是 Gate 3 抓到的一个 P0：
  *
- *   LedgerDay 里写着 `const dayExpense = props.group.expenseCents`。
+ *   DayReceipt 里写着 `const dayExpense = props.group.expenseCents`。
  *
  * 父组件用 `v-for` + `:key="group.date"` 渲染它，所以同一天的分组实例是
  * **被复用而不是重建**的，那个常量于是停在首次渲染的值上。
@@ -22,7 +22,7 @@
  */
 import { mount } from '@vue/test-utils'
 import { describe, expect, test } from 'vitest'
-import LedgerDay from '@/components/LedgerDay.vue'
+import DayReceipt from '@/components/DayReceipt.vue'
 import type { DayGroupDto, TransactionDto } from '@shared/contracts'
 
 /** 造一笔最小可渲染的流水。只填渲染真正会读到的字段。 */
@@ -116,13 +116,13 @@ function parseAmount(text: string): number | null {
   return match[1] === '\u2212' ? -value : value
 }
 
-describe('LedgerDay 的响应式契约', () => {
+describe('DayReceipt 的响应式契约', () => {
   test('props 变化必须反映到 DOM（同 key 复用时最容易漏掉的一条）', async () => {
-    const wrapper = mount(LedgerDay, { props: { group: makeGroup([5000]) } })
+    const wrapper = mount(DayReceipt, { props: { group: makeGroup([5000]) } })
     expect(wrapper.find('[data-slot="day-total"]').text().trim()).toBe('\u221250.00')
 
     // 这一天又多了一笔 ¥20。父组件的 v-for :key 用的是 date，
-    // 所以这份 group 换掉之后，LedgerDay 实例是**被复用**的。
+    // 所以这份 group 换掉之后，DayReceipt 实例是**被复用**的。
     // 如果日计被写成了 `const dayExpense = props.group.expenseCents`，
     // 这一句就会停在 −50.00 上 —— 而它不会报错、不会空白，只是显示一个旧数字。
     await wrapper.setProps({ group: makeGroup([5000, 2000]) })
@@ -131,7 +131,7 @@ describe('LedgerDay 的响应式契约', () => {
   })
 
   test('日计等于它上面各行的和（账簿的记账规则本身）', async () => {
-    const wrapper = mount(LedgerDay, { props: { group: makeGroup([3200, 1800, 1150]) } })
+    const wrapper = mount(DayReceipt, { props: { group: makeGroup([3200, 1800, 1150]) } })
     const { expenseRowSumCents, dayTotalCents } = readRendered(wrapper)
 
     expect(expenseRowSumCents).toBe(6150)
@@ -139,7 +139,7 @@ describe('LedgerDay 的响应式契约', () => {
   })
 
   test('连续多次更新之后仍然对得上', async () => {
-    const wrapper = mount(LedgerDay, { props: { group: makeGroup([1000]) } })
+    const wrapper = mount(DayReceipt, { props: { group: makeGroup([1000]) } })
 
     for (const amounts of [[1000, 500], [1000, 500, 250], [1000, 500, 250, 9999]]) {
       await wrapper.setProps({ group: makeGroup(amounts) })
@@ -155,7 +155,7 @@ describe('LedgerDay 的响应式契约', () => {
     group.incomeCents = 1850000
     group.items.push(txn('income-1', 1850000, 'income'))
 
-    const wrapper = mount(LedgerDay, { props: { group } })
+    const wrapper = mount(DayReceipt, { props: { group } })
     expect(textOf(wrapper)).toContain('18,500.00')
     expect(textOf(wrapper)).toContain('50.00')
 
@@ -164,24 +164,24 @@ describe('LedgerDay 的响应式契约', () => {
   })
 })
 
-describe('LedgerDay 的结算规则', () => {
+describe('DayReceipt 的结算规则', () => {
   test('被截断的那一天不画结算线 —— 那是一个不完整的全天合计', async () => {
     // 「把不完整的数字画成已结清」等于让纸说谎，比不显示更糟。
-    const wrapper = mount(LedgerDay, { props: { group: makeGroup([5000], { partial: true }) } })
+    const wrapper = mount(DayReceipt, { props: { group: makeGroup([5000], { partial: true }) } })
 
-    expect(wrapper.find('.rule-settle').exists()).toBe(false)
+    expect(wrapper.find('.rule-double').exists()).toBe(false)
     expect(textOf(wrapper)).toContain('未全部显示')
   })
 
   test('完整的一天画结算线', () => {
-    const wrapper = mount(LedgerDay, { props: { group: makeGroup([5000]) } })
-    expect(wrapper.find('.rule-settle').exists()).toBe(true)
+    const wrapper = mount(DayReceipt, { props: { group: makeGroup([5000]) } })
+    expect(wrapper.find('.rule-double').exists()).toBe(true)
   })
 })
 
-describe('LedgerDay 的形制', () => {
+describe('DayReceipt 的形制', () => {
   test('日期栏显示不补零的日号与星期', () => {
-    const wrapper = mount(LedgerDay, { props: { group: makeGroup([100]) } })
+    const wrapper = mount(DayReceipt, { props: { group: makeGroup([100]) } })
     expect(textOf(wrapper)).toContain('14')
     expect(textOf(wrapper)).toContain('三')
   })
@@ -192,7 +192,7 @@ describe('LedgerDay 的形制', () => {
     // 而且日计里刻意不含转账 —— 带符号的转账行是
     // 「上面几行加起来 ≠ 下面这个数」的又一个来源。
     const group = makeGroup([30000], { kind: 'transfer' })
-    const wrapper = mount(LedgerDay, { props: { group } })
+    const wrapper = mount(DayReceipt, { props: { group } })
 
     expect(textOf(wrapper)).toContain('300.00')
     expect(textOf(wrapper)).not.toContain('+300.00')
@@ -206,13 +206,13 @@ describe('LedgerDay 的形制', () => {
     const group = makeGroup([3200])
     group.items[0].note = '和同事一起吃'
 
-    const wrapper = mount(LedgerDay, { props: { group } })
+    const wrapper = mount(DayReceipt, { props: { group } })
     expect(textOf(wrapper)).toContain('微信钱包')
     expect(textOf(wrapper)).toContain('和同事一起吃')
   })
 
   test('转账行的次级信息是「转出 → 转入」', () => {
-    const wrapper = mount(LedgerDay, { props: { group: makeGroup([100], { kind: 'transfer' }) } })
+    const wrapper = mount(DayReceipt, { props: { group: makeGroup([100], { kind: 'transfer' }) } })
     expect(textOf(wrapper)).toContain('微信钱包')
     expect(textOf(wrapper)).toContain('支付宝')
   })
