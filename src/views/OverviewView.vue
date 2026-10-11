@@ -24,6 +24,7 @@ import { computed, ref, watch } from 'vue'
 import ReceiptFoot from '@/components/receipt/ReceiptFoot.vue'
 import ReceiptHead from '@/components/receipt/ReceiptHead.vue'
 import ReceiptLine from '@/components/receipt/ReceiptLine.vue'
+import BudgetReceipt from '@/components/BudgetReceipt.vue'
 import ReceiptPaper from '@/components/receipt/ReceiptPaper.vue'
 import ReceiptRule from '@/components/receipt/ReceiptRule.vue'
 import ReceiptTotal from '@/components/receipt/ReceiptTotal.vue'
@@ -219,6 +220,9 @@ watch(() => ledger.revision, reload)
 
     <!-- 净资产放在票外：它是所有账户加总，不属于某一个月的账单。
          塞进月结票里会让「这张票覆盖哪段时间」变得含糊。 -->
+    <!-- 预算进度。只在设过预算时出现（见组件头部的说明） -->
+    <BudgetReceipt :month="month" :code="month.replace('-', '')" />
+
     <div v-if="ledger.netWorthCents !== 0" class="mt-3 flex items-baseline justify-between px-2">
       <span class="machine">全部账户净资产</span>
       <span class="num text-[0.8125rem] text-ink-soft">

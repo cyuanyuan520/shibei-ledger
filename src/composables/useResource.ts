@@ -42,6 +42,22 @@ export function useResource<T>(fetcher: () => Promise<T>): Resource<T> {
     } catch (err) {
       if (current !== sequence) return
       error.value = err instanceof ApiError ? err.message : '数据加载失败，请稍后重试。'
+      /*
+       * 注意：失败时**不**把 initial 置 false（有测试钉住这一点）。
+       *
+       * `initial` 的语义是「还没有任何数据」，而不是「请求已经结束」。
+       * 失败之后依然没有数据，所以它继续为 true。
+       *
+       * 于是视图里有一条硬要求：**错误分支必须排在使用 initial 的分支之前**。
+       *
+       *   v-if="error"          ← 必须最先
+       *   v-else-if="initial"
+       *   v-else
+       *
+       * 写反了的症状很难查：报错信息已经拿到了、也存在 error 里，
+       * 但界面永远轮不到它，用户看到的是无限旋转的「正在读取…」。
+       * 而那个转圈看起来完全正常。
+       */
     } finally {
       if (current === sequence) loading.value = false
     }

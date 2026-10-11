@@ -31,6 +31,23 @@ export function monthName(month: number): string {
   return CHINESE_MONTHS[month - 1] ?? `${month}月`
 }
 
+/**
+ * 'YYYY-MM' → '2026 年 10 月'
+ *
+ * 收字符串而不是 Date：月份键在全项目里都是 'YYYY-MM' 字符串，
+ * 每个调用点自己 split 再拼一遍的结果，就是每个调用点自己决定
+ * 中间要不要加空格。
+ */
+export function monthPeriodLabel(month: string): string {
+  const [year, part] = month.split('-')
+  return `${year} 年 ${monthName(Number(part))}`
+}
+
+/** 'YYYY-MM' → '十月'。用于趋势这种连续月份，年份在标题里已经说过了。 */
+export function monthShortName(month: string): string {
+  return monthName(Number(month.slice(5, 7)))
+}
+
 /** 2026-08-14 → "八月" */
 export function monthNameOf(date: Date): string {
   return monthName(date.getMonth() + 1)
@@ -93,22 +110,47 @@ export function todayCalendarDate(): CalendarDate {
  * 而不是「7 天前」。「几天前」还得在脑子里做一次减法。
  */
 export function friendlyDateKey(key: string, reference: Date = new Date()): string {
+  const short = shortDateKey(key, reference)
+  // 「今天 周三」不必说 —— 今天就是今天。相对词本身已经比星期更精确了。
+  if (short === '今天' || short === '昨天') return short
+
+  const [year, month, day] = key.split('-').map(Number)
+  return `${short} 周${weekdayName(dateFromParts(reference, year!, month!, day!))}`
+}
+
+/**
+ * 「今天 / 昨天 / 10月17日 / 2027年3月5日」—— 不带星期。
+ *
+ * 周期规则的列表用它而不是 friendlyDateKey：「每周六」这一行里
+ * 再跟一个「周六」是同一件信息说两遍，而那个重复会让读者以为
+ * 它们是两个不同的约束（一个是规则、一个是具体某个周六）。
+ *
+ * 跨年时带上年份：「下次 3月5日」在 12 月看到会让人以为是下个月。
+ */
+export function shortDateKey(key: string, reference: Date = new Date()): string {
   const todayKey = toDateKey(reference)
 
   const yesterday = new Date(reference)
   yesterday.setDate(yesterday.getDate() - 1)
-  const yesterdayKey = toDateKey(yesterday)
-
   if (key === todayKey) return '今天'
-  if (key === yesterdayKey) return '昨天'
+  if (key === toDateKey(yesterday)) return '昨天'
 
-  const [, month, day] = key.split('-').map(Number)
+  const [year, month, day] = key.split('-').map(Number)
+  return year === reference.getFullYear() ? `${month}月${day}日` : `${year}年${month}月${day}日`
+}
+
+/**
+ * 把「年月日」装回一个 Date，只为了取它的星期几。
+ *
+ * 逐级 set 而不是 `new Date(y, m - 1, d)`：后者在 1 月 31 日调
+ * setMonth(1)（2 月）时会溢出到 3 月 2 日 —— 那是个真实的坑，
+ * 而这里只需要一个与参考日同年同月同日的日期。
+ */
+function dateFromParts(reference: Date, year: number, month: number, day: number): Date {
   const date = new Date(reference)
-  date.setDate(1)
-  date.setMonth((month ?? 1) - 1)
-  date.setDate(day ?? 1)
-
-  return `${month}月${day}日 周${weekdayName(date)}`
+  date.setFullYear(year, month - 1, 1)
+  date.setDate(day)
+  return date
 }
 
 /**

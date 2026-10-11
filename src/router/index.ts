@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { ensureRecurringCaughtUp } from '@/lib/recurring-runner'
 import { useSessionStore } from '@/stores/session'
 
 const routes: RouteRecordRaw[] = [
@@ -69,6 +70,11 @@ router.beforeEach(async (to) => {
   if (!session.authenticated) {
     return { name: 'unlock', query: to.fullPath === '/' ? {} : { next: to.fullPath } }
   }
+
+  // 会话确认有效、即将放行到数据页之前 —— 这是「第一份数据被读取之前」
+  // 唯一可靠的时机。周期补生成必须在这里完成，否则页面会先显示
+  // 一批不含新账的数字，再自己跳一下。
+  await ensureRecurringCaughtUp()
 
   return true
 })

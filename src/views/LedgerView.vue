@@ -34,7 +34,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { openTxnSheetForEdit } from '@/composables/useTxnSheet'
 import { useResource } from '@/composables/useResource'
-import { monthName, toMonthKey } from '@/lib/date'
+import { monthPeriodLabel, toMonthKey } from '@/lib/date'
 import { queries } from '@/lib/queries'
 import { useLedgerStore } from '@/stores/ledger'
 
@@ -64,10 +64,7 @@ const loadingCurrent = computed(() => current.value === null && page.error.value
 const atLimit = computed(() => current.value !== null && current.value.list.limit >= MAX_LIMIT)
 
 /** 卷头条上的期间：2026 年 10 月 */
-const periodLabel = computed(() => {
-  const [year, monthPart] = month.value.split('-')
-  return `${year} 年 ${monthName(Number(monthPart))}`
-})
+const periodLabel = computed(() => monthPeriodLabel(month.value))
 
 /** 卷头条上的说明。只有笔数，没有金额 —— 金额归概览页。 */
 const rollMeta = computed(() => {

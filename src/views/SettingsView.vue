@@ -30,6 +30,9 @@ import { useLedgerStore } from '@/stores/ledger'
 import { useSessionStore } from '@/stores/session'
 import { ACCOUNT_KIND_LABELS } from '@shared/domain'
 import type { AccountDto, CategoryDto, CategoryNodeDto } from '@shared/contracts'
+import BudgetSection from '@/components/settings/BudgetSection.vue'
+import ExportSection from '@/components/settings/ExportSection.vue'
+import RecurringSection from '@/components/settings/RecurringSection.vue'
 
 interface HealthResponse {
   ready: boolean
@@ -219,7 +222,7 @@ async function logout(): Promise<void> {
               </span>
               <span class="mt-0.5 block text-[0.75rem] text-ink-faint">
                 {{ ACCOUNT_KIND_LABELS[account.kind] }}
-                <template v-if="!account.includeInNetWorth"> · 不计入净资产</template>
+                <template v-if="!account.includeInNetWorth"><span class="ml-2">不计入净资产</span></template>
                 <template v-if="account.transactionCount > 0">
                   · {{ account.transactionCount }} 笔
                 </template>
@@ -350,6 +353,22 @@ async function logout(): Promise<void> {
           </p>
         </div>
       </ReceiptPaper>
+
+      <!-- ══ 预算 ════════════════════════════════════════════════════════ -->
+      <ReceiptPaper flush>
+        <BudgetSection />
+      </ReceiptPaper>
+
+      <!-- ══ 周期记账 ═══════════════════════════════════════════════════ -->
+      <ReceiptPaper flush>
+        <RecurringSection />
+      </ReceiptPaper>
+
+      <!-- ══ 导出 ═══════════════════════════════════════════════════════ -->
+      <ReceiptPaper>
+        <ExportSection />
+      </ReceiptPaper>
+
 
       <!-- ══ 运行状态 ════════════════════════════════════════════════════ -->
       <ReceiptPaper>
