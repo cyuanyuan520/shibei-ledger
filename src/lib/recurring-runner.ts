@@ -29,6 +29,18 @@ import { useLedgerStore } from '@/stores/ledger'
 
 const CHECKED_KEY = 'shibei.recurring.checked-on'
 
+/**
+ * 一次打开最多补几轮。
+ *
+ * 单次请求能写的行数是有限的（服务端有函数执行时限），积压量大时要多轮。
+ * 但轮数不能无限：路由守卫在 `await` 这个函数，每多一轮就多卡一次导航。
+ *
+ * 3 轮 ≈ 2400 行，正常运行下远够用；真超出就等下次打开 ——
+ * 水位线已经推进了，不会丢也不会重。用户看到的是「还有一部分没补完」，
+ * 而这是真的，比卡住十几秒不动要诚实。
+ */
+const MAX_ROUNDS = 3
+
 /** 同一时刻只跑一次。路由守卫可能被连续触发（快速连点导航）。 */
 let inFlight: Promise<void> | null = null
 
@@ -57,13 +69,25 @@ export async function ensureRecurringCaughtUp(): Promise<void> {
 
   inFlight = (async () => {
     try {
-      const result = await queries.runRecurring()
+      let created = 0
+      let drained = true
+
+      // 多轮：服务端单次写入有上限（函数有时限），超出部分回报 pending。
+      // 不能在 pending 时就把闸门关上 —— 那会让剩下的账推到下一天，
+      // 而用户刚刚建了一条「从半年前开始」的规则，他期待的是现在就补完。
+      for (let round = 0; round < MAX_ROUNDS; round += 1) {
+        const result = await queries.runRecurring()
+        created += result.created
+        if (!result.pending) break
+        // 最后一轮仍然 pending 就说明还没补完，不落闸，下次打开接着来
+        if (round === MAX_ROUNDS - 1) drained = false
+      }
 
       // 只有在请求**成功**之后才落闸。先落闸再发请求的话，
       // 一次网络抖动会让这一整天都不再重试 —— 而那笔账本该今天补上。
-      writeChecked(today)
+      if (drained) writeChecked(today)
 
-      if (result.created > 0) {
+      if (created > 0) {
         // 有新的账目落库 → 让已经打开的页面重新读取。
         // 正常情况下此时页面还没开始读数据（守卫还没放行），
         // 但用户从别的页面切回来时会有已挂载的视图在监听 revision。
@@ -75,6 +99,11 @@ export async function ensureRecurringCaughtUp(): Promise<void> {
       // 补生成是一次机会性的补齐，不是用户主动发起的操作 ——
       // 为它弹一个「周期记账失败」的提示，用户既看不懂也不知道能做什么，
       // 而那一刻他明明可以正常记账。失败就不落闸，下次打开自动重试。
+      //
+      // ⚠ 注意：这里的一整段（包括多轮循环）都在同一个 try 里。
+      //   循环中途失败时已经写入的那些账已经落库了，只是 created 没被统计 ——
+      //   不重要（下次会靠唯一索引跳过，且 touch 与否都不影响正确性，
+      //   因为守卫那时还没放行）。重要的是不要在失败后落闸。
     } finally {
       inFlight = null
     }

@@ -238,7 +238,7 @@ function signedPercent(value: number): string {
           <div class="flex justify-between gap-3">
             <span class="text-ink-soft">日均支出</span>
             <span class="num text-ink">
-              {{ formatYuan(Math.round(stats.totals.expenseCents / Math.max(1, stats.daily.length))) }}
+              {{ formatYuan(stats.averageDailyExpenseCents) }}
             </span>
           </div>
         </div>

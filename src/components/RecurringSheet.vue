@@ -40,7 +40,7 @@ import { ApiError } from '@/lib/api'
 import { centsToInputValue, parseYuanToCents } from '@/lib/money'
 import { toDateKey } from '@/lib/date'
 import { queries } from '@/lib/queries'
-import { catchUpWarning, describeSchedule, WEEKDAY_LABELS } from '@/lib/schedule'
+import { catchUpWarning, describeSchedule, editStartWarning, WEEKDAY_LABELS } from '@/lib/schedule'
 import type { RecurrenceFrequency, TransactionKind } from '@shared/domain'
 import type { RecurringRuleDto } from '@shared/contracts'
 import { useLedgerStore } from '@/stores/ledger'
@@ -169,8 +169,14 @@ const perYear = computed(() => {
 })
 
 const warning = computed(() => {
-  if (isEdit.value) return null
-  return catchUpWarning(startsOn.value, toDateKey(new Date()), perYear.value)
+  const today = toDateKey(new Date())
+  // 新建：说「会补出多少笔」。
+  // 编辑：说「把开始日期改早会发生什么」—— 那个问题在编辑时才存在，
+  // 而它不提示的话用户会看到「保存成功」但「已生成 N 笔」没变，以为没生效。
+  if (isEdit.value && props.rule) {
+    return editStartWarning(startsOn.value, props.rule.startsOn, today, perYear.value)
+  }
+  return catchUpWarning(startsOn.value, today, perYear.value)
 })
 
 const canSave = computed(() => {
@@ -428,6 +434,10 @@ async function remove(): Promise<void> {
         <p v-if="warning" class="alert text-[0.8125rem]">{{ warning }}</p>
         <p v-else-if="!isEdit" class="machine leading-relaxed">
           开始日期是今天，保存时不会补出历史账目
+        </p>
+        <p v-else class="machine leading-relaxed">
+          改早「开始」会重新补出那段历史<br />
+          改晚不会删掉已经生成的账
         </p>
 
         <div class="flex gap-2 pt-1">

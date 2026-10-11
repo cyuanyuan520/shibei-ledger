@@ -13,6 +13,8 @@
  */
 import { computed, ref, watch } from 'vue'
 import { Plus } from '@lucide/vue'
+import { toast } from 'vue-sonner'
+import { ApiError } from '@/lib/api'
 import RecurringSheet from '@/components/RecurringSheet.vue'
 import { Button } from '@/components/ui/button'
 import { useResource } from '@/composables/useResource'
@@ -29,6 +31,8 @@ const page = useResource(() => queries.recurringRules())
 
 const sheetOpen = ref(false)
 const editing = ref<RecurringRuleDto | null>(null)
+/** 正在切换启停的那条规则的 id —— 防止连点，也让按钮能显示「处理中」 */
+const toggling = ref<string | null>(null)
 
 watch(
   () => ledger.revision,
@@ -55,10 +59,24 @@ function afterChange(): void {
   ledger.touch()
 }
 
-/** 停用与启用走同一个接口，但要能让用户看出结果 */
+/**
+ * 停用与启用走同一个接口。
+ *
+ * ★ 必须有 try/catch：这个按钮是**乐观**的（点完才去请求），
+ *   而失败时如果只抛出去，列表不会刷新、用户看不到任何变化 ——
+ *   他会以为自己点漏了，然后反复点。同类操作（BudgetSheet / RecurringSheet）
+ *   都有 toast，只有这里是漏的。
+ */
 async function toggle(rule: RecurringRuleDto): Promise<void> {
-  await queries.updateRecurringRule(rule.id, { isActive: !rule.isActive })
-  void page.load()
+  toggling.value = rule.id
+  try {
+    await queries.updateRecurringRule(rule.id, { isActive: !rule.isActive })
+    void page.load()
+  } catch (err) {
+    toast.error(err instanceof ApiError ? err.message : '操作失败，请重试')
+  } finally {
+    toggling.value = null
+  }
 }
 </script>
 
@@ -135,10 +153,11 @@ async function toggle(rule: RecurringRuleDto): Promise<void> {
         -->
         <button
           type="button"
-          class="machine mt-1.5 underline decoration-rule decoration-1 underline-offset-2"
+          class="machine mt-1.5 underline decoration-rule decoration-1 underline-offset-2 disabled:no-underline"
+          :disabled="toggling === rule.id"
           @click="toggle(rule)"
         >
-          {{ rule.isActive ? '停用' : '重新启用' }}
+          {{ toggling === rule.id ? '处理中…' : rule.isActive ? '停用' : '重新启用' }}
         </button>
       </div>
     </div>

@@ -65,7 +65,11 @@ export function describeSchedule(rule: ScheduleShape): string {
  * 界面必须提前说这件事，而不是等用户点了保存才发现多出 60 笔账。
  * 返回 null 表示不会补（开始日期在将来，或者就是今天）。
  */
-export function catchUpWarning(startsOn: string, today: string, occurrencesPerYear: number): string | null {
+export function catchUpWarning(
+  startsOn: string,
+  today: string,
+  occurrencesPerYear: number,
+): string | null {
   if (startsOn >= today) return null
 
   const days = Math.round(
@@ -75,6 +79,30 @@ export function catchUpWarning(startsOn: string, today: string, occurrencesPerYe
 
   const estimated = Math.max(1, Math.round((days / 365) * occurrencesPerYear))
   return `开始日期在过去，保存时会立刻补出大约 ${estimated} 笔账`
+}
+
+/**
+ * 编辑态专用的提示。
+ *
+ * 编辑时不再说「会补出多少笔」（那个数已经在列表的「已生成 N 笔」里），
+ * 而是要回答一个新建时不存在的问题：**把开始日期改早会发生什么**。
+ *
+ * 不提示的话，用户看到「保存成功」而「已生成 2 笔」没变，会以为保存没生效。
+ */
+export function editStartWarning(
+  newStartsOn: string,
+  originalStartsOn: string,
+  today: string,
+  occurrencesPerYear: number,
+): string | null {
+  if (newStartsOn >= originalStartsOn) return null
+  if (newStartsOn >= today) return null
+
+  const days = Math.round(
+    (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${newStartsOn}T00:00:00Z`)) / 86_400_000,
+  )
+  const estimated = Math.max(1, Math.round((days / 365) * occurrencesPerYear))
+  return `开始日期改早，下一次打开账本时会补出大约 ${estimated} 笔历史账（已经有的不会重复）`
 }
 
 /** 账户类型名，周期规则里也用它显示账户 */
