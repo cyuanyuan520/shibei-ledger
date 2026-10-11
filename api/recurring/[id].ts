@@ -15,7 +15,7 @@
 import { eq } from 'drizzle-orm'
 import { recurringRules } from '../../db/schema.ts'
 import { db, isCheckViolation, isReferenceViolation } from '../_lib/db.ts'
-import { todayInAppZone } from '../_lib/period.ts'
+import { previousDay, todayInAppZone } from '../_lib/period.ts'
 import { ApiError, json, parseBody, route } from '../_lib/route.ts'
 import { pathId, recurringUpdateSchema } from '../_lib/validators.ts'
 import { loadRecurringRule } from './index.ts'
@@ -31,6 +31,37 @@ export default route({
     const patch: Record<string, unknown> = { updatedAt: new Date() }
     for (const [key, value] of Object.entries(input)) {
       if (value !== undefined) patch[key] = value
+    }
+
+    /*
+     * ★ 开始日期改早时，水位线要一起退回去。
+     *
+     * 水位线「只进不退」是补生成不重复也不丢账的基础，但它有一个副作用：
+     * 用户把「开始」从今天改成半年前时，那半年**永远不会被补出来** ——
+     * 水位线已经停在今天了，而 `planFor` 只补水位线之后的。
+     *
+     * 这是静默的：用户看到保存成功、看到「已生成 2 笔」不变，
+     * 而规则自己说的是从半年前开始。规则与流水因此互相矛盾。
+     *
+     * 退回到新开始日期的前一天，下一次补生成就会从新起点重新枚举；
+     * 已经生成过的那些天由 `txn_recurring_unique` 部分唯一索引 +
+     * `onConflictDoNothing` 跳过，不会重复。
+     *
+     * 代价：如果用户删掉了某笔由这条规则生成的账，改早开始日期会让它回来。
+     * 这是可接受的 —— 规则说那段时期每月都发生，而账本里没有，
+     * 本来自相矛盾。
+     */
+    if (input.startsOn !== undefined) {
+      const [existing] = await db()
+        .select({ lastGeneratedOn: recurringRules.lastGeneratedOn })
+        .from(recurringRules)
+        .where(eq(recurringRules.id, id))
+
+      if (!existing) throw new ApiError(404, '这条周期规则已经不存在了', 'recurring_not_found')
+
+      if (existing.lastGeneratedOn !== null && input.startsOn < existing.lastGeneratedOn) {
+        patch.lastGeneratedOn = previousDay(input.startsOn)
+      }
     }
 
     const updated = await db()

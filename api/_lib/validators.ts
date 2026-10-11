@@ -175,7 +175,14 @@ export const summaryQuerySchema = z.object({
 export const statsQuerySchema = z.object({
   month: monthKey.optional(),
   /** 趋势窗口：以 month 结尾的最近几个月 */
-  months: z.coerce.number().int().min(2).max(24).default(6),
+  /**
+   * 趋势窗口：以 month 结尾的最近几个月。
+   *
+   * 上限 12 而不是 24：统计接口把整个窗口的数据一次读回来再在 JS 里聚合
+   * （为的是让同一屏上的数字来自同一个快照，见 api/stats.ts），
+   * 所以窗口越大，一次响应的行数越多。12 个月已覆盖「看一年走势」这个真实需求。
+   */
+  months: z.coerce.number().int().min(2).max(12).default(6),
 })
 
 // ---------------------------------------------------------------------------
@@ -310,11 +317,18 @@ export const recurringUpdateSchema = z
 // 导出
 // ---------------------------------------------------------------------------
 
-export const exportQuerySchema = z.object({
-  format: z.enum(['json', 'csv']).default('json'),
-  from: dateKey.optional(),
-  to: dateKey.optional(),
-})
+export const exportQuerySchema = z
+  .object({
+    format: z.enum(['json', 'csv']).default('json'),
+    from: dateKey.optional(),
+    to: dateKey.optional(),
+  })
+  // from > to 时静默返回 0 行是个很难发现的错：用户看到「导出成功」
+  // 与一个只有表头的文件，而原因是一个他以为无关的顺序问题。
+  .refine((v) => v.from === undefined || v.to === undefined || v.from <= v.to, {
+    message: '开始日期不能晚于结束日期',
+    path: ['from'],
+  })
 
 export type AccountCreateInput = z.infer<typeof accountCreateSchema>
 export type AccountUpdateInput = z.infer<typeof accountUpdateSchema>

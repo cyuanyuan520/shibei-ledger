@@ -26,20 +26,29 @@ import { and, eq, lte, or, isNull, sql as raw } from 'drizzle-orm'
 import { recurringRules, transactions } from '../../db/schema.ts'
 import type { RecurrenceFrequency, TransactionKind } from '../../shared/domain.ts'
 import { db } from './db.ts'
+import { previousDay } from './period.ts'
 
 const DAY_MS = 86_400_000
 
 /**
- * 单次请求最多补生成多少笔。
+ * 单次请求最多写多少行。
  *
- * 存在的理由是「用户一年没打开过应用，而规则是每天一次」这种情形：
- * 不加限制就是一个 365 行的 insert，而 neon-http 的整批是一条 HTTP 请求，
- * 行数越多越容易撞上请求体上限。
+ * ★ 这个额度是**整次请求共享**的，不是每条规则一份。
  *
- * 截断是安全的 —— 水位线会停在确实写进去的最后一天，
- * 下次打开接着补。（水位线推到底就等于永久丢掉那批账。）
+ * 原本是「每条规则 400」，而语句总数是跨全部规则累加的 ——
+ * 于是一条规则的积压量看起来可控（400），12 条日频率规则却会凑出 4800 条语句。
+ * 实测（真实 Neon）：1200 条语句 4.97 秒，4800 条 12.96 秒，
+ * 而 `vercel.json` 的 `maxDuration` 是 15 秒。
+ *
+ * 超时的后果比慢一点严重得多：`db.batch` 是真原子的（已实测），
+ * 所以一次超时 = **所有规则一条都不写、水位线一个都不动**。
+ * 而积压量不变，下次重试同样规模、同样超时 —— 如果 Neon 侧的事务
+ * 在函数被捣毁后没有提交，那就是**周期记账永久冻结**，而且全程没有任何提示。
+ *
+ * 800 条约 2.2 秒，留出了充足余量。超出部分不丢：
+ * 水位线只推过确实写进去的那些天，剩下的下次继续。
  */
-const MAX_PER_RUN = 400
+const MAX_ROWS_PER_RUN = 800
 
 // ---------------------------------------------------------------------------
 // 日期运算
@@ -169,7 +178,13 @@ export function occurrences(rule: RecurringRuleShape, through: string): string[]
 
     case 'yearly': {
       const month = Number(rule.startsOn.slice(5, 7))
-      const day = rule.dayOfMonth ?? Number(rule.startsOn.slice(8, 10))
+      // ★ 用 startsOn 的「日」，**忽略** dayOfMonth。
+      //
+      // 年度重复的锚点就是 startsOn 本身，额外的一个 dayOfMonth 只会
+      // 让它与界面上显示的「开始日期」对不上：用户填 2 月 15 日，
+      // 而库里如果残留一个 dayOfMonth=31，实际会在每年 2 月 28 日生成。
+      // 这个组合 API 可达（界面不会产生它），而用户无从发现。
+      const day = Number(rule.startsOn.slice(8, 10))
 
       for (let year = Number(rule.startsOn.slice(0, 4)); ; year += n) {
         // 2 月 29 日的年度规则在平年落到 2 月 28 日
@@ -191,7 +206,15 @@ export function occurrences(rule: RecurringRuleShape, through: string): string[]
 
 export interface CatchUpPlan {
   rule: RecurringRuleShape
+  /** 本次要写入的日期（已按本次请求的剩余额度切过） */
   dates: string[]
+  /**
+   * 这条规则**一共**还欠多少笔，不受本次额度影响。
+   *
+   * 与 `dates.length` 分开才能判断「本次是不是被截断了」——
+   * 只看 `dates.length` 无法区分「刚好写完了」与「被砍到一个都不剩」。
+   */
+  total: number
   /** 处理完之后水位线应该推到哪里 */
   watermark: string
   /** 这条规则的 `endsOn` 已经过完，应当停用 */
@@ -201,9 +224,10 @@ export interface CatchUpPlan {
 /**
  * 把一条规则算成「要写哪几天、水位线推到哪、要不要停用」。
  *
- * 返回 null 表示今天已经处理过了（水位线已经到顶），跳过。
+ * `capacity` 是本次请求还剩下多少行的额度。返回 null 表示这条规则
+ * 今天已经处理过了（水位线已经到顶），跳过。
  */
-export function planFor(rule: RecurringRuleShape, today: string): CatchUpPlan | null {
+export function planFor(rule: RecurringRuleShape, today: string, capacity = MAX_ROWS_PER_RUN): CatchUpPlan | null {
   // 上限：endsOn 之后不该再生成任何东西，所以水位线的天花板是 min(today, endsOn)。
   const ceiling = rule.endsOn != null && rule.endsOn < today ? rule.endsOn : today
 
@@ -212,26 +236,41 @@ export function planFor(rule: RecurringRuleShape, today: string): CatchUpPlan | 
 
   const all = occurrences(rule, ceiling)
   const fresh = rule.lastGeneratedOn != null ? all.filter((d) => d > rule.lastGeneratedOn!) : all
-  const dates = fresh.slice(0, MAX_PER_RUN)
+  const dates = capacity > 0 ? fresh.slice(0, capacity) : []
 
-  // 被上限截断时，水位线只能停在**确实写进去的最后一天**。
-  // 推到 ceiling 就等于把没写进去的那批账永久丢掉 —— 而且不留痕迹。
+  // 没写任何东西时水位线**不动**。
+  // 写 `dates[dates.length - 1]!` 在额度为 0 时会得到一个 undefined 水位，
+  // 而它会被写进数据库（变成 null = 「从来没生成过」）。
+  // 现在 runCatchUp 在额度耗尽时会提前 break，所以碰不到这条路 ——
+  // 但不该留一个能返回不合法水位线的函数。
   const complete = dates.length === fresh.length
-  const watermark = complete ? ceiling : dates[dates.length - 1]!
+  const watermark = complete
+    ? ceiling
+    : (dates[dates.length - 1] ?? rule.lastGeneratedOn ?? previousDay(rule.startsOn))
 
   return {
     rule,
     dates,
+    total: fresh.length,
     watermark,
     finished: rule.endsOn != null && rule.endsOn <= today && complete,
   }
 }
-
 // ---------------------------------------------------------------------------
 // 执行
 // ---------------------------------------------------------------------------
 
-/** 今天是否还有规则要处理。给 session 接口用，让前端决定要不要发那次补生成请求。 */
+/**
+ * 「今天」是否还有规则要处理。
+ *
+ * ⚠ 目前没有调用方。保留它是因为它的语义（服务端精确判断有没有活要干）
+ * 比客户端的 localStorage 闸门更准 —— 闸门只能回答「这台设备今天问过没有」，
+ * 而这个能回答「现在到底有没有事」。将来如果补生成的代价变得值得
+ * 为它多付一次往返，接进 session 响应即可。
+ *
+ * 不要给「无规则的用户免掉一次请求」这个理由用它 —— 那个理由现在由
+ * 客户端的 localStorage 闸门承担，两者做同一件事的两个实现只会互相矛盾。
+ */
 export async function hasPendingRules(today: string): Promise<boolean> {
   const rows = await db()
     .select({ id: recurringRules.id })
@@ -272,10 +311,18 @@ async function loadActiveRules(): Promise<RecurringRuleShape[]> {
 }
 
 export interface CatchUpResult {
-  /** 处理了几条规则 */
+  /** 本轮处理了几条规则 */
   rules: number
-  /** 新建了几笔流水 */
+  /** 本**轮**新建了几笔流水 */
   created: number
+  /**
+   * 还有没补完的（被本轮的额度截断，或者后面还有规则没轮到）。
+   *
+   * 调用方据此决定要不要再发一次 —— 而不是等下一天。
+   * 没有这个信号时，超出 800 条的积压会被默默推迟到下次打开应用，
+   * 而用户看到的是「我已经建了规则，怎么只有一部分账」。
+   */
+  pending: boolean
 }
 
 /**
@@ -291,12 +338,27 @@ export async function runCatchUp(today: string): Promise<CatchUpResult> {
   const rules = await loadActiveRules()
 
   const plans: CatchUpPlan[] = []
+  let capacity = MAX_ROWS_PER_RUN
+  let visited = 0
+
   for (const rule of rules) {
-    const plan = planFor(rule, today)
-    if (plan != null) plans.push(plan)
+    // ★ 额度用尽就停，不再往下看。
+    //   停在这里而不是「继续算出计划但不写」是因为：计划本身也要读流水、算日期，
+    //   而真正会撞超时的是语句数。既然写不完，就不要把时间花在算上面。
+    if (capacity <= 0) break
+
+    visited += 1
+    const plan = planFor(rule, today, capacity)
+    if (plan === null) continue
+
+    plans.push(plan)
+    capacity -= plan.dates.length
   }
 
-  if (plans.length === 0) return { rules: 0, created: 0 }
+  // 被截断，或者还有规则没轮到 —— 两种都要再跑一轮
+  const pending = visited < rules.length || plans.some((plan) => plan.dates.length < plan.total)
+
+  if (plans.length === 0) return { rules: 0, created: 0, pending }
 
   const statements = []
   let created = 0
@@ -340,7 +402,7 @@ export async function runCatchUp(today: string): Promise<CatchUpResult> {
   // drizzle 的 batch 签名要求非空元组，而这里的长度是运行期才知道的。
   await db().batch(statements as [(typeof statements)[number], ...typeof statements])
 
-  return { rules: plans.length, created }
+  return { rules: plans.length, created, pending }
 }
 
 /**

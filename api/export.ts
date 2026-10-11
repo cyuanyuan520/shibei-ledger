@@ -26,9 +26,22 @@ import type { ExportQueryInput } from './_lib/validators.ts'
 import { sql } from './_lib/db.ts'
 import { toCents } from './_lib/money.ts'
 import { json, parseQuery, route } from './_lib/route.ts'
+import { ApiError } from './_lib/http.ts'
 import { exportQuerySchema } from './_lib/validators.ts'
 
 const EXPORT_VERSION = 1
+
+/**
+ * 一次导出最多多少笔。
+ *
+ * Vercel 函数的响应体有上限（量级 4.5 MB），而 JSON 里一笔流水约 250 B ——
+ * 约 1.8 万笔就会撞顶。撞顶的表现是**浏览器里的下载失败**，不是静默损坏，
+ * 但对一个语义为「把账本带走」的动作来说，「点了之后什么都没有」同样是坑。
+ *
+ * 所以在生成之前先数一下，超了就给一句能照做的提示
+ * （缩小日期区间，或改用 CSV —— CSV 每行约 100 B，能装得多得多）。
+ */
+const MAX_ROWS = 20_000
 
 interface RawRow {
   id: string
@@ -48,6 +61,17 @@ export default route({
   GET: async (req, res) => {
     const query = parseQuery(req, exportQuerySchema)
     const range = resolveRange(query)
+
+    // 先数一遍再决定要不要接着做。多一次往返是可以接受的 ——
+    // 导出不是个热路径，而它比「下载到一半失败」便宜得多。
+    const exceeded = await countOverLimit(range)
+    if (exceeded) {
+      throw new ApiError(
+        413,
+        `这个区间有 ${exceeded} 笔，一次最多导出 ${MAX_ROWS} 笔。请缩小日期范围，或者改用 CSV —— CSV 每行小得多。`,
+        'export_too_large',
+      )
+    }
 
     const [transactions, accounts, categories, budgets, recurringRules] = await Promise.all([
       loadTransactionRows(range),
@@ -109,6 +133,18 @@ function resolveRange(query: ExportQueryInput): { from: string | null; to: strin
   return { from: query.from ?? null, to: query.to ?? null }
 }
 
+async function countOverLimit(range: { from: string | null; to: string | null }): Promise<number> {
+  const [row] = (await sql()`
+    select count(*) as total
+    from transactions
+    where (${range.from}::date is null or occurred_on >= ${range.from}::date)
+      and (${range.to}::date is null or occurred_on <= ${range.to}::date)
+  `) as unknown as Array<{ total: string | number }>
+
+  const total = Number(row?.total ?? 0)
+  return total > MAX_ROWS ? total : 0
+}
+
 async function loadTransactionRows(range: { from: string | null; to: string | null }): Promise<RawRow[]> {
   return (await sql()`
     select
@@ -148,10 +184,22 @@ function cell(value: string | null | undefined): string {
   return /[",]/.test(guarded) || guarded.startsWith("'") ? `"${guarded.replaceAll('"', '""')}"` : guarded
 }
 
-/** 带符号的元，两位小数。JSON 那边是分，这里是人读的元。 */
+/**
+ * CSV 里的金额。
+ *
+ * 支出为负、收入为正 —— 于是「求和」在表格里直接等于结余。
+ *
+ * ★ 转账**不带符号**。
+ *   单式记账下的一笔转账既不是支出也不是收入：钱从 A 到 B，总额没变。
+ *   给它加负号会与「−18.20 表示支出」这条规则矛盾（类型列写「转账」
+ *   而金额是负数），而求和时它会被当成一笔支出，与概览小票上的数字对不上。
+ *   不带符号至少是诚实的：这是个「金额」，不是「收支」。
+ */
 function signedYuan(kind: string, amountCents: number): string {
   const yuan = (amountCents / 100).toFixed(2)
-  return kind === 'income' ? yuan : `-${yuan}`
+  if (kind === 'income') return yuan
+  if (kind === 'transfer') return yuan
+  return `-${yuan}`
 }
 
 function sendCsv(

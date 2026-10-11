@@ -182,12 +182,33 @@ export default route({
 
 async function assertExpenseCategory(categoryId: string): Promise<void> {
   const [row] = (await sql()`
-    select kind from categories where id = ${categoryId}
-  `) as unknown as Array<{ kind: string }>
+    select kind, parent_id from categories where id = ${categoryId}
+  `) as unknown as Array<{ kind: string; parent_id: string | null }>
 
   if (!row) throw new ApiError(400, '分类不存在', 'category_not_found')
   if (row.kind !== 'expense') {
     throw new ApiError(400, '只能给支出分类设预算', 'kind_mismatch')
+  }
+
+  /*
+   * ★ 只允许一级分类。
+   *
+   * 「已花」是按 `coalesce(parent_id, c.id)` 聚合到一级的（与统计口径一致），
+   * 所以用子分类的 id 去关联永远不命中 —— 子分类预算的 spentCents 恒为 0，
+   * 进度条恒为空、永不提示超支。
+   *
+   * 而这是**静默**的：界面会如实渲染那个 0%，看起来就像「这个月不花钱」。
+   * 同一个子分类的支出在父预算里算、在它自己的预算里不算，两行还并排显示。
+   *
+   * 界面上没有这个入口（BudgetSheet 只列一级分类），但 API 能到达，
+   * 而一个能被写入、又只能渲染错误结果的状态不该存在。
+   */
+  if (row.parent_id !== null) {
+    throw new ApiError(
+      400,
+      '预算只能设在一级分类上。「餐饮」的预算已经把「午餐」的支出算在内了。',
+      'invalid_category_level',
+    )
   }
 }
 

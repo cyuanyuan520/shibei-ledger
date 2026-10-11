@@ -182,6 +182,15 @@ export interface StatsResponse {
   to: string
   totals: MonthTotalsDto
   /**
+   * 日均支出。
+   *
+   * ★ 必须由服务端给，且与 `/api/summary` 用**同一个分母**
+   *   （当月按已过天数，过去的月份按整月天数）。
+   *   两个页面各算一套的结果是：同一个 10 月、同一笔 31 元，
+   *   两页相差 2.6 倍，而两边都没写口径。
+   */
+  averageDailyExpenseCents: number
+  /**
    * 上个月的同口径合计。
    *
    * 整块可能为 null（上月一笔都没有）。前端必须区分
@@ -268,8 +277,16 @@ export interface RecurringRulesResponse {
 export interface RecurringRunResponse {
   /** 本轮处理了几条规则 */
   rules: number
-  /** 新生成了几笔流水 */
+  /** 本**轮**新生成了几笔流水 */
   created: number
+  /**
+   * 还有没补完的，调用方应当再发一次。
+   *
+   * 单次请求写入的行数是有上限的（见 api/_lib/recurring.ts 的
+   * MAX_ROWS_PER_RUN），因为 Vercel 函数有执行时限，而超时的后果
+   * 不是「慢一点」—— `db.batch` 是真原子的，一次超时 = 所有规则一条都不写。
+   */
+  pending: boolean
 }
 
 /**
@@ -309,6 +326,7 @@ export type ApiErrorCode =
   | 'parent_not_found'
   | 'budget_not_found'
   | 'recurring_not_found'
+  | 'export_too_large'
   // 金额与转账形态
   | 'amount_invalid'
   | 'amount_overflow'

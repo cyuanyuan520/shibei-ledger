@@ -10,7 +10,7 @@
 import type { SummaryResponse } from '../shared/contracts.ts'
 import { sql } from './_lib/db.ts'
 import { toCents } from './_lib/money.ts'
-import { monthRange, todayInAppZone } from './_lib/period.ts'
+import { monthRange, todayInAppZone, elapsedDaysInMonth } from './_lib/period.ts'
 import { loadTransactions } from './_lib/queries.ts'
 import { json, parseQuery, route } from './_lib/route.ts'
 import { summaryQuerySchema } from './_lib/validators.ts'
@@ -44,7 +44,10 @@ export default route({
 
     // 日均按「这个月已经过了几天」算，而不是按整月天数 ——
     // 8 月 3 号那天看到「日均 12 元」是没有意义的，看到「日均 340 元」才有用。
-    const daysElapsed = isCurrentMonth(month, today) ? Number(today.slice(8, 10)) : daysInMonth(month)
+    //
+    // 分母的计算在 period.ts 里，与 /api/stats 共用同一个函数：
+    // 两处各算一套的结果是同一个「日均支出」在两个页面上差好几倍。
+    const daysElapsed = elapsedDaysInMonth(month, today)
     const averageDailyExpenseCents =
       daysElapsed > 0 ? Math.round(expenseCents / daysElapsed) : 0
 
@@ -70,13 +73,3 @@ export default route({
     json(res, 200, payload)
   },
 })
-
-function isCurrentMonth(month: string, today: string): boolean {
-  return month === today.slice(0, 7)
-}
-
-function daysInMonth(month: string): number {
-  const year = Number.parseInt(month.slice(0, 4), 10)
-  const m = Number.parseInt(month.slice(5, 7), 10)
-  return new Date(Date.UTC(year, m, 0)).getUTCDate()
-}
