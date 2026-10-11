@@ -14,6 +14,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { Button } from '@/components/ui/button'
 import { formatYuanWithSymbol } from '@/lib/money'
 import { useLedgerStore } from '@/stores/ledger'
 
@@ -50,7 +51,30 @@ function pick(accountId: string): void {
 
       <div class="rule-t mx-5"></div>
 
-      <p v-if="ledger.activeAccounts.length === 0" class="page-x py-8 text-[0.875rem] text-ink-faint">
+      <!--
+        错误态必须排在空态**之前**。
+        反过来的话，一次请求失败就会让界面说出「还没有可用账户」这句假话，
+        而用户合理的反应是去建一个新账户 —— 于是账簿里多出一个重复账户。
+        这条规则适用于所有列表：「没有数据」与「没拿到数据」是两件事。
+      -->
+      <div v-if="ledger.error" class="page-x py-8">
+        <p class="text-[0.875rem] text-danger">{{ ledger.error }}</p>
+        <Button variant="outline" class="mt-3" size="sm" @click="ledger.ensure()">
+          重新载入
+        </Button>
+      </div>
+
+      <p
+        v-else-if="ledger.loading && ledger.activeAccounts.length === 0"
+        class="page-x py-8 text-[0.875rem] text-ink-faint"
+      >
+        正在载入账户…
+      </p>
+
+      <p
+        v-else-if="ledger.activeAccounts.length === 0"
+        class="page-x py-8 text-[0.875rem] text-ink-faint"
+      >
         还没有可用账户。先到「设置」里添加一个。
       </p>
 

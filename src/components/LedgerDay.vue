@@ -13,6 +13,7 @@
  * 日期栏底色用下沉纸色，是为了让这一列在视觉上退到后面：
  * 它是索引，不是内容。
  */
+import { computed } from 'vue'
 import LedgerRow from '@/components/LedgerRow.vue'
 import { dayOfDateKey, weekdayOfDateKey } from '@/lib/date'
 import { formatYuan } from '@/lib/money'
@@ -53,9 +54,22 @@ function titleOf(transaction: TransactionDto): string {
   return '未分类'
 }
 
-/** 转账对这一天来说既不是收入也不是支出，两侧都不计入 */
-const dayExpense = props.group.expenseCents
-const dayIncome = props.group.incomeCents
+/**
+ * 日计。
+ *
+ * ★ 必须是 computed，不能写成 `const dayExpense = computed(() => props.group.expenseCents)`。
+ *
+ * 父组件用 `v-for` + `:key="group.date"` 渲染它，所以**同一天的分组实例是
+ * 被复用而不是重建的**。把 props 解构成常量之后，那个常量停在首次渲染的值上，
+ * 而界面不会报错、也不会空 —— 它只是安静地显示一个旧数字。
+ *
+ * 后果是这套设计的全部价值被打破：用户今天先记 ¥50、再记 ¥20，
+ * 列表三行加起来 70，日计写 50，而页头的月结算写 70。
+ * 同一屏上两个都「看起来对」的数字，而且不会自愈 ——
+ * 重新拉数据也不行，只有换月份或换路由（组件被销毁）才恢复。
+ */
+const dayExpense = computed(() => props.group.expenseCents)
+const dayIncome = computed(() => props.group.incomeCents)
 </script>
 
 <template>
@@ -64,7 +78,6 @@ const dayIncome = props.group.incomeCents
       <!-- 日期栏 -->
       <div
         class="flex w-12 shrink-0 flex-col items-center gap-0.5 bg-paper-sunk pt-3 pb-2"
-        :aria-label="`${group.date} 星期${weekdayOfDateKey(group.date)}`"
       >
         <span class="num text-[1.125rem] leading-none text-ink">{{ dayOfDateKey(group.date) }}</span>
         <span class="text-[0.6875rem] leading-none text-ink-faint">

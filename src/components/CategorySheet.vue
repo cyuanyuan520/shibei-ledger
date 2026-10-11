@@ -24,7 +24,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { ApiError } from '@/lib/api'
-import { ICON_NAMES, resolveIcon } from '@/lib/icons'
+import { ICON_LABELS, ICON_NAMES, resolveIcon } from '@/lib/icons'
 import { queries } from '@/lib/queries'
 import { useLedgerStore } from '@/stores/ledger'
 import type { CategoryDto, CategoryNodeDto } from '@shared/contracts'
@@ -109,6 +109,15 @@ async function save(): Promise<void> {
       })
       toast.success('已添加')
     }
+    // 这里刻意重新拉一次全量，而不是用刚才返回的 DTO 就地打补丁。
+    //
+    // 写入接口确实返回了完整资源（见 api/_lib/queries.ts 的说明），但分类树是
+    // **服务端推导出来的**形状（一级 + 子目 + 每级排序）。在客户端重建它等于把
+    // 那套推导逻辑再实现一遍，而两份实现一定会分叉。账户的净资产合计同理。
+    //
+    // 代价是两次额外往返，而收益是本地状态一定与服务器一致。
+    // 这个取舍在首版是对的：自部署的单人账簿里，改一次账户不是高频操作，
+    // 而「本地显示的名字和服务器里的不一样」是很难排查的一类问题。
     await ledger.refresh()
     ledger.touch()
     emit('update:open', false)
@@ -188,16 +197,20 @@ async function remove(): Promise<void> {
 
         <div v-if="isTopLevel" class="page-x mt-5">
           <p class="pb-2 text-[0.8125rem] text-ink-soft">图标</p>
-          <div class="grid grid-cols-8 gap-1">
+          <!-- 可访问名用中文（ICON_LABELS），不能用 lucide 的英文标识；
+               选中态用 aria-checked 而不是只靠边框颜色。 -->
+          <div class="grid grid-cols-8 gap-1" role="radiogroup" aria-label="图标">
             <button
               v-for="item in ICON_NAMES"
               :key="item"
               type="button"
+              role="radio"
+              :aria-checked="icon === item"
+              :aria-label="ICON_LABELS[item]"
               class="flex aspect-square items-center justify-center rounded-sm border transition-colors"
               :class="
                 icon === item ? 'border-ink bg-paper-sunk text-ink' : 'border-transparent text-ink-faint'
               "
-              :aria-label="item"
               @click="icon = item"
             >
               <component :is="resolveIcon(item)" :size="17" :stroke-width="1.6" aria-hidden="true" />

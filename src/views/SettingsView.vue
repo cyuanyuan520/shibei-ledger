@@ -13,6 +13,7 @@
 import { ChevronDown, ChevronRight, LogOut, Plus } from '@lucide/vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
 import AccountSheet from '@/components/AccountSheet.vue'
 import CategorySheet from '@/components/CategorySheet.vue'
 import LedgerHead from '@/components/LedgerHead.vue'
@@ -79,9 +80,22 @@ function openCategory(category: CategoryDto | null, parent: CategoryNodeDto | nu
   categorySheetOpen.value = true
 }
 
-/** 从树上按 id 找到完整的分类记录（树上的一级缺少 archived 等字段） */
-function fullCategory(id: string): CategoryDto | null {
-  return ledger.categoryById.get(id) ?? null
+/**
+ * 从树上按 id 找到完整的分类记录（树上的一级缺少 archived 等字段）。
+ *
+ * 拿不到就直接不打开面板。反过来的话，`openCategory(null, null)` 会让面板
+ * 渲染成「添加一级分类」—— 用户点的是「编辑」，却会提交出一个新分类。
+ *
+ * 今天这不可达（树与 categoryById 同源），但「找不到」被映射成「新建」这个
+ * fallback 形状本身就是错的，不该留着。
+ */
+function editCategory(id: string): void {
+  const category = ledger.categoryById.get(id)
+  if (!category) {
+    toast.error('这个分类的数据还没载入，请稍后重试。')
+    return
+  }
+  openCategory(category, null)
 }
 
 // ── 运行状态 ────────────────────────────────────────────────────────────────
@@ -148,9 +162,20 @@ async function logout(): Promise<void> {
       </div>
       <div class="rule-t mt-2.5"></div>
 
-      <p v-if="ledger.loading && ledger.accounts.length === 0" class="py-3 text-[0.8125rem] text-ink-faint">
+      <p
+        v-if="ledger.loading && ledger.accounts.length === 0 && !ledger.error"
+        class="py-3 text-[0.8125rem] text-ink-faint"
+      >
         正在载入账户…
       </p>
+
+      <!-- 错误态排在空态之前：失败时不能让界面说出「还没有账户」这句假话 -->
+      <div v-else-if="ledger.error" class="py-3">
+        <p class="text-[0.8125rem] text-danger">{{ ledger.error }}</p>
+        <Button variant="outline" size="sm" class="mt-3" @click="ledger.ensure()">
+          重新载入
+        </Button>
+      </div>
 
       <ul v-else class="divide-y divide-rule-soft">
         <li v-for="account in ledger.accounts" :key="account.id">
@@ -254,7 +279,7 @@ async function logout(): Promise<void> {
                   type="button"
                   class="flex size-8 shrink-0 items-center justify-center text-ink-faint transition-colors active:bg-paper-sunk"
                   :aria-label="`编辑${node.name}`"
-                  @click="openCategory(fullCategory(node.id), null)"
+                  @click="editCategory(node.id)"
                 >
                   <span class="text-[0.75rem]">编辑</span>
                 </button>
@@ -267,7 +292,7 @@ async function logout(): Promise<void> {
                     <button
                       type="button"
                       class="min-w-0 flex-1 py-2.5 text-left text-[0.875rem] text-ink-soft transition-colors active:bg-paper-sunk"
-                      @click="openCategory(fullCategory(child.id), null)"
+                      @click="editCategory(child.id)"
                     >
                       <span class="truncate">{{ child.name }}</span>
                       <span v-if="child.isSystem" class="ml-2 text-[0.6875rem] text-ink-faint">内置</span>

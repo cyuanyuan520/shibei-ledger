@@ -78,3 +78,33 @@ export function resolveIcon(name: string | null | undefined): FunctionalComponen
 
 /** 全量可选图标名，供设置页的图标选择器使用 */
 export const ICON_NAMES = Object.keys(ICONS) as IconName[]
+
+/**
+ * 图标的中文名。
+ *
+ * 给图标按钮当可访问名用。直接用 lucide 的英文标识（`CircleEllipsis`）不行：
+ * 读屏会把它念成一串没有意义的字母，而用户根本不知道那个图标长什么样 ——
+ * 图标选择器对不用眼睛的用户来说，唯一能用的信息就是这个名字。
+ */
+export const ICON_LABELS: Record<IconName, string> = {
+  Baby: '婴儿',
+  Banknote: '纸币',
+  Bus: '公交',
+  ChartLine: '走势图',
+  CircleEllipsis: '其他',
+  CreditCard: '银行卡',
+  Gift: '礼物',
+  GraduationCap: '学位帽',
+  HandCoins: '给钱',
+  House: '房屋',
+  Landmark: '银行',
+  MessageCircle: '聊天',
+  PiggyBank: '存钱罐',
+  ShoppingBag: '购物袋',
+  Smartphone: '手机',
+  Stethoscope: '听诊器',
+  Store: '店铺',
+  TrendingUp: '上升',
+  UtensilsCrossed: '餐具',
+  Wallet: '钱包',
+}

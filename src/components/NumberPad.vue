@@ -20,7 +20,6 @@ import { onBeforeUnmount, ref } from 'vue'
 
 const emit = defineEmits<{
   (e: 'input', value: string): void
-  (e: 'confirm'): void
 }>()
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0'] as const
@@ -68,6 +67,18 @@ function onBackspace(): void {
   emit('input', '__backspace__')
 }
 
+/**
+ * 退格键用 `@click` 而不是 `@pointerup` 来触发删除。
+ *
+ * `pointerup` 只有鼠标与触摸会触发 —— 键盘用户 Tab 到它、按 Enter 或空格
+ * 什么都不会发生（WCAG 2.1.1）。而 `<button>` 对 Enter / 空格都会原生派发 click，
+ * 所以改用 click 就自动両边都覆盖了。
+ *
+ * 长按清空仍靠 pointer 事件：键盘上没有「长按」这个概念，也不需要。
+ * 两种情况由 `held` 区分 —— 长按已经清空过之后，抬手时那一次 click
+ * 不应该再删一位。
+ */
+
 onBeforeUnmount(cancelHold)
 </script>
 
@@ -104,7 +115,7 @@ onBeforeUnmount(cancelHold)
       :class="clearing ? 'bg-paper-sunk text-danger' : ''"
       :aria-label="clearing ? '正在清空' : '退格，长按清空'"
       @pointerdown="startHold"
-      @pointerup="onBackspace"
+      @click="onBackspace"
       @pointerleave="cancelHold"
       @pointercancel="cancelHold"
       @contextmenu.prevent

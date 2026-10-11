@@ -18,7 +18,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { openTxnSheetForEdit } from '@/composables/useTxnSheet'
 import { useResource } from '@/composables/useResource'
-import { monthKeyLabel, toDateKey, toMonthKey } from '@/lib/date'
+import { monthKeyLabel, toMonthKey } from '@/lib/date'
 import { formatYuan } from '@/lib/money'
 import { queries } from '@/lib/queries'
 import { useLedgerStore } from '@/stores/ledger'
@@ -30,33 +30,54 @@ const month = ref(toMonthKey(new Date()))
 /** 概览只展示最近几笔 —— 这里重要的是「结算」，不是流水全貌 */
 const RECENT = 5
 
-const resource = useResource(() => queries.summary(month.value, RECENT))
+/**
+ * 月份与它的载荷绑成一个单元，理由与 LedgerView 相同：
+ * 月份是同步变化的，而响应是异步到达的，两者分开就会出现
+ * 「四月的抬头配三月的数字」。这里只有一个来源，所以它只是「旧数字配新抬头」，
+ * 但那同样是在笃定地展示一个错的东西。
+ */
+const page = useResource(async () => {
+  const requested = month.value
+  const summary = await queries.summary(requested, RECENT)
+  return { month: requested, summary }
+})
+
+const current = computed(() =>
+  page.data.value !== null && page.data.value.month === month.value ? page.data.value : null,
+)
+
+const loadingCurrent = computed(() => current.value === null && page.error.value === null)
 
 /**
  * 「最近几笔」没有按日分组。
  * 概览页把最近几笔摊平列出来就够了 —— 日结是「流水」页的职责，
  * 在这里再分一次组会让页面多出很多日期栏，把上面那三个数字挤下去。
  */
-const recent = computed(() => resource.data.value?.recent ?? [])
-const totals = computed(() => resource.data.value?.totals ?? null)
+const recent = computed(() => current.value?.summary.recent ?? [])
+const totals = computed(() => current.value?.summary.totals ?? null)
 
 /** 已经是本月时，不再显示「本月支出」这类冗余说明 */
 const isCurrentMonth = computed(() => month.value === toMonthKey(new Date()))
 
 const averageLabel = computed(() => {
-  const cents = resource.data.value?.averageDailyExpenseCents
+  const cents = current.value?.summary.averageDailyExpenseCents
   return cents === undefined ? null : formatYuan(cents)
 })
 
 const year = computed(() => Number(month.value.slice(0, 4)))
 
 function reload(): void {
-  void resource.load()
+  void page.load()
 }
 
 watch(month, reload, { immediate: true })
 watch(() => ledger.revision, reload)
-watch(() => toDateKey(new Date()).slice(0, 7), reload)
+
+// 这里曾经还有一个 `watch(() => toDateKey(new Date()).slice(0, 7), reload)`，
+// 意图是「应用挂过夜之后自动换到新月份」。但那个 getter 里没有任何响应式依赖，
+// 所以它一次都不会触发 —— 一个看起来在做事的空壳比没有更糟：
+// 下一个人会以为跨零点已经处理过了。真要处理就得用定时器比对月份，
+// 首版不做；用户重新打开应用时页面本来就会重新挂载。
 </script>
 
 <template>
@@ -71,7 +92,7 @@ watch(() => toDateKey(new Date()).slice(0, 7), reload)
     </LedgerHead>
 
     <!-- 首次加载：用与真实版面同形的骨架，避免加载完成后整页跳动 -->
-    <template v-if="resource.initial.value && resource.loading.value">
+    <template v-if="loadingCurrent">
       <section class="page-x pt-6" aria-busy="true">
         <div v-for="n in 3" :key="n" class="flex items-baseline justify-between gap-4 py-2.5">
           <Skeleton class="h-4 w-12 rounded-sm" />
@@ -86,9 +107,9 @@ watch(() => toDateKey(new Date()).slice(0, 7), reload)
       </section>
     </template>
 
-    <template v-else-if="resource.error.value">
+    <template v-else-if="page.error.value">
       <section class="page-x pt-10">
-        <p class="text-[0.9375rem] text-danger">{{ resource.error.value }}</p>
+        <p class="text-[0.9375rem] text-danger">{{ page.error.value }}</p>
         <Button variant="outline" class="mt-4" @click="reload">重新载入</Button>
       </section>
     </template>

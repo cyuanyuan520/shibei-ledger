@@ -316,24 +316,33 @@
 
 /* 分类面板的组标题吸顶。
    96 个分类滚起来很长，而一旦滚过组标题，用户就不知道自己在哪一组里了。
-   吸顶用底色而不是投影或边框来表达遮挡 —— 账簿里就只有一个纸色。 */
+   吸顶用底色而不是投影或边框来表达遮挡 —— 账簿里就只有一个纸色。
+
+   底色必须是 sheet 上实际存在的那一层（--background），而不是 --popover：
+   CategoryPicker 给 Command 根节点传了 bg-transparent，把库默认的
+   bg-popover 去掉了，所以背景实际上是 sheet 的纸色。
+   用 --popover 的话，吸顶标题会是一条比周围**更亮**的横带。 */
 [data-slot='command-group'] [data-slot='command-group-heading'] {
   position: sticky;
   top: 0;
   z-index: 1;
-  background-color: var(--popover);
+  background-color: var(--background);
   /* 标题下面补一条细分隔线，否则吸顶时它和下面的条目会粘连 */
   box-shadow: inset 0 -1px 0 var(--rule-soft);
 }
 
 /* 分类条目的行高。
    库默认 py-1.5 是为桌面鼠标设计的；在手机上 96 项需要更紧凑的扫描节奏，
-   但也不能小到点不中 —— py-2.5 的点击区约 40px，接近 iOS 的 44pt 下限。 */
+   但也不能小到点不中 —— min-height 2.5rem 让点击区约 40px，
+   接近 iOS 的 44pt 下限。
+
+   注意它是 min-height 而不是 padding，所以与条目自己的 py 不冲突。 */
 [data-slot='command-item'] {
   min-height: 2.5rem;
 }
 
-/* 命令面板的空态与列表内边距 */
+/* 命令面板的滚动容器：把滚动链断在面板内，
+   否则到底之后继续滑会让下面的页面跟着滚。 */
 [data-slot='command-list'] {
   overscroll-behavior: contain;
 }

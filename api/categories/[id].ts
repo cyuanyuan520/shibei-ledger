@@ -92,7 +92,12 @@ export default route({
       await db().update(categories).set(patch).where(eq(categories.id, id))
     }
 
-    json(res, 200, { category: await loadCategory(id) })
+    // 回读为 null 只在并发删除下发生（上面刚校验过存在）。它不可达 ≠ 它可以返回
+    // 协议外的形状：客户端声明的类型是非空的。
+    const updated = await loadCategory(id)
+    if (!updated) throw new ApiError(404, '这个分类在写入之后被删除了', 'category_not_found')
+
+    json(res, 200, { category: updated })
   },
 
   DELETE: async (req, res) => {

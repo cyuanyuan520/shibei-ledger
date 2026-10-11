@@ -414,6 +414,7 @@ async function remove(): Promise<void> {
           type="text"
           maxlength="60"
           placeholder="备注"
+          @keydown.enter="save"
           class="w-full bg-transparent pt-2.5 pb-2 text-[0.875rem] text-ink outline-none placeholder:text-ink-faint"
         />
       </div>
@@ -458,7 +459,7 @@ async function remove(): Promise<void> {
 
       <!-- ── 数字键盘 ──────────────────────────────────────────────────── -->
       <div class="rule-t"></div>
-      <NumberPad @input="onPadInput" @confirm="save" />
+      <NumberPad @input="onPadInput" />
 
       <!-- ── 提交 ──────────────────────────────────────────────────────── -->
       <div class="rule-t flex items-center gap-2 px-5 py-3">

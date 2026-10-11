@@ -22,7 +22,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { ApiError } from '@/lib/api'
-import { ICON_NAMES, resolveIcon } from '@/lib/icons'
+import { ICON_LABELS, ICON_NAMES, resolveIcon } from '@/lib/icons'
 import { centsToInputValue, formatYuanWithSymbol, parseYuanToCents } from '@/lib/money'
 import { queries } from '@/lib/queries'
 import { useLedgerStore } from '@/stores/ledger'
@@ -100,6 +100,15 @@ async function save(): Promise<void> {
       })
       toast.success('已添加')
     }
+    // 这里刻意重新拉一次全量，而不是用刚才返回的 DTO 就地打补丁。
+    //
+    // 写入接口确实返回了完整资源（见 api/_lib/queries.ts 的说明），但分类树是
+    // **服务端推导出来的**形状（一级 + 子目 + 每级排序）。在客户端重建它等于把
+    // 那套推导逻辑再实现一遍，而两份实现一定会分叉。账户的净资产合计同理。
+    //
+    // 代价是两次额外往返，而收益是本地状态一定与服务器一致。
+    // 这个取舍在首版是对的：自部署的单人账簿里，改一次账户不是高频操作，
+    // 而「本地显示的名字和服务器里的不一样」是很难排查的一类问题。
     await ledger.refresh()
     ledger.touch()
     emit('update:open', false)
@@ -150,11 +159,18 @@ async function toggleArchived(): Promise<void> {
 
         <div class="page-x mt-5">
           <p class="pb-2 text-[0.8125rem] text-ink-soft">类型</p>
-          <div class="flex flex-wrap gap-1.5">
+          <!--
+            radiogroup / radio / aria-checked 而不是一排普通按钮。
+            选中态只靠边框颜色的话，读屏用户能 Tab 过每一个选项，
+            却**无法知道当前选中的是哪一个** —— 而这正是一个单选组要传达的全部信息。
+          -->
+          <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="账户类型">
             <button
               v-for="value in ACCOUNT_KINDS"
               :key="value"
               type="button"
+              role="radio"
+              :aria-checked="kind === value"
               class="rounded-sm border px-3 py-1.5 text-[0.8125rem] transition-colors"
               :class="
                 kind === value
@@ -170,19 +186,22 @@ async function toggleArchived(): Promise<void> {
 
         <div class="page-x mt-5">
           <p class="pb-2 text-[0.8125rem] text-ink-soft">图标</p>
-          <div class="grid grid-cols-8 gap-1">
+          <!-- 可访问名用中文（ICON_LABELS），不能用 lucide 的英文标识 -->
+          <div class="grid grid-cols-8 gap-1" role="radiogroup" aria-label="图标">
             <button
-              v-for="name in ICON_NAMES"
-              :key="name"
+              v-for="item in ICON_NAMES"
+              :key="item"
               type="button"
+              role="radio"
+              :aria-checked="icon === item"
+              :aria-label="ICON_LABELS[item]"
               class="flex aspect-square items-center justify-center rounded-sm border transition-colors"
               :class="
-                icon === name ? 'border-ink bg-paper-sunk text-ink' : 'border-transparent text-ink-faint'
+                icon === item ? 'border-ink bg-paper-sunk text-ink' : 'border-transparent text-ink-faint'
               "
-              :aria-label="name"
-              @click="icon = name"
+              @click="icon = item"
             >
-              <component :is="resolveIcon(name)" :size="17" :stroke-width="1.6" aria-hidden="true" />
+              <component :is="resolveIcon(item)" :size="17" :stroke-width="1.6" aria-hidden="true" />
             </button>
           </div>
         </div>

@@ -10,8 +10,10 @@
  * combobox + listbox 语义，全部由 reka-ui 提供。自己实现这些，
  * 尤其是最后一条，很难做对。
  *
- * 值（value）拼成「一级名 + 子目名」，于是「餐饮」和「午餐」都能搜到同一项 ——
- * 而过滤只看 value 不看渲染出来的文字，所以这件事必须在 value 里做到。
+ * ⚠ 一个容易搞错的机制：**过滤匹配的是渲染出来的文字，不是 value**。
+ * reka-ui 读 item 的 `textContent`，而 `value` 只在 textContent 为空时才兼底 ——
+ * 那个分支走不到。所以「输入『餐饮』也能搜到下属的『午餐』」这件事
+ * 必须靠在条目里写出父名来实现（用 sr-only，顺便也让读屏用户听到完整路径）。
  */
 import { computed, ref, watch } from 'vue'
 import {
@@ -112,6 +114,10 @@ function pick(categoryId: string): void {
               <span class="text-ink-soft">整个「{{ node.name }}」</span>
             </CommandItem>
 
+            <!--
+              每条子目的 value 拼了父名，但真正被过滤匹配的不是 value ——
+              见下方的 sr-only 说明。
+            -->
             <CommandItem
               v-for="child in node.children"
               :key="child.id"
@@ -120,6 +126,17 @@ function pick(categoryId: string): void {
               :class="child.id === selectedId ? 'font-medium' : ''"
               @select="pick(child.id)"
             >
+              <!--
+                父名放在 sr-only 里，不是装饰。
+                CommandItem 的过滤匹配的是**渲染出来的文字**（reka-ui 读 textContent，
+                而 `value` 只作为 textContent 为空时的兼底，那个兼底走不到），
+                所以不把「餐饮」写进子目的文本里，输入「餐饮」就搜不到「午餐」——
+                而那是最自然的一种搜法。
+
+                同时它也是给屏幕阅读器听的：单念一个「午餐」没有上下文，
+                「餐饮 午餐」才是用户在选的东西。
+              -->
+              <span class="sr-only">{{ node.name }}</span>
               {{ child.name }}
             </CommandItem>
           </CommandGroup>

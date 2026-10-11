@@ -11,7 +11,7 @@
  */
 import { computed } from 'vue'
 import { resolveIcon } from '@/lib/icons'
-import { formatSignedYuan } from '@/lib/money'
+import { formatSignedYuan, formatYuan } from '@/lib/money'
 
 const props = defineProps<{
   /** 摘要：这笔是什么 */
@@ -24,8 +24,6 @@ const props = defineProps<{
   kind?: 'expense' | 'income' | 'transfer'
   /** 图标名（来自分类）。传空则不占位。 */
   icon?: string | null
-  /** 可点击时渲染成按钮并给出按下反馈 */
-  clickable?: boolean
 }>()
 
 const emit = defineEmits<{ (e: 'click'): void }>()
@@ -37,6 +35,20 @@ const kind = computed(() => props.kind ?? (props.amountCents < 0 ? 'expense' : '
 const amountClass = computed(() => (kind.value === 'income' ? 'text-primary' : 'text-ink'))
 
 /**
+ * 金额文本。
+ *
+ * 转账**不带符号**：它既不是收入也不是支出，一个 `+500.00` 会被读成
+ * 「这笔钱进来了」，而它其实只是从储蓄卡挪到了支付宝。
+ *
+ * 更重要的是它会让这一列重新变得不能验算：日计里刻意不含转账，
+ * 所以带加号的转账行是「上面几行加起来 ≠ 下面这个数」的又一个来源 ——
+ * 而这正是当初给日计补减号想消除的东西。
+ */
+const amountText = computed(() =>
+  kind.value === 'transfer' ? formatYuan(props.amountCents) : formatSignedYuan(props.amountCents),
+)
+
+/**
  * 转账行左侧不显示分类图标 —— 转账没有分类。
  * 但空白会让那一列塌掉，导致不同行的文字起始位置参差，
  * 所以这里用固定宽度的占位保证所有行的标题从同一条竖线开始。
@@ -46,11 +58,10 @@ const icon = computed(() => (props.icon ? resolveIcon(props.icon) : null))
 
 <template>
   <component
-    :is="clickable ? 'button' : 'div'"
-    :type="clickable ? 'button' : undefined"
-    class="flex w-full items-start gap-2.5 px-5 py-2.5 text-left"
-    :class="clickable ? 'transition-colors active:bg-paper-sunk' : ''"
-    @click="clickable ? emit('click') : undefined"
+    is="button"
+    type="button"
+    class="flex w-full items-start gap-2.5 px-5 py-2.5 text-left transition-colors active:bg-paper-sunk"
+    @click="emit('click')"
   >
     <span class="mt-[3px] flex size-4 shrink-0 items-center justify-center" aria-hidden="true">
       <component
@@ -72,7 +83,7 @@ const icon = computed(() => (props.icon ? resolveIcon(props.icon) : null))
     </span>
 
     <span class="num shrink-0 text-[0.9375rem]" :class="amountClass">
-      {{ formatSignedYuan(amountCents) }}
+      {{ amountText }}
     </span>
   </component>
 </template>

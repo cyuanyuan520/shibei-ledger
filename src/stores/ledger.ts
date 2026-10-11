@@ -55,16 +55,37 @@ export const useLedgerStore = defineStore('ledger', () => {
   const activeAccounts = computed(() => accounts.value.filter((account) => !account.archived))
 
   /**
-   * 保证数据已加载。并发调用会合并 —— 首屏概览与流水可能同时挂载，
-   * 没有这一层就会打出两个一模一样的请求。
+   * 保证数据已加载。并发调用会合并。
+   *
+   * ★ `generation` 是必须的，不是防御性编程。
+   *
+   * 只有 `inFlight` 去重的话有两个真实的坏路径：
+   *
+   *   1. **登录另一个密钥后看到上一本的账户。** 登出时 `reset()` 清空了本地，
+   *      但一个在途的读并没有被打断 —— 它的响应落地时仍然会执行
+   *      `accounts.value = ...`。那份数据属于**上一个会话**。
+   *      用户换密钥进来，在冷启动那几秒里看到的是上一本账簿的分类与账户。
+   *
+   *   2. **新建账户后它不出现。** 改完之后调 `refresh()`，而 `refresh()`
+   *      碰上一个在途的旧读就会直接返回那个**写操作之前**发出的 promise，
+   *      于是新账户要等到下一次别的请求才冒出来。
+   *
+   * 两者都要求「写操作或登出恰好落在一次在途读的窗口里」，窗口很窄 ——
+   * 但冷启动的 Neon 让这个窄窗口变成 3 秒以上，那就不窄了。
+   *
+   * 每个请求记下发出时的代次，落地时对不上就丢弃：属于旧世代的响应
+   * 没有任何权利写回状态。
    */
   let inFlight: Promise<void> | null = null
+  let generation = 0
 
   async function ensure(): Promise<void> {
     if (loaded) return
     if (inFlight) return inFlight
 
-    inFlight = (async () => {
+    const mine = generation
+
+    const promise = (async () => {
       loading.value = true
       error.value = null
       try {
@@ -72,35 +93,51 @@ export const useLedgerStore = defineStore('ledger', () => {
           queries.accounts(),
           queries.categories(),
         ])
+        if (mine !== generation) return
         accounts.value = accountData.accounts
         netWorthCents.value = accountData.netWorthCents
         categories.value = categoryData.all
         tree.value = categoryData.tree
         loaded = true
       } catch (err) {
+        if (mine !== generation) return
         error.value = err instanceof ApiError ? err.message : '账户与分类加载失败。'
       } finally {
-        loading.value = false
-        inFlight = null
+        // 只在仍是本世代时才清 —— 否则会把一个更新世代刚发起的请求标记成完成
+        if (mine === generation) {
+          loading.value = false
+          inFlight = null
+        }
       }
     })()
 
-    return inFlight
+    inFlight = promise
+    return promise
   }
 
-  /** 改动账户/分类之后调用。与 ensure 的区别是它一定会重新请求。 */
+  /**
+   * 改动账户/分类之后调用。
+   * 递增代次并丢弃在途的旧读，所以一定会真的重新请求一次。
+   */
   async function refresh(): Promise<void> {
+    generation += 1
+    inFlight = null
     loaded = false
     await ensure()
   }
 
   /** 退出登录时必须清空：换个密钥进来就是另一本账簿了 */
   function reset(): void {
+    // 递增代次把在途的读废掉。只清本地状态是不够的 ——
+    // 上一个会话的响应仍会落地并把那份数据写回来。
+    generation += 1
+    inFlight = null
     accounts.value = []
     categories.value = []
     tree.value = { expense: [], income: [] }
     netWorthCents.value = 0
     error.value = null
+    loading.value = false
     loaded = false
   }
 
