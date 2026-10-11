@@ -1,0 +1,2 @@
+ALTER TABLE "recurring_rules" ADD CONSTRAINT "recurring_schedule_complete" CHECK (("recurring_rules"."frequency" <> 'monthly' or "recurring_rules"."day_of_month" is not null)
+          and ("recurring_rules"."frequency" <> 'weekly' or "recurring_rules"."day_of_week" is not null));

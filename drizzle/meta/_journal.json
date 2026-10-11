@@ -8,6 +8,13 @@
       "when": 1791721490048,
       "tag": "0000_hard_xavin",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1791741349480,
+      "tag": "0001_past_rattler",
+      "breakpoints": true
     }
   ]
 }

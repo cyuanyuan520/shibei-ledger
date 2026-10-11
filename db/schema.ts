@@ -229,6 +229,21 @@ export const recurringRules = pgTable(
     check('recurring_ends_after_starts', sql`${t.endsOn} is null or ${t.endsOn} >= ${t.startsOn}`),
     check('recurring_day_of_month_range', sql`${t.dayOfMonth} is null or ${t.dayOfMonth} between 1 and 31`),
     check('recurring_day_of_week_range', sql`${t.dayOfWeek} is null or ${t.dayOfWeek} between 0 and 6`),
+    /**
+     * 周期所需的「哪一天」必须给全。
+     *
+     * 缺了它，一条「每月，但没说几号」的规则可以存进库，
+     * 而补生成时 `dayOfMonth ?? startsOn 的日` 会**静默地**把规则理解成
+     * 「每月 startsOn 那天」—— 于是用户看到的是「我明明没选日期，它却自己定了」。
+     * 宁可在写入时拒掉。
+     *
+     * daily 与 yearly 不需要：它们的锚点就是 startsOn 本身。
+     */
+    check(
+      'recurring_schedule_complete',
+      sql`(${t.frequency} <> 'monthly' or ${t.dayOfMonth} is not null)
+          and (${t.frequency} <> 'weekly' or ${t.dayOfWeek} is not null)`,
+    ),
     check(
       'recurring_transfer_shape',
       sql`(${t.kind} <> 'transfer') or (${t.categoryId} is null and ${t.toAccountId} is not null)`,
