@@ -1,0 +1,207 @@
+/**
+ * 拾贝记账 — 设计令牌与账簿基础样式
+ * =====================================================================
+ * 「贝账 · 账簿风」
+ *
+ * 母题来自名字本身：贝 = 贝壳，也是古代贝币。账、财、货、购、贮、赚、赔
+ * 都从「贝」。所以这本账的气质不是「理财 App」，而是一页纸账簿。
+ *
+ * 三条不可让渡的设计语言：
+ *   1. 单横线是分隔（笔与笔之间），双横线是结算（日小计、月合计）。
+ *      这是真账簿的结账语言，不是装饰。
+ *   2. 金额栏一律等宽字体 + 表格数字，小数点必须跨行严格对齐。
+ *      能竖着把一列数字读成算术，是这套设计的全部价值所在。
+ *   3. 没有卡片、没有阴影、没有圆角。纸和墨只有线和面。
+ *      --radius 统一 2px，只留给按钮与输入框，保留一点可点按的暗示。
+ *
+ * 颜色对比度已按 WCAG AA 核算（相对页面底色 --paper #EFEDE7）：
+ *   ink 15.2:1 · ink-soft 6.8:1 · ink-faint 5.2:1
+ *   primary 8.4:1 · shell 5.2:1 · danger 5.0:1
+ * 全部通过正文 4.5:1 门槛，没有为了好看而牺牲可读性。
+ * ink-faint 的取值还被下沉底色（--paper-sunk）约束：按钮按下态与禁用态会把
+ * 它放在 #E4E1D9 上，那里只有 4.63:1，再浅一点就会跌破 AA。
+ * 朱砂只承担「超支」与「删除」两种语义，绝不参与装饰。
+ */
+
+@import 'tailwindcss' source(none);
+@import 'tw-animate-css';
+
+/* 显式声明扫描范围，关闭自动探测：服务端代码里的字符串不该被当成类名 */
+@source '../../index.html';
+@source '../../src';
+
+/* 首版不做深色模式。把 dark: 变体限定为「祖先带 .dark 类」，
+   而我们从不下发该类 —— 这样 shadcn 组件里残留的 dark: 工具类
+   不会因为用户手机开了深色模式而误触发，把账簿变成一团黑。 */
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  /* ---------- 纸与墨 ---------- */
+  --paper: #efede7; /* 珠母白 —— 页面底 */
+  --paper-sunk: #e4e1d9; /* 下沉纸色 —— 日期栏、输入框底 */
+  --paper-raised: #f7f5f0; /* 抬起纸色 —— 抽屉、弹层 */
+
+  --ink: #1a1d1c; /* 墨 —— 正文与金额 */
+  --ink-soft: #4e524d; /* 淡墨 —— 分类·账户等次级信息 */
+  --ink-faint: #616459; /* 更淡 —— 星期、时间戳 */
+
+  --rule: #b8b3a7; /* 账簿单横线 */
+  --rule-soft: #d3cfc5; /* 更轻的内部细分隔线 */
+
+  /* ---------- 彩 ---------- */
+  --primary: #26475e; /* 靛墨 —— 收入、主按钮、焦点环 */
+  --primary-deep: #1a3346; /* 靛墨加深 —— 按下态 */
+  --shell: #7a5c43; /* 贝齿褐 —— 日期栏、次级强调 */
+  --danger: #b33a2b; /* 朱砂 —— 仅超支与删除 */
+
+  /* ---------- shadcn-vue 语义层 ----------
+     组件只认这些名字，于是组件库能和我们自己的调色板共存而不打架。 */
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--paper-raised);
+  --card-foreground: var(--ink);
+  --popover: var(--paper-raised);
+  --popover-foreground: var(--ink);
+  --primary-foreground: var(--paper);
+  --secondary: var(--paper-sunk);
+  --secondary-foreground: var(--ink);
+  --muted: var(--paper-sunk);
+  --muted-foreground: var(--ink-soft);
+  --accent: var(--paper-sunk);
+  --accent-foreground: var(--ink);
+  --destructive: var(--danger);
+  --destructive-foreground: var(--paper);
+  --border: var(--rule);
+  --input: var(--rule-soft);
+  --ring: var(--primary);
+
+  --radius: 2px;
+}
+
+/* 原始值定义在 :root，再由 @theme inline 映射成工具类。
+   这样做而不是直接写 @theme —— 因为 Tailwind 会摇掉「没被工具类用到」的
+   主题变量，而上面 :root 里的 var() 引用它看不见，会导致变量凭空消失。 */
+@theme inline {
+  --color-paper: var(--paper);
+  --color-paper-sunk: var(--paper-sunk);
+  --color-paper-raised: var(--paper-raised);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-faint: var(--ink-faint);
+  --color-rule: var(--rule);
+  --color-rule-soft: var(--rule-soft);
+  --color-primary: var(--primary);
+  --color-primary-deep: var(--primary-deep);
+  --color-shell: var(--shell);
+  --color-danger: var(--danger);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* 账簿没有圆角。给按钮与输入框留 2px，仅此而已。 */
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 2px;
+  --radius-xl: 3px;
+
+  /* 标题与中文用宋体（只加载 600 一档）—— 账簿的骨。
+     分工规则：宋体只承担账簿的印刷性标签（月份、结余、小节标题、应用名），
+     凡是「应用在对你说话」的句子都用黑体：宋体在手机小字号下笔画会发虚。
+     金额用等宽 —— 对齐是本设计的记忆点。
+     正文用系统中文无衬线栈：不额外下载第二套中文字体，首屏最快。 */
+  --font-serif: 'Noto Serif SC', 'Songti SC', 'SimSun', Georgia, serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'PingFang SC', 'HarmonyOS Sans SC', 'MiSans',
+    'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
+}
+
+@layer base {
+  /* Tailwind v4 的 border-color 默认取 currentColor；
+     账簿里的线永远是线的颜色，不跟着文字走。 */
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    /* 这是应用而不是网页：禁用橡皮筋回弹，避免整页跟着手指位移 */
+    overscroll-behavior-y: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* 键盘可达性：实线焦点环，形状清晰，
+     比半透明阴影在任何底色上都更容易被看见 */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  /* 尊重系统的「减弱动态效果」设置 */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* 账簿单横线：分隔两笔 */
+  .rule-t {
+    border-top: 1px solid var(--rule);
+  }
+
+  /* 账簿结算线。
+     真账簿在合计处画一粗一细两条线，表示「这一栏已经结清」。
+     3px double 正好渲染成两条细线，是账簿通用的结算语言。
+     这条线承载的是信息（此处发生了结算），不是装饰。 */
+  .rule-settle {
+    border-top: 3px double var(--ink);
+  }
+
+  /* 金额栏。所有金额都必须带这个类 ——
+     一旦有一行不是等宽，整列的数字就对不起，设计的全部价值随之消失。 */
+  .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1, 'zero' 1;
+    letter-spacing: -0.01em;
+  }
+
+  /* 账簿页宽：手机上是全宽，桌面上是一页纸的宽度 */
+  .page-x {
+    padding-inline: 1.25rem;
+  }
+}
