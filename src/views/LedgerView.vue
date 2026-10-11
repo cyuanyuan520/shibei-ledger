@@ -34,7 +34,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { openTxnSheetForEdit } from '@/composables/useTxnSheet'
 import { useResource } from '@/composables/useResource'
-import { monthPeriodLabel, toMonthKey } from '@/lib/date'
+import { monthPeriodLabel, toDateKey, toMonthKey } from '@/lib/date'
 import { queries } from '@/lib/queries'
 import { useLedgerStore } from '@/stores/ledger'
 
@@ -66,14 +66,54 @@ const atLimit = computed(() => current.value !== null && current.value.list.limi
 /** 卷头条上的期间：2026 年 10 月 */
 const periodLabel = computed(() => monthPeriodLabel(month.value))
 
-/** 卷头条上的说明。只有笔数，没有金额 —— 金额归概览页。 */
+/**
+ * 卷头条上的说明。没有金额 —— 金额归概览页。
+ *
+ * ★ 用「有几天」而不是「几笔」作为主信息。
+ *
+ * 这是流水页独有的一个量：概览知道本月花了多少，统计知道钱花在哪几天，
+ * 而只有流水页能回答「这个月我漏记了哪几天」—— 而那是记账的人真正在意的事。
+ * 「28 笔 / 12 天」和「28 笔 / 28 天」是完全不同的两个账本。
+ */
 const rollMeta = computed(() => {
   const list = current.value?.list
-  if (!list) return null
-  if (list.hasMore) return `共 ${list.totalCount} 笔，当前显示最近 ${list.limit} 笔`
-  return `共 ${list.totalCount} 笔`
+  if (!list || list.totalCount === 0) return null
+
+  const parts = [`${list.days.length} 天有记录`, `共 ${list.totalCount} 笔`]
+  if (list.hasMore) parts.push(`当前显示最近 ${list.limit} 笔`)
+  return parts.join(' · ')
 })
 
+/**
+ * 记账覆盖条：当月每一天一个小方格，有记录的是实心。
+ *
+ * 它与统计页的「每日分布」不是同一件事，而这正是它值得存在的理由：
+ * 那个是**柱状图**（高度 = 金额，回答「钱在哪天花掉的」），
+ * 这个是**二值方格**（有或没有，回答「哪几天我忘了记」）。
+ * 信息不重叠，形状也一眼分得开。
+ */
+const coverage = computed(() => {
+  const list = current.value?.list
+  if (!list) return []
+
+  const withRecords = new Set(list.days.map((day) => day.date))
+  const [yearPart, monthPart] = month.value.split('-').map(Number) as [number, number]
+  const dayCount = new Date(Date.UTC(yearPart, monthPart, 0)).getUTCDate()
+  const today = toDateKey(new Date())
+
+  return Array.from({ length: dayCount }, (_, index) => {
+    const day = index + 1
+    const date = `${month.value}-${String(day).padStart(2, '0')}`
+    return {
+      day,
+      date,
+      filled: withRecords.has(date),
+      isToday: date === today,
+      // 未来的日子用最淡的格：它们既没被漏记，也还没到
+      isFuture: date > today,
+    }
+  })
+})
 const code = computed(() => month.value.replace('-', ''))
 
 function reload(): void {
@@ -150,27 +190,78 @@ function showMore(): void {
     <template v-else-if="current">
       <!-- ── 卷头条 ──────────────────────────────────────────────────
            这一卷票的起始：上沿是干净的切边（纸还没被撕），下沿才是齿。
-           它上面只有「哪个月、共几笔」，没有金额。 -->
+           上面没有金额 —— 金额归概览页。
+
+           ★ 它必须给出概览页与统计页都给不出的东西，否则就只是一块占地方的纸。
+             概览知道「花了多少」，统计知道「钱花在哪几天」，
+             而只有流水页能回答「**哪几天我忘了记**」—— 那就是下面这一条。
+             记账的人真正在意的不是某天花了几十块，而是「我这个月有没有断」。 -->
       <ReceiptPaper tear="bottom">
         <div class="text-center">
           <p class="num text-[0.9375rem] leading-none font-medium text-ink">{{ periodLabel }}</p>
           <p v-if="rollMeta" class="machine mt-2 leading-none">{{ rollMeta }}</p>
         </div>
-      </ReceiptPaper>
 
-      <!-- 空票 -->
-      <ReceiptPaper v-if="current.list.totalCount === 0" class="mt-6">
-        <p class="py-8 text-center text-[0.875rem] leading-relaxed text-ink-soft">
-          这个月还没有记过一笔
-        </p>
-        <p class="pb-2 text-center text-[0.75rem] leading-relaxed text-ink-faint">
-          点下方中间的「记一笔」，第一笔就会出现在这里
-        </p>
+        <!-- 空态就长在这张票上。
+             原先它是另起一张票，于是屏幕上同时出现「共 0 笔」与
+             「还没有记过一笔」—— 同一件事说两遍，还多占一张纸。 -->
+        <template v-if="current.list.totalCount === 0">
+          <div class="pt-4">
+            <ReceiptRule variant="perf" />
+          </div>
+          <p class="pt-4 text-center text-[0.875rem] leading-relaxed text-ink-soft">
+            这个月还没有记过一笔
+          </p>
+          <p class="pt-2 text-center text-[0.75rem] leading-relaxed text-ink-faint">
+            点下方中间的「记一笔」，第一笔就会出现在这里
+          </p>
+        </template>
+
+        <!--
+          记账覆盖条：当月每一天一道细墨，有记录的是实心。
+
+          刻意**不做成可点的**：31 道墨条每道只有约 9px 宽，做成交互元素就会
+          低于 24×24 的触摸目标门槛 —— 而一个点不准的按钮比一个不能点的图形
+          更让人恼火。它要回答的问题（哪几天断了）看形状就够了。
+        -->
+        <template v-else>
+          <div class="pt-4">
+            <ReceiptRule variant="perf" />
+          </div>
+
+          <div
+            class="flex items-end gap-[3px] pt-4"
+            role="img"
+            :aria-label="`${periodLabel}当月共 ${current.list.days.length} 天有记账`"
+          >
+            <div
+              v-for="day in coverage"
+              :key="day.date"
+              class="h-4 flex-1"
+              :class="
+                day.filled ? 'bg-ink' : day.isFuture ? 'bg-rule-soft' : 'border border-rule'
+              "
+              :title="`${day.day} 日${day.filled ? ' 有记录' : ''}`"
+            />
+          </div>
+
+          <div class="flex items-baseline justify-between pt-1.5">
+            <span class="machine">1 日</span>
+            <!--
+              中间不再放计数。
+              抬头已经写了「N 天有记录」，这里再写一遍「N / 31 天」是同一件事
+              说两遍 —— 而重复的信息不仅占地方，还会让人以为两个数字可能不同，
+              于是多看一瞳去校对它们。
+              两端的「1 日 / 31 日」已经给出了尺度参照。
+            -->
+            <span class="machine">{{ coverage.length }} 日</span>
+          </div>
+        </template>
       </ReceiptPaper>
 
       <!-- 一天一张票。票与票之间的间距必须大于两侧齿高之和（2×5px），
            否则相邻两张票的齿会叠在一起。 -->
-      <div v-else class="mt-6 space-y-6">
+      <div v-if="current.list.totalCount > 0" class="mt-6 space-y-6">
         <DayReceipt
           v-for="group in current.list.days"
           :key="group.date"

@@ -70,7 +70,7 @@ function progress(budget: BudgetDto): number {
         <h2 class="font-mono text-[0.9375rem] font-medium text-ink">预算</h2>
         <button
           type="button"
-          class="flex items-center gap-1 text-[0.75rem] text-ink-soft"
+          class="-my-2 flex min-h-6 items-center gap-1 py-2 text-[0.75rem] text-ink-soft"
           @click="open(null)"
         >
           <Plus :size="13" :stroke-width="2" aria-hidden="true" />

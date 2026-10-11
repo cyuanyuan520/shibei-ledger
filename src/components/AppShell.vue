@@ -13,7 +13,18 @@ import TxnSheet from '@/components/TxnSheet.vue'
 </script>
 
 <template>
-  <div class="min-h-dvh bg-counter">
+  <!--
+   * 不在这里画台面色。
+   *
+   * ★ 这一行原本是 `bg-counter`，而它把 `body::before` 上的环境层
+   *   完全盖住了 —— 计算样式全部正确（三层渐变、尺寸、层级都对），
+   *   但屏幕上一片平灰。只有把截图放大到 4 倍量像素才能发现：
+   *   一个不透明的背景会把它下面所有的东西都变成没发生过。
+   *
+   *   台面色现在是 body 自己的背景色（见 main.css），环境层是它的
+   *   ::before。外壳只负责排版，不重画背景。
+   -->
+  <div class="min-h-dvh">
     <main class="mx-auto w-full max-w-[25rem] pb-[calc(3.5rem+1.5rem+env(safe-area-inset-bottom))]">
       <RouterView />
     </main>

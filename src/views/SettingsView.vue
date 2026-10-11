@@ -169,7 +169,7 @@ async function logout(): Promise<void> {
             <h2 class="font-mono text-[0.9375rem] font-medium text-ink">账户</h2>
             <button
               type="button"
-              class="flex items-center gap-1 text-[0.75rem] text-ink-soft"
+              class="-my-2 flex min-h-6 items-center gap-1 py-2 text-[0.75rem] text-ink-soft"
               @click="openAccount(null)"
             >
               <Plus :size="13" :stroke-width="2" aria-hidden="true" />
@@ -256,7 +256,7 @@ async function logout(): Promise<void> {
             <h2 class="font-mono text-[0.9375rem] font-medium text-ink">分类</h2>
             <button
               type="button"
-              class="flex items-center gap-1 text-[0.75rem] text-ink-soft"
+              class="-my-2 flex min-h-6 items-center gap-1 py-2 text-[0.75rem] text-ink-soft"
               @click="openCategory(null, null)"
             >
               <Plus :size="13" :stroke-width="2" aria-hidden="true" />
