@@ -5,7 +5,7 @@
  * 之间不再有信息差。这些是纯类型，编译后全部消失，不会把服务端代码
  * 带进前端产物。
  */
-import type { AccountKind, CategoryKind, TransactionKind } from './domain.ts'
+import type { AccountKind, CategoryKind, RecurrenceFrequency, TransactionKind } from './domain.ts'
 
 export interface AccountDto {
   id: string
@@ -146,6 +146,132 @@ export interface CategoriesResponse {
   all: CategoryDto[]
 }
 
+// ---------------------------------------------------------------------------
+// 统计
+// ---------------------------------------------------------------------------
+
+/** 占比的一项。`share` 是 0–1 的小数，前端画墨条与百分比都用它。 */
+export interface CategoryShareDto {
+  /** 一级分类的 id；无分类的流水归入 categoryId = null 那一项 */
+  categoryId: string | null
+  name: string
+  icon: string | null
+  amountCents: number
+  share: number
+  count: number
+}
+
+/** 月度趋势的一个点 */
+export interface TrendPointDto {
+  month: string
+  expenseCents: number
+  incomeCents: number
+  balanceCents: number
+}
+
+/** 一天的收支，用于柱状趋势 */
+export interface DailyPointDto {
+  date: string
+  expenseCents: number
+  incomeCents: number
+}
+
+export interface StatsResponse {
+  month: string
+  from: string
+  to: string
+  totals: MonthTotalsDto
+  /**
+   * 上个月的同口径合计。
+   *
+   * 整块可能为 null（上月一笔都没有）。前端必须区分
+   *「上月是 0」与「没有上月可比较」—— 前者可以说「比上月多了 100%」，
+   * 后者说这句话就是胡说。
+   */
+  previous: TrendPointDto | null
+  expenseByCategory: CategoryShareDto[]
+  incomeByCategory: CategoryShareDto[]
+  /** 当月每天的收支，含没有账目的那些天（前端据此占位） */
+  daily: DailyPointDto[]
+  /** 以 month 结尾的最近 N 个月（含当月），按时间正序 */
+  monthlyTrend: TrendPointDto[]
+}
+
+// ---------------------------------------------------------------------------
+// 预算
+// ---------------------------------------------------------------------------
+
+export interface BudgetDto {
+  id: string
+  /** 该月 1 号 */
+  periodMonth: string
+  /** null 表示总预算 */
+  categoryId: string | null
+  categoryName: string | null
+  categoryIcon: string | null
+  amountCents: number
+  /** 该月这项已经花掉多少（只算支出） */
+  spentCents: number
+  /** 剩余 = 预算 − 已花。可以为负 —— 超支就是负数，不需要另一个字段。 */
+  remainingCents: number
+  txnCount: number
+}
+
+export interface BudgetsResponse {
+  month: string
+  /** 总预算，没设则为 null */
+  overall: BudgetDto | null
+  categories: BudgetDto[]
+}
+
+// ---------------------------------------------------------------------------
+// 周期记账
+// ---------------------------------------------------------------------------
+
+export interface RecurringRuleDto {
+  id: string
+  kind: TransactionKind
+  amountCents: number
+  categoryId: string | null
+  categoryName: string | null
+  categoryIcon: string | null
+  accountId: string | null
+  accountName: string | null
+  toAccountId: string | null
+  toAccountName: string | null
+  note: string
+  frequency: RecurrenceFrequency
+  intervalCount: number
+  dayOfMonth: number | null
+  dayOfWeek: number | null
+  startsOn: string
+  endsOn: string | null
+  lastGeneratedOn: string | null
+  isActive: boolean
+  /**
+   * 下一次会生成哪一天。null 表示已经没有下一次（已停用或已过 endsOn）。
+   *
+   * 在服务端算而不是让前端算：日期推算的规则只有一份（api/_lib/recurring.ts），
+   * 前端再实现一遍的结果一定是两边慢慢长得不一样，
+   * 而表现是「列表说下月 1 号、实际生成在 2 号」这种极难排查的不一致。
+   */
+  nextOccurrence: string | null
+  /** 已生成的账目数 */
+  generatedCount: number
+}
+
+export interface RecurringRulesResponse {
+  rules: RecurringRuleDto[]
+}
+
+/** POST /api/recurring/run 的结果 */
+export interface RecurringRunResponse {
+  /** 本轮处理了几条规则 */
+  rules: number
+  /** 新生成了几笔流水 */
+  created: number
+}
+
 /**
  * 所有非 2xx 响应的形状。
  *
@@ -181,11 +307,16 @@ export type ApiErrorCode =
   | 'category_not_found'
   | 'transaction_not_found'
   | 'parent_not_found'
+  | 'budget_not_found'
+  | 'recurring_not_found'
   // 金额与转账形态
   | 'amount_invalid'
   | 'amount_overflow'
   | 'missing_to_account'
   | 'same_account'
+  // 周期规则
+  | 'invalid_schedule'
+  | 'invalid_frequency'
   // 服务端自身
   | 'insert_failed'
   | 'internal_error'

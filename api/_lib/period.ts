@@ -62,6 +62,17 @@ export function todayInAppTimeZone(timeZone: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date())
 }
 
+/**
+ * 「今天」取应用配置的时区。
+ *
+ * 包一层而不是让每个 handler 各写一遍 `process.env.APP_TIME_ZONE ?? 'Asia/Shanghai'`：
+ * 默认值写四遍就有四个地方可能不一致，而这类不一致的表现是
+ * 「周期记账在 23:00–24:00 之间生成到了第二天」——很难查，且只在特定时段发生。
+ */
+export function todayInAppZone(): string {
+  return todayInAppTimeZone(process.env.APP_TIME_ZONE ?? 'Asia/Shanghai')
+}
+
 /** 'YYYY-MM' → '八月' 之类的月份显示名（服务端只用于导出与日志） */
 export function addMonths(month: string, delta: number): string {
   const year = Number.parseInt(month.slice(0, 4), 10)

@@ -10,7 +10,7 @@
 import type { SummaryResponse } from '../shared/contracts.ts'
 import { sql } from './_lib/db.ts'
 import { toCents } from './_lib/money.ts'
-import { monthRange, todayInAppTimeZone } from './_lib/period.ts'
+import { monthRange, todayInAppZone } from './_lib/period.ts'
 import { loadTransactions } from './_lib/queries.ts'
 import { json, parseQuery, route } from './_lib/route.ts'
 import { summaryQuerySchema } from './_lib/validators.ts'
@@ -25,7 +25,7 @@ export default route({
   GET: async (req, res) => {
     const query = parseQuery(req, summaryQuerySchema)
 
-    const today = todayInAppTimeZone(process.env.APP_TIME_ZONE ?? 'Asia/Shanghai')
+    const today = todayInAppZone()
     const month = query.month ?? today.slice(0, 7)
     const { from, to } = monthRange(month)
 
