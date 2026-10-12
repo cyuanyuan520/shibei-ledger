@@ -36,6 +36,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { openTxnSheetForEdit } from '@/composables/useTxnSheet'
 import { useResource } from '@/composables/useResource'
 import { monthPeriodLabel, monthShortName, toDateKey, toMonthKey } from '@/lib/date'
+import { computeStreaks, type StreakDay } from '@/lib/streak'
 import { queries } from '@/lib/queries'
 import { useLedgerStore } from '@/stores/ledger'
 
@@ -86,12 +87,8 @@ const rollMeta = computed(() => {
 })
 
 /** 当月的日历格：每一天一格，带星期对齐。 */
-interface CoverageDay {
+interface CoverageDay extends StreakDay {
   day: number
-  date: string
-  filled: boolean
-  isToday: boolean
-  isFuture: boolean
   /** 这一天之前要空几格才能让第 1 天落在正确的星期上（周一为一周之首） */
   leading: number
 }
@@ -174,34 +171,8 @@ const calendarCells = computed<Array<CoverageDay | null>>(() => {
  * 在月初那几天才有意义 —— 不值得为它让每次打开流水页都多读一个月。
  * 界面上写的是「本月最长连续」，说清楚它的边界在哪。
  */
-const streaks = computed(() => {
-  const days = coverage.value
-  let longest = 0
-  let run = 0
-
-  for (const day of days) {
-    if (day.filled) {
-      run += 1
-      longest = Math.max(longest, run)
-    } else if (!day.isFuture) {
-      run = 0
-    }
-    // 未来的日子既不算连击，也不算断 —— 还没到
-  }
-
-  // 当前连击：从最后一个「已经发生」的日子往回数。
-  // 今天还没记不算断（一天还没过完），所以从今天或昨天起算。
-  let current = 0
-  for (let i = days.length - 1; i >= 0; i -= 1) {
-    const day = days[i]!
-    if (day.isFuture) continue
-    if (day.filled) current += 1
-    else if (day.isToday) continue
-    else break
-  }
-
-  return { longest, current, recorded: days.filter((d) => d.filled).length }
-})
+// 连续天数的算法在 src/lib/streak.ts —— 抽出去是为了能被测试钉住。
+const streaks = computed(() => computeStreaks(coverage.value))
 
 /**
  * 日历展开状态。
