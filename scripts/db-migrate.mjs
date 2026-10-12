@@ -3,15 +3,15 @@
  *
  *   npm run db:migrate
  *
- * ── 为什么不用 `drizzle-kit migrate` ──
+ * ── 为什么不用 drizzle-kit migrate ──
  * 在本项目的实际环境里（Windows + Neon 的 HTTP 驱动），它会在打印完
- * 「Using '@neondatabase/serverless' driver」之后，以**退出码 1** 结束，
- * 而**一个字都不打印**：spinner 转完就停，既不建表也不报错。
+ * 「Using '@neondatabase/serverless' driver」之后，以退出码 1 结束，
+ * 而一个字都不打印：spinner 转完就停，既不建表也不报错。
  * 只能靠反查 information_schema 才知道它什么都没做。
  *
  * 迁移文件的 SQL 本身是正确的 —— 实测「把全部语句放进一个事务里执行」成功。
  * 所以这里只把「执行 + 记账」这一段自己实现：约一百行，行为可预期，报错可见。
- * 迁移文件仍然由 `npm run db:generate`（drizzle-kit）生成，那部分工作得很好。
+ * 迁移文件仍然由 npm run db:generate（drizzle-kit）生成，那部分工作得很好。
  *
  * 记账表的结构与哈希算法与 drizzle 保持一致，将来若切回 drizzle-kit，
  * 它仍然认得这些记录，不会重复执行。
@@ -49,8 +49,8 @@ if (!existsSync(JOURNAL)) {
 
 /**
  * ── 为什么用 WebSocket 的 Pool 而不是 HTTP 的 neon() ──
- * 这是本次排查最关键的发现：HTTP 驱动**一次只能发一条语句**，
- * 而 `sql.unsafe(多语句字符串)` 不会报错，只是**静默不执行**。
+ * 这是本次排查最关键的发现：HTTP 驱动一次只能发一条语句，
+ * 而 sql.unsafe(多语句字符串) 不会报错，只是静默不执行。
  * 这就是 drizzle-kit 的 migrate 为什么会「退出码 1 但一个字不打印」——
  * 它的迁移器把多条语句当一个请求发出去，对方不执行，它自己也看不到错误。
  *
@@ -78,7 +78,7 @@ async function finish(code) {
   process.exit(code)
 }
 
-// ── 记账表：与 drizzle 的形状一致 ────────────────────────────────────────────
+// 记账表：与 drizzle 的形状一致
 await client.query('create schema if not exists "drizzle"')
 await client.query(`
   create table if not exists "drizzle"."__drizzle_migrations" (
@@ -141,7 +141,7 @@ for (const entry of [...journal.entries].sort((a, b) => a.idx - b.idx)) {
   try {
     await client.query('begin')
     // 逐条发送。HTTP 驱动一次只认一条，WebSocket 虽然可以发多语句，
-    // 但逐条发才能知道**具体哪一条**出错。
+    // 但逐条发才能知道具体哪一条出错。
     for (const statement of statements) await client.query(statement)
     await client.query(
       'insert into "drizzle"."__drizzle_migrations" (hash, created_at) values ($1, $2)',

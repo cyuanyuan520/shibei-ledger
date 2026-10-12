@@ -3,7 +3,7 @@
  *
  *   node scripts/fetch-shadcn.mjs [组件名...]
  *
- * ── 为什么不用 `npx shadcn-vue add` ──
+ * ── 为什么不用 npx shadcn-vue add ──
  * shadcn 的组件本质就是「复制进你项目的源文件」，CLI 只负责把注册表里的
  * JSON 解开落盘。而 CLI 内部的 HTTP 客户端不认 HTTP_PROXY（Node 的原生 fetch
  * 在 v24 需要 NODE_USE_ENV_PROXY=1 才认，但 CLI 用的不是原生 fetch），
@@ -47,11 +47,11 @@ const written = []
 const visited = new Set()
 
 /**
- * 注册表里的文件互相引用时写的是 `@/registry/new-york-v4/ui/button` 这种路径
+ * 注册表里的文件互相引用时写的是 @/registry/new-york-v4/ui/button 这种路径
  * （那是它们的发布目录）。落盘前必须改写成项目自己的别名，
  * 否则每个用到 Button 的组件都会报 TS2307。
  *
- * 这里就是 `shadcn-vue add` 自己做的那一步变换，漏掉它组件一个也编译不过。
+ * 这里就是 shadcn-vue add 自己做的那一步变换，漏掉它组件一个也编译不过。
  */
 function rewriteAliases(content) {
   return content

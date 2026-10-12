@@ -13,18 +13,18 @@
  *
  * ── 三条设计约束 ──
  *
- * 1. **确定性**。用固定的伪随机种子，不用 Math.random。
+ * 1. 确定性。用固定的伪随机种子，不用 Math.random。
  *    每次跑出来一模一样的账本，否则「昨天那张截图和今天这张不一样」
  *    会让人怀疑是不是代码变了。
  *
- * 2. **有缺口**。当月刻意空掉几天 —— 日历的「哪几天没记」是它的核心价值，
+ * 2. 有缺口。当月刻意空掉几天 —— 日历的「哪几天没记」是它的核心价值，
  *    而一个满格的日历看不出这件事。周末更容易断，所以缺口偏向周末。
  *
- * 3. **可清理**。--force 走的是「删光再灌」，不做局部回滚 ——
+ * 3. 可清理。--force 走的是「删光再灌」，不做局部回滚 ——
  *    一个半清半留的状态比两种极端都难解释。
  */
 /*
- * 环境变量由 Node 原生的 `--env-file` 载入（见 package.json 的 seed:demo），
+ * 环境变量由 Node 原生的 --env-file 载入（见 package.json 的 seed:demo），
  * 不引 dotenv —— 为了读一个文件而多一个运行时依赖不划算，
  * 而 Node 从 20.6 起就内置了这件事。
  *
@@ -56,10 +56,10 @@ if (!KEY) {
   process.exit(1)
 }
 
-// ── 确定性伪随机 ──────────────────────────────────────────────────────────
+// 确定性伪随机
 //
 // 用 mulberry32：一行实现、周期够长、分布够均匀。
-// 关键是**同一种子每次给同一串数**，而 Math.random 做不到。
+// 关键是同一种子每次给同一串数，而 Math.random 做不到。
 let seed = 0x5eed_1ed6
 function rand() {
   seed |= 0
@@ -72,7 +72,7 @@ function rand() {
 const pick = (list) => list[Math.floor(rand() * list.length)]
 const between = (min, max) => Math.round((min + rand() * (max - min)) / 50) * 50
 
-// ── HTTP ──────────────────────────────────────────────────────────────────
+// HTTP
 
 let cookie = ''
 
@@ -95,7 +95,7 @@ async function api(path, init = {}) {
   return body
 }
 
-// ── 日期 ──────────────────────────────────────────────────────────────────
+// 日期
 
 function daysInMonth(year, month) {
   return new Date(Date.UTC(year, month, 0)).getUTCDate()
@@ -127,7 +127,7 @@ function weekdayOf(key) {
   return new Date(`${key}T00:00:00Z`).getUTCDay()
 }
 
-// ── 内容池 ────────────────────────────────────────────────────────────────
+// 内容池
 
 /** 平日的一天：通勤 + 吃饭 */
 const WEEKDAY = [
@@ -159,14 +159,14 @@ const WEEKEND = [
 ]
 
 /**
- * 算出这个月要**空掉**哪几天。
+ * 算出这个月要空掉哪几天。
  *
- * ★ 不能靠「每天独立掷 8% 的骰子」。
+ * 不能靠「每天独立掷 8% 的骰子」。
  *   实测有一次跑出来当月 12 天一个缺口都没有 —— 而日历的核心价值就是
  *   「哪几天忘了记」，一个满格的日历把要看的功能藏起来了。
  *   随机造数据最容易犯的错就是这个：造得太完美，于是要验的东西反而看不见。
  *
- * 改成先算出**确定数量**的缺口（约 16%），再按权重抽哪几天。
+ * 改成先算出确定数量的缺口（约 16%），再按权重抽哪几天。
  * 权重让周末更容易被抽中 —— 真实使用里周末更容易忘。
  *
  * 固定支出占的日子（房租 1 号、工资 10 号、还款 15 号）永远不算缺口：
@@ -178,7 +178,7 @@ function chooseSkips(month, lastDay, occupied) {
     // ① 周期规则已经在那天生成过账的日子
     // ② 下面几条固定支出的日子
     //
-    // ★ ① 是踩过一次才加上的：第一版只在生成流水时跳过随机选中的日子，
+    // ① 是踩过一次才加上的：第一版只在生成流水时跳过随机选中的日子，
     //   而周期规则的补生成是在那之后跑的 —— 它把我空掉的 3 号（每天一瓶水、
     //   那周的周六健身房）和 12 号（音乐会员）又填了回来。
     //   于是一份「保证有缺口」的数据跑出来一个缺口都没有。
@@ -220,20 +220,20 @@ async function main() {
   cookie = (login.headers.getSetCookie()[0] ?? '').split(';')[0]
   console.log('  ✓ 已登录')
 
-  // ── 安全检查 ──────────────────────────────────────────────────────────
+  // 安全检查
   /*
-   * ★ 一定要带全史区间。
+   * 一定要带全史区间。
    *
-   * 这个探测原先写的是 `/api/transactions?limit=1000` —— 而不带 from/to 时
-   * 它**默认只返回当月**。
+   * 这个探测原先写的是 /api/transactions?limit=1000 —— 而不带 from/to 时
+   * 它默认只返回当月。
    *
-   * `b8d0144` 修掉了清理那半边（同样是因为当月口径，只删了当月），
-   * 却把**决定要不要清理**的这一半留在了原样。于是：
+   * b8d0144 修掉了清理那半边（同样是因为当月口径，只删了当月），
+   * 却把决定要不要清理的这一半留在了原样。于是：
    *
    *   下个月 1 号打开（当月还没有流水），或手动清过当月
    *     → before.totalCount === 0
    *     → 既不拦也不清
-   *     → 往已有的全史数据上**追加**约 350 笔
+   *     → 往已有的全史数据上追加约 350 笔
    *     → 而日志仍然打印「累计 349 笔」、「本月 31 笔」—— 全部正常
    *
    * 实测同一句话在真实库上的差别：
@@ -257,9 +257,9 @@ async function main() {
     console.log(`\n  清空既有数据…`)
 
     /*
-     * ★ 必须带一个覆盖全史的区间。
+     * 必须带一个覆盖全史的区间。
      *
-     * `GET /api/transactions` 不给 from/to 时**默认只返回当月** ——
+     * GET /api/transactions 不给 from/to 时默认只返回当月 ——
      * 于是第一版只删掉了当月，前几个月的全部留下，再灌一次就变成累积
      * （跑两次得到约两倍的数据），而输出里「累计 349 笔」看起来完全正常。
      *
@@ -281,7 +281,7 @@ async function main() {
     console.log('  ✓ 已清空')
   }
 
-  // ── 找到要用的账户与分类 ──────────────────────────────────────────────
+  // 找到要用的账户与分类
   const categories = await api('/api/categories')
   const accounts = await api('/api/accounts')
 
@@ -305,9 +305,9 @@ async function main() {
   // 当月键。规则、预算、汇总都要用，所以先算出来。
   const thisMonth = monthKey(0)
 
-  // ── 周期规则（必须在生成日常流水**之前**） ────────────────────────────
+  // 周期规则（必须在生成日常流水之前）
   //
-  // ★ 顺序很关键。
+  // 顺序很关键。
   //
   // 第一版把规则放在最后，于是它把我刻意空掉的日子又填了回来
   // （每天一瓶水、周六的健身房、12 号的音乐会员），
@@ -378,7 +378,7 @@ async function main() {
     if (day.expenseCents > 0 || day.incomeCents > 0) occupied.add(Number(day.date.slice(8, 10)))
   }
 
-  // ── 逐月生成 ──────────────────────────────────────────────────────────
+  // 逐月生成
   const TODAY = todayKey()
   let created = 0
 
@@ -455,7 +455,7 @@ async function main() {
     process.stdout.write(`  · ${month}  累计 ${created} 笔\n`)
   }
 
-  // ── 预算 ──────────────────────────────────────────────────────────────
+  // 预算
   for (const [parent, cents] of [
     [null, 900000],
     ['餐饮', 180000],
@@ -474,14 +474,14 @@ async function main() {
   }
   console.log('  ✓ 预算 5 条（其中「交通」会超支，用来验超支的显示）')
 
-  // ── 汇总 ──────────────────────────────────────────────────────────────
+  // 汇总
   const stats = await api(`/api/stats?month=${thisMonth}&months=${MONTHS}`)
   const budgets = await api(`/api/budgets?month=${thisMonth}`)
 
   console.log(`\n完成。`)
   console.log(`  本月   ${stats.totals.count} 笔 · 支出 ${(stats.totals.expenseCents / 100).toFixed(2)} · 收入 ${(stats.totals.incomeCents / 100).toFixed(2)}`)
   console.log(`  分类   ${stats.expenseByCategory.map((c) => `${c.name} ${(c.amountCents / 100).toFixed(0)}`).join(' · ')}`)
-  // ★ daily 是「当月每一天一格」，不是「已过几天」。
+  // daily 是「当月每一天一格」，不是「已过几天」。
   //   这两个数在月中能差一倍，而把它们说成同一个东西，看输出的人会以为
   //   数据造错了（「才 12 号怎么就 31 天了」）。
   const elapsed = stats.daily.filter((d) => d.date <= TODAY).length
