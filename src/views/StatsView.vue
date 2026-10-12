@@ -42,7 +42,6 @@ import ReceiptFoot from '@/components/receipt/ReceiptFoot.vue'
 import ReceiptHead from '@/components/receipt/ReceiptHead.vue'
 import ReceiptPaper from '@/components/receipt/ReceiptPaper.vue'
 import ReceiptRule from '@/components/receipt/ReceiptRule.vue'
-import ReceiptTotal from '@/components/receipt/ReceiptTotal.vue'
 import { Button } from '@/components/ui/button'
 
 type Side = 'expense' | 'income'
@@ -124,7 +123,7 @@ const daysWithActivity = computed(
  * 因为两个词本来就不一样。
  */
 const daysWithActivityLabel = computed(() =>
-  side.value === 'expense' ? '有支出的天数' : '有收入的天数',
+  side.value === 'expense' ? '本月消费天数' : '本月收入天数',
 )
 
 /** 最高的一天。并列时取最早的那天（先花掉的钱先说话）。 */
@@ -137,6 +136,21 @@ const peakDay = computed(() => {
   }
   return best
 })
+
+/** 支出最少的一天，只在有支出的那些天里取。全月都没支出时为 null。 */
+const leastDay = computed(() => {
+  const days = stats.value?.daily ?? []
+  let least: { date: string; value: number } | null = null
+  for (const day of days) {
+    const value = amountOf(day)
+    if (value > 0 && (least === null || value < least.value)) least = { date: day.date, value }
+  }
+  return least
+})
+
+/** 这两个标签与 peakDay / leastDay 用的是同一个口径判断，必须跟着 tab 走 */
+const peakDayLabel = computed(() => `本月日${side.value === 'expense' ? '支出' : '收入'}最多的一天`)
+const leastDayLabel = computed(() => `本月日${side.value === 'expense' ? '支出' : '收入'}最少的一天`)
 
 const sideTotal = computed(() =>
   stats.value === null ? 0 : side.value === 'expense' ? stats.value.totals.expenseCents : stats.value.totals.incomeCents,
@@ -231,70 +245,6 @@ function signedPercent(value: number): string {
     </div>
 
     <div v-else class="space-y-6">
-      <!-- ── 月结 ─────────────────────────────────────────────────── -->
-      <ReceiptPaper>
-        <ReceiptHead title="月结" :subtitle="monthPeriodLabel(month)" :code="code" />
-
-        <div class="mt-4">
-          <ReceiptRule variant="perf" />
-        </div>
-
-        <div class="space-y-2 pt-4">
-          <ReceiptTotal label="支出" :amount-cents="stats.totals.expenseCents" sign="expense" />
-          <ReceiptTotal label="收入" :amount-cents="stats.totals.incomeCents" sign="income" />
-        </div>
-
-        <div class="mt-3">
-          <ReceiptRule variant="double" />
-        </div>
-
-        <ReceiptTotal
-          label="结余"
-          :amount-cents="stats.totals.balanceCents"
-          :sign="stats.totals.balanceCents >= 0 ? 'income' : 'expense'"
-          variant="reverse"
-          class="mt-3"
-        />
-
-        <div class="mt-4">
-          <ReceiptRule variant="perf" />
-        </div>
-
-        <div class="space-y-2 pt-4 text-[0.875rem]">
-          <div class="flex justify-between gap-3">
-            <span class="text-ink-soft">本月笔数</span>
-            <span class="num text-ink">{{ stats.totals.count }}</span>
-          </div>
-          <div class="flex justify-between gap-3">
-            <span class="text-ink-soft">日均支出</span>
-            <span class="num text-ink">
-              {{ formatYuan(stats.averageDailyExpenseCents) }}
-            </span>
-          </div>
-        </div>
-
-        <div class="mt-4">
-          <ReceiptRule variant="solid" />
-        </div>
-
-        <div class="space-y-2 pt-3 text-[0.875rem]">
-          <template v-if="expenseComparison">
-            <div class="flex justify-between gap-3">
-              <span class="text-ink-soft">支出比上月</span>
-              <span class="num text-ink">{{ signedPercent(expenseComparison.ratio) }}</span>
-            </div>
-          </template>
-          <template v-if="incomeComparison">
-            <div class="flex justify-between gap-3">
-              <span class="text-ink-soft">收入比上月</span>
-              <span class="num text-ink">{{ signedPercent(incomeComparison.ratio) }}</span>
-            </div>
-          </template>
-          <p v-if="!expenseComparison && !incomeComparison" class="machine leading-relaxed">
-            上月没有记录，无从比较
-          </p>
-        </div>
-      </ReceiptPaper>
 
       <!-- ── 分类占比 ─────────────────────────────────────────────── -->
       <ReceiptPaper>
@@ -404,6 +354,33 @@ function signedPercent(value: number): string {
         <p class="machine pt-3 leading-relaxed">
           最高月{{ side === 'expense' ? '支出' : '收入' }}{{ formatYuanWithSymbol(trendPeak) }}
         </p>
+
+        <div class="mt-4">
+          <ReceiptRule variant="solid" />
+        </div>
+
+        <div class="space-y-2 pt-3 text-[0.875rem]">
+          <div class="flex justify-between gap-3">
+            <span class="text-ink-soft">本月笔数</span>
+            <span class="num text-ink">{{ stats.totals.count }}</span>
+          </div>
+          <div class="flex justify-between gap-3">
+            <span class="text-ink-soft">日均支出</span>
+            <span class="num text-ink">{{ formatYuan(stats.averageDailyExpenseCents) }}</span>
+          </div>
+          <template v-if="expenseComparison">
+            <div class="flex justify-between gap-3">
+              <span class="text-ink-soft">支出比上月</span>
+              <span class="num text-ink">{{ signedPercent(expenseComparison.ratio) }}</span>
+            </div>
+          </template>
+          <template v-if="incomeComparison">
+            <div class="flex justify-between gap-3">
+              <span class="text-ink-soft">收入比上月</span>
+              <span class="num text-ink">{{ signedPercent(incomeComparison.ratio) }}</span>
+            </div>
+          </template>
+        </div>
       </ReceiptPaper>
 
       <!-- ── 每日分布 ─────────────────────────────────────────────── -->
@@ -458,23 +435,35 @@ function signedPercent(value: number): string {
             <span class="num text-ink">{{ daysWithActivity }} / {{ stats.daily.length }}</span>
           </div>
           <div v-if="peakDay" class="flex justify-between gap-3">
-            <span class="text-ink-soft">最高的一天</span>
+            <span class="text-ink-soft">{{ peakDayLabel }}</span>
             <span class="num text-ink">
               {{ Number(peakDay.date.slice(8, 10)) }} 日 · {{ formatYuan(peakDay.value) }}
             </span>
           </div>
           <div v-else class="flex justify-between gap-3">
-            <span class="text-ink-soft">最高的一天</span>
+            <span class="text-ink-soft">{{ peakDayLabel }}</span>
             <span class="num text-ink-soft">—</span>
+          </div>
+          <div v-if="leastDay" class="flex justify-between gap-3">
+            <span class="text-ink-soft">{{ leastDayLabel }}</span>
+            <span class="num text-ink">
+              {{ Number(leastDay.date.slice(8, 10)) }} 日 · {{ formatYuan(leastDay.value) }}
+            </span>
           </div>
         </div>
       </ReceiptPaper>
 
-      <ReceiptFoot
-        :code="`STATS-${code}`"
-        greeting="以上"
-        :lines="[`统计区间 ${stats.from} 至 ${stats.to}`, '金额单位：元']"
-      />
+      <!--
+        票脚要落在纸里。它是一张汇总条：道谢、统计区间、以及那枚条码 ——
+        条码是小票这个东西的收尾，裸在台面上就不成立了。
+      -->
+      <ReceiptPaper>
+        <ReceiptFoot
+          :code="`STATS-${code}`"
+          greeting="以上"
+          :lines="[`统计区间 ${stats.from} 至 ${stats.to}`, '金额单位：元']"
+        />
+      </ReceiptPaper>
     </div>
   </div>
 </template>
