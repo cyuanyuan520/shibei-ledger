@@ -97,6 +97,28 @@ const daysWithActivity = computed(
   () => stats.value?.daily.filter((day) => amountOf(day) > 0).length ?? 0,
 )
 
+/**
+ * ★ 这个标签必须跟着口径走。
+ *
+ * `daysWithActivity` 用的是 `amountOf`，而 `amountOf` 随 `side` 变 ——
+ * 支出 tab 数 `expenseCents > 0`，收入 tab 数 `incomeCents > 0`。
+ * 而它原先的标签写死了「有记录的天数」。实测 2026-10：
+ * 支出 tab 显示 **10**，切到「按收入」显示 **1** ——
+ * 同一句话、同一个位置、差十倍。
+ *
+ * 更坏的是流水页的卷头条也写着「10 天有记录」，而那里数的是
+ * 「当天有任何一笔」（含转账，两个方向都算）。
+ * 所以两处的「有记录」本来就不是同一件事，却用了同一个词 ——
+ * **账本最不能犯的错就是同一件事两个数字，而这里正好反过来：
+ * 两个不同的数字共用一个名字。**
+ *
+ * 把限定词写进标签就够了：谁也不需要去解释两份口径的差别，
+ * 因为两个词本来就不一样。
+ */
+const daysWithActivityLabel = computed(() =>
+  side.value === 'expense' ? '有支出的天数' : '有收入的天数',
+)
+
 /** 最高的一天。并列时取最早的那天（先花掉的钱先说话）。 */
 const peakDay = computed(() => {
   const days = stats.value?.daily ?? []
@@ -427,7 +449,7 @@ function signedPercent(value: number): string {
 
         <div class="space-y-2 pt-3 text-[0.875rem]">
           <div class="flex justify-between gap-3">
-            <span class="text-ink-soft">有记录的天数</span>
+            <span class="text-ink-soft">{{ daysWithActivityLabel }}</span>
             <span class="num text-ink">{{ daysWithActivity }} / {{ stats.daily.length }}</span>
           </div>
           <div v-if="peakDay" class="flex justify-between gap-3">
