@@ -359,20 +359,31 @@ function showMore(): void {
           <div class="flex items-center justify-between pt-0.5">
             <span class="machine">1 日</span>
 
-            <!-- 收起状态下箭头在这里（展开后它移到日历下面） -->
-            <button
-              v-if="!calendarOpen"
-              type="button"
-              class="my-0.5 flex h-8 w-8 items-center justify-center text-ink-soft"
-              aria-expanded="false"
-              :aria-label="`当月共 ${streaks.recorded} 天有记账，展开日历`"
-              @click="toggleCalendar"
-            >
-              <ChevronDown :size="16" :stroke-width="2" aria-hidden="true" />
-            </button>
-            <!-- 收起状态下箭头在这行里；展开后整块纸会接在下面，
-                 所以这里不再留占位 —— 留了就是一段 36px 的空白。 -->
+              <!--
+                ★ 箭头只在台面上，不跟着纸走。
 
+                展开后它曾经落到索引纸的下面（理由：「控件的动作方向要和
+                内容展开的方向一致」）。那条规矩没错，但它的代价量出来是
+                76px 的空白 —— 20 + 32 + 24，两张纸之间夹着一个按钮的高度。
+
+                而台面这一行**本来就在索引纸的正上方**：控件与它的内容相邻，
+                方向也仍是「上方的控件、下方的内容」，和收起时完全一致。
+                既能翻身，也没占地方。
+              -->
+              <button
+                type="button"
+                class="my-0.5 flex h-8 w-8 items-center justify-center text-ink-soft"
+                :aria-expanded="calendarOpen"
+                :aria-label="`当月共 ${streaks.recorded} 天有记账，${calendarOpen ? '收起日历' : '展开日历'}`"
+                @click="toggleCalendar"
+              >
+                <ChevronDown
+                  :size="16"
+                  :stroke-width="2"
+                  :class="calendarOpen ? 'rotate-180' : ''"
+                  aria-hidden="true"
+                />
+              </button>
             <span class="machine">{{ coverage.length }} 日</span>
           </div>
 
@@ -516,17 +527,6 @@ function showMore(): void {
         收起箭头留在台面上，不进纸：纸是记录，控件是机器。
         （它展开后落到纸的下面，是因为控件的动作方向要和内容展开的方向一致。）
       -->
-      <div v-if="calendarOpen" class="mt-5 flex justify-center">
-        <button
-          type="button"
-          class="flex h-8 w-8 items-center justify-center text-ink-soft"
-          aria-expanded="true"
-          aria-label="收起日历"
-          @click="toggleCalendar"
-        >
-          <ChevronDown :size="16" :stroke-width="2" class="rotate-180" aria-hidden="true" />
-        </button>
-      </div>
 
       <!-- 一天一张票。票与票之间的间距必须大于两侧齿高之和（2×5px），
            否则相邻两张票的齿会叠在一起。 -->
