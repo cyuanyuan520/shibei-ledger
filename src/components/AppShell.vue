@@ -9,6 +9,7 @@
  */
 import { RouterView } from 'vue-router'
 import AppNav from '@/components/AppNav.vue'
+import StaleHint from '@/components/StaleHint.vue'
 import TxnSheet from '@/components/TxnSheet.vue'
 </script>
 
@@ -29,6 +30,12 @@ import TxnSheet from '@/components/TxnSheet.vue'
       <RouterView />
     </main>
     <AppNav />
+    <!--
+      挂在这里而不是三个视图里：`stale` 是每个 useResource 各自的，
+      而「现在屏幕上的数字是不是旧的」是**整页**的属性。
+      各视图各画一条就是三处会漂的实现（本项目已经因为这种结构挨过两次）。
+    -->
+    <StaleHint />
 
     <!-- 记一笔面板常驻在外壳里而不是各页面里：
          做成每页各挂一个的话，从概览跳到流水时面板会被卸载重建，

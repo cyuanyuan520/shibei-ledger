@@ -69,11 +69,21 @@ const side = ref<Side>('expense')
  * 抬头已经换成 10 月，而下面的数字还是 9 月的 ——
  * 两个数字都「看起来对」，而且永远不会自愈。
  */
-const page = useResource(async () => {
-  const requested = month.value
-  const stats = await queries.stats(requested, 6)
-  return { month: requested, stats }
-})
+/*
+ * 统计窗口的月数。它同时是缓存键的一部分 —— 两处必须是同一个值，
+ * 所以写成常量，而不是在两个地方各写一个 6。
+ */
+const STATS_MONTHS = 6
+
+const page = useResource(
+  async () => {
+    const requested = month.value
+    const stats = await queries.stats(requested, STATS_MONTHS)
+    return { month: requested, stats }
+  },
+  // 缓存键。含月份与窗口月数。
+  () => `stats:${month.value}:${STATS_MONTHS}`,
+)
 
 const stats = computed<StatsResponse | null>(() =>
   page.data.value !== null && page.data.value.month === month.value ? page.data.value.stats : null,

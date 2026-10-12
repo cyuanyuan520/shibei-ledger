@@ -49,15 +49,23 @@ const PAGE_SIZE = 500
 const MAX_LIMIT = 1000
 const limit = ref(PAGE_SIZE)
 
-const page = useResource(async () => {
-  const requested = month.value
-  const requestedLimit = limit.value
-  const [list, summary] = await Promise.all([
-    queries.transactions({ month: requested, limit: requestedLimit }),
-    queries.summary(requested),
-  ])
-  return { month: requested, list, summary }
-})
+const page = useResource(
+  async () => {
+    const requested = month.value
+    const requestedLimit = limit.value
+    const [list, summary] = await Promise.all([
+      queries.transactions({ month: requested, limit: requestedLimit }),
+      queries.summary(requested),
+    ])
+    return { month: requested, list, summary }
+  },
+  /*
+   * 缓存键。含月份与 limit —— **limit 也是参数**：
+   * 「加载更多」之后 limit 变了，响应内容跟着变，
+   * 键里不含它就会拿「前 50 笔」冒充「前 200 笔」。
+   */
+  () => `ledger:${month.value}:${limit.value}`,
+)
 
 const current = computed(() =>
   page.data.value !== null && page.data.value.month === month.value ? page.data.value : null,

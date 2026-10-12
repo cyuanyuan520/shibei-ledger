@@ -52,11 +52,18 @@ const RECENT = 5
  * 「四月的抬头配三月的数字」，而那是页面在笃定地展示一个错的东西。
  * 冷启动的 Neon 上这个窗口有 3 秒以上。
  */
-const page = useResource(async () => {
-  const requested = month.value
-  const summary = await queries.summary(requested, RECENT)
-  return { month: requested, summary }
-})
+const page = useResource(
+  async () => {
+    const requested = month.value
+    const summary = await queries.summary(requested, RECENT)
+    return { month: requested, summary }
+  },
+  /*
+   * 缓存键。含**全部会改变响应内容的参数**：月份与 RECENT 窗口。
+   * 少一个不会报错，只会拿另一个月的数字冒充这个月的。
+   */
+  () => `summary:${month.value}:${RECENT}`,
+)
 
 const current = computed(() =>
   page.data.value !== null && page.data.value.month === month.value ? page.data.value : null,

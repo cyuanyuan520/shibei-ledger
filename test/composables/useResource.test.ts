@@ -1,3 +1,11 @@
+// @vitest-environment happy-dom
+//
+// ★ 显式声明 DOM 环境。
+//   这个文件原本不需要 DOM —— 它测的是竞态守卫与 loading/initial 状态。
+//   但接上「先给旧的」之后，缓存路径必须真的读一次 localStorage：
+//   而 `resource-cache` 本身就是个要碰 DOM 的模块，所以这份保证本来就不成立。
+//   写出来之后，命令行传 --environment node 也得到同样的结果。
+
 /**
  * 异步资源的竞态守卫。
  *
@@ -9,7 +17,8 @@
  * 而用户完全不知道哪一半是错的。
  */
 import { describe, expect, test } from 'vitest'
-import { useResource } from '@/composables/useResource'
+import { useResource, staleCount } from '@/composables/useResource'
+import { writeCache } from '@/lib/resource-cache'
 
 /** 一个可以由测试决定何时兑现的 promise */
 function deferred<T>() {
@@ -161,5 +170,144 @@ describe('useResource', () => {
   test('flush 一次只是个保险（防止测试自己写错）', async () => {
     await flush()
     expect(true).toBe(true)
+  })
+})
+
+/**
+ * ★ 缓存键是**函数**，不是字符串。
+ *
+ * 第一版签名写成 `cacheKey?: string`，接进视图时才发现：三个视图的
+ * fetcher 都是**调用时才读** `month.value`，而不是 setup 时定下来。
+ * 一个静态字符串只能描述「一开始那个月」—— 切到十月再切回九月，
+ * 缓存与手里那份数据就对不上了。
+ *
+ * 而这种错**不会报警**：它只是安静地少命中一次，或更糟——
+ * 命中一个不相干的月份。所以下面每一条都是拿两个不同的键去碰。
+ */
+describe('useResource 的缓存键', () => {
+  const clear = () => window.localStorage.clear()
+
+  test('每次 load 都重新解析键 —— 月份切回去时能直接命中缓存', async () => {
+    clear()
+    const month = { value: '2026-09' }
+    const calls: string[] = []
+
+    const resource = useResource(
+      async () => {
+        calls.push(month.value)
+        return { month: month.value }
+      },
+      () => `summary:${month.value}`,
+    )
+
+    await resource.load() // 九月：查到并写进缓存
+    expect(calls).toEqual(['2026-09'])
+
+    month.value = '2026-10'
+    await resource.load()
+    expect(calls).toEqual(['2026-09', '2026-10'])
+
+    /*
+     * 切回九月。缓存里应当还留着九月的响应 ——
+     * 这一条就是「键里必须含月份」的证据：若键是静态字符串，
+     * 十月的写入会盖掉九月的，切回来就只剩十月的数字。
+     *
+     * 断言写在 `await` **之前**，因为填缓存那一步是同步的
+     * —— 「先给旧的」的全部意义就在于是同步发生的。
+     */
+    month.value = '2026-09'
+    const pending = resource.load()
+    expect(resource.data.value, '切回九月应当立即拿到九月的缓存').toEqual({
+      month: '2026-09',
+    })
+    await pending
+  })
+
+  test('刷新时不会用缓存盖掉手里已经拿到的新数据', async () => {
+    clear()
+    let n = 0
+    const resource = useResource(async () => {
+      n += 1
+      return `第 ${n} 次`
+    }, 'fixed-key')
+
+    await resource.load()
+    expect(resource.data.value).toBe('第 1 次')
+
+    /*
+     * ★ 让缓存里的值与手里的值**不同**。
+     *
+     * 第一版没做这一步，于是第二次 load 时缓存里恰好也是 `1`，
+     * 就算真的被盖了，最终断言也看不出来 —— 而反向验证（拿掉 dataKey 守卫）
+     * 确实**没有变红**，才发现这条测试是空的。
+     *
+     * 模拟的是「另一个标签页写了更旧的数据」或「上一次写入早于本次刷新」。
+     */
+    writeCache('fixed-key', '过期的旧值')
+
+    // 不 await：填缓存那一步是同步的，中间态就在这里
+    const pending = resource.load()
+    expect(
+      resource.data.value,
+      '手里已经是新数据了，不能被缓存倒回去',
+    ).toBe('第 1 次')
+
+    await pending
+    expect(resource.data.value).toBe('第 2 次')
+  })
+
+  test('键函数抛错 = 没有缓存，不影响加载', async () => {
+    clear()
+    const resource = useResource(
+      async () => 'ok',
+      () => {
+        throw new Error('键算不出来')
+      },
+    )
+
+    await resource.load()
+    expect(resource.data.value).toBe('ok')
+    expect(resource.error.value).toBeNull()
+  })
+})
+
+/**
+ * ★ 全局陈旧计数。
+ *
+ * 底部那条「正在更新」读它。它必须是**全局一个数**，
+ * 而不是每个视图各画一条 —— 两个资源同时陈旧时会出现两条提示。
+ */
+describe('staleCount', () => {
+  test('有缓存可填时置位、请求回来后归零', async () => {
+    window.localStorage.clear()
+    const seed = useResource(async () => '缓存里的旧值', 'k1')
+    await seed.load()
+    const before = staleCount.value
+
+    // 第二个实例从缓存里拿到内容 —— 此刻它在陈列表中
+    const resource = useResource(async () => '新值', 'k1')
+    expect(resource.data.value, '第二个实例应当立即拿到缓存').toBe('缓存里的旧值')
+    expect(resource.stale.value).toBe(true)
+    expect(staleCount.value).toBe(before + 1)
+
+    await resource.load()
+    expect(resource.stale.value).toBe(false)
+    expect(staleCount.value, '请求回来之后要从集合里退出去').toBe(before)
+  })
+
+  test('失败时也不留在陈列表里', async () => {
+    window.localStorage.clear()
+    const seed = useResource(async () => '旧值', 'k2')
+    await seed.load()
+    const before = staleCount.value
+
+    const resource = useResource(async () => {
+      throw new Error('网络断了')
+    }, 'k2')
+    expect(staleCount.value).toBe(before + 1)
+
+    await resource.load()
+    expect(resource.error.value).not.toBeNull()
+    expect(staleCount.value, '失败后显示的是错误，不再声称「正在更新」').toBe(before)
   })
 })
