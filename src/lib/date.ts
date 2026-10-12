@@ -35,23 +35,14 @@ export function monthName(month: number): string {
  * 'YYYY-MM' → '2026 年 10 月'
  *
  * 收字符串而不是 Date：月份键在全项目里都是 'YYYY-MM' 字符串，
- * 每个调用点自己 split 再拼一遍的结果，就是每个调用点自己决定
- * 中间要不要加空格。
+ * 交给这里统一拼，各调用点才不会各自决定中间要不要加空格。
  */
 export function monthPeriodLabel(month: string): string {
   const [year, part] = month.split('-')
   return `${year} 年 ${monthName(Number(part))}`
 }
 
-/**
- * 票脚上的编号：`2026-10` → `202610`。
- *
- * ★ 抽出来之前，这一句 `month.replace('-', '')` 在 5 个文件里各写了一遍。
- *
- * 重复两次的事不值一提，重复五次就是一个概念没有名字 —— 而票编号是有
- * 格式约定的东西（去横杠、不补前导零），改一次就得记得改五处。
- * 而漏改的后果很安静：同一叠纸里有两张编号格式不一样。
- */
+/** 票脚上的编号：`2026-10` → `202610`（去横杠、不补前导零）。 */
 export function receiptCode(month: string): string {
   return month.replace('-', '')
 }
