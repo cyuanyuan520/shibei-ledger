@@ -6,7 +6,7 @@
  *
  * 这套设计只有一种颜色：黑。热敏打印机只有「烧」和「不烧」两种状态，
  * 没有第三种可以拿来区分两组数据的输出。所以饼图不是「不用」——
- * 是**没有可用的手段**。
+ * 是没有可用的手段。
  *
  * 剩下的物理量只有长度与面积，而长度更好读：眼睛比较两条同起点同粗细的
  * 水平线，比比较两个不同位置的角度准得多。于是：
@@ -60,7 +60,7 @@ const ledger = useLedgerStore()
 const side = ref<Side>('expense')
 
 /**
- * ★ 月份与它对应的数据绑成一个不可分的整体。
+ * 月份与它对应的数据绑成一个不可分的整体。
  *
  * 分开存（一个 month ref + 一个 stats ref）就会出现这样一个窗口：
  * 抬头已经换成 10 月，而下面的数字还是 9 月的 ——
@@ -113,12 +113,12 @@ const daysWithActivity = computed(
 )
 
 /**
- * ★ 这个标签必须跟着口径走。
+ * 这个标签必须跟着口径走。
  *
- * `daysWithActivity` 用的是 `amountOf`，而 `amountOf` 随 `side` 变 ——
- * 支出 tab 数 `expenseCents > 0`，收入 tab 数 `incomeCents > 0`。
+ * daysWithActivity 用的是 amountOf，而 amountOf 随 side 变 ——
+ * 支出 tab 数 expenseCents > 0，收入 tab 数 incomeCents > 0。
  * 而它原先的标签写死了「有记录的天数」。实测 2026-10：
- * 支出 tab 显示 **10**，切到「按收入」显示 **1** ——
+ * 支出 tab 显示 10，切到「按收入」显示 1 ——
  * 同一句话、同一个位置、差十倍。
  *
  * 更坏的是流水页的卷头条也写着「10 天有记录」，而那里数的是
@@ -228,7 +228,7 @@ const sideTotal = computed(() =>
  * 只给支出做环比会让读者以为收入没有可比数据。
  *
  * 返回 null 表示「没有上月可比较」。服务端已经把它与「上月是 0」分开了
- * （一笔都没有时 `previous` 是 null），这里不能又合起来：
+ * （一笔都没有时 previous 是 null），这里不能又合起来：
  * 上月一笔都没有时，「本月比上月多了 100%」是一句编出来的话。
  */
 function compareAgainstPrevious(point: TrendPointDto | null, which: Side): { ratio: number; previousMonth: string } | null {
@@ -247,7 +247,7 @@ const incomeComparison = computed(() => compareAgainstPrevious(stats.value?.prev
 /**
  * 拉数据。
  *
- * useResource 是**被动**的：它把 load 交出来，但不会自己调 ——
+ * useResource 是被动的：它把 load 交出来，但不会自己调 ——
  * 什么时候拉、因为什么重拉，只有视图知道。漏了这一段的症状是
  * 页面永久停在「正在读取…」，而不是报错。
  */
@@ -322,7 +322,7 @@ function signedPercent(value: number): string {
 
     <div v-else :key="month" class="space-y-6">
 
-      <!-- ── 分类占比 ─────────────────────────────────────────────── -->
+      <!-- 分类占比-->
       <ReceiptPaper>
         <ReceiptHead
           title="分类占比"
@@ -377,7 +377,7 @@ function signedPercent(value: number): string {
         </template>
       </ReceiptPaper>
 
-      <!-- ── 月度趋势 ─────────────────────────────────────────────── -->
+      <!-- 月度趋势-->
       <ReceiptPaper>
         <ReceiptHead
           title="月度趋势"
@@ -467,7 +467,7 @@ function signedPercent(value: number): string {
         </div>
       </ReceiptPaper>
 
-      <!-- ── 每日分布 ─────────────────────────────────────────────── -->
+      <!-- 每日分布-->
       <ReceiptPaper>
         <ReceiptHead
           title="每日分布"
@@ -482,7 +482,7 @@ function signedPercent(value: number): string {
 
         <!--
           31 个细墨柱。
-          这里刻意**不给**每一天标数字：31 个数字在手机宽的小票上只会连成
+          这里刻意不给每一天标数字：31 个数字在手机宽的小票上只会连成
           一片噪声，而它要回答的问题只是「钱集中在上半月还是下半月」。
           形状能回答，数字反而挡路。
         -->
@@ -537,7 +537,7 @@ function signedPercent(value: number): string {
         </div>
       </ReceiptPaper>
 
-      <!-- ── 星期分布 ─────────────────────────────────────────────── -->
+      <!-- 星期分布-->
       <ReceiptPaper>
         <ReceiptHead
           title="星期分布"

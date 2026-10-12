@@ -11,9 +11,9 @@
  * 支出一行行都是负的，日计也是负的，加起来正好对上。
  * 这不是排版偏好，是这张票能被读懂的唯一理由。
  *
- * 一个实现上的坑，曾经真的踩过：日计**必须**是 computed，
- * 不能写成 `const dayExpense = props.group.expenseCents`。
- * 父组件用 `v-for` + `:key="group.date"` 渲染它，同一天的分组实例是被复用
+ * 一个实现上的坑，曾经真的踩过：日计必须是 computed，
+ * 不能写成 const dayExpense = props.group.expenseCents。
+ * 父组件用 v-for + :key="group.date" 渲染它，同一天的分组实例是被复用
  * 而不是重建的 —— props 一旦解构成常量，它就停在首次渲染的值上，
  * 界面不报错、不空白，只是安静地显示一个旧数字。
  */
@@ -77,7 +77,7 @@ const dayIncome = computed(() => props.group.incomeCents)
 
     <div class="px-5">
       <!--
-        被分页截断的那一天**不画**日计：那是一个不完整的全天合计，
+        被分页截断的那一天不画日计：那是一个不完整的全天合计，
         把它画成「已结清」等于让纸说谎 —— 而一张会说谎的小票比一张没打完的小票更糟。
       -->
       <template v-if="!group.partial">

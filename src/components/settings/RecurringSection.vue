@@ -62,7 +62,7 @@ function afterChange(): void {
 /**
  * 停用与启用走同一个接口。
  *
- * ★ 必须有 try/catch：这个按钮是**乐观**的（点完才去请求），
+ * 必须有 try/catch：这个按钮是乐观的（点完才去请求），
  *   而失败时如果只抛出去，列表不会刷新、用户看不到任何变化 ——
  *   他会以为自己点漏了，然后反复点。同类操作（BudgetSheet / RecurringSheet）
  *   都有 toast，只有这里是漏的。

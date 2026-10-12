@@ -2,7 +2,7 @@
  * 数据访问层。
  *
  * 把「界面要什么」和「接口在哪」分开：视图里只写
- * `const { data } = useResource(() => queries.summary(month.value))`，
+ * const { data } = useResource(() => queries.summary(month.value))，
  * 不再出现字符串拼 query 的代码。fetch 路径集中在这里，改接口时只改一处。
  */
 import { api } from '@/lib/api'
@@ -64,7 +64,7 @@ function clean(input: object): Record<string, unknown> {
 /**
  * 周期规则的输入。
  *
- * `startsOn` 与 `frequency` 是必填的，而「几号 / 星期几」不做成可选字段的联合
+ * startsOn 与 frequency 是必填的，而「几号 / 星期几」不做成可选字段的联合
  * —— 那会让「每月」这条分支在类型上也可能缺 dayOfMonth，
  * 而服务端会拒绝它。放在同一个形状里、由界面保证填对，比在类型上分叉更简单。
  */

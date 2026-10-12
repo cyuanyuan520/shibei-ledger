@@ -6,11 +6,11 @@ export { default as Button } from './Button.vue'
  * 按钮变体。
  *
  * 遵循 shadcn-vue 的约定（变体定义在 index.ts），这样用
- * `scripts/fetch-shadcn.mjs` 追加组件时不会与既有结构冲突。
+ * scripts/fetch-shadcn.mjs 追加组件时不会与既有结构冲突。
  *
  * ── 在只有黑白的体系里怎么表达层级 ──
  *
- * 颜色被拿掉之后，剩下的对比手段只有三种：**填充、描边、字重**。
+ * 颜色被拿掉之后，剩下的对比手段只有三种：填充、描边、字重。
  * 于是层级不再是「不同颜色」，而是「从实心到空心的一道刻度」：
  *
  *   default      实心黑 + 白字  ← 最强。整屏只有主操作用它

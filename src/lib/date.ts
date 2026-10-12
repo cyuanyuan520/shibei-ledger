@@ -4,7 +4,7 @@
  *
  * 纯日期的数学一律交给 @internationalized/date 的 CalendarDate ——
  * 它没有时区、没有「时刻」的概念，正好是记账需要的语义。
- * `new Date('2026-08-14')` 会按 UTC 解释纯日期串，在 UTC-5 的机器上
+ * new Date('2026-08-14') 会按 UTC 解释纯日期串，在 UTC-5 的机器上
  * 会变成 13 日，而这类错误只在跨时区部署时才暴露。
  */
 import { getLocalTimeZone, parseDate, today, type CalendarDate } from '@internationalized/date'
@@ -42,7 +42,7 @@ export function monthPeriodLabel(month: string): string {
   return `${year} 年 ${monthName(Number(part))}`
 }
 
-/** 票脚上的编号：`2026-10` → `202610`（去横杠、不补前导零）。 */
+/** 票脚上的编号：2026-10 → 202610（去横杠、不补前导零）。 */
 export function receiptCode(month: string): string {
   return month.replace('-', '')
 }
@@ -77,11 +77,11 @@ export function toDateKey(date: Date): string {
 /**
  * 某年某月有几天。
  *
- * 用「下个月的第 0 天」这个写法而不是闰年判断：`Date` 自己知道每月的天数，
+ * 用「下个月的第 0 天」这个写法而不是闰年判断：Date 自己知道每月的天数，
  * 而平闰年的规则（4 年一闰、百年不闰、四百年再闰）自己写一遍就是又一处
  * 可能错、且只在 2100 年才露面的地方。
  *
- * `Date.UTC` 而不是 `new Date` —— 后者的月份溢出行为会受本地时区影响。
+ * Date.UTC 而不是 new Date —— 后者的月份溢出行为会受本地时区影响。
  */
 export function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate()
@@ -101,7 +101,7 @@ export function monthKeyLabel(monthKey: string): string {
 /**
  * 把 'YYYY-MM-DD' 解析成日历对象。
  *
- * 不用 `new Date('2026-08-14')`：那条路径按 **UTC** 解释纯日期串，
+ * 不用 new Date('2026-08-14')：那条路径按 UTC 解释纯日期串，
  * 在 UTC+8 会变成 8 月 14 日早上 8 点（还好），但在 UTC-5 会变成 13 日。
  * 日历控件要的是「哪一天」这个纯概念，不是某个时刻。
  */
@@ -158,7 +158,7 @@ export function shortDateKey(key: string, reference: Date = new Date()): string 
 /**
  * 把「年月日」装回一个 Date，只为了取它的星期几。
  *
- * 逐级 set 而不是 `new Date(y, m - 1, d)`：后者在 1 月 31 日调
+ * 逐级 set 而不是 new Date(y, m - 1, d)：后者在 1 月 31 日调
  * setMonth(1)（2 月）时会溢出到 3 月 2 日 —— 那是个真实的坑，
  * 而这里只需要一个与参考日同年同月同日的日期。
  */

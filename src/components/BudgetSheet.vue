@@ -122,7 +122,7 @@ async function remove(): Promise<void> {
       </SheetHeader>
 
       <div class="space-y-5 px-4 pt-2 pb-6">
-        <!-- ── 限额 ─────────────────────────────────────────────── -->
+        <!-- 限额-->
         <div>
           <label class="receipt-label" for="budget-amount">每月不超过</label>
           <div class="mt-2 flex items-baseline gap-2 border-b-2 border-ink pb-2">
@@ -140,7 +140,7 @@ async function remove(): Promise<void> {
           </p>
         </div>
 
-        <!-- ── 范围 ─────────────────────────────────────────────── -->
+        <!-- 范围-->
         <div>
           <span class="receipt-label">范围</span>
 

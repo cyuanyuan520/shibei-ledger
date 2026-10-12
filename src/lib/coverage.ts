@@ -17,7 +17,7 @@ export interface CoverageDay extends StreakDay {
 /**
  * 周一为一周之首。
  *
- * JS 的 `getUTCDay()` 是 0=周日，中文日历从「一」开始。
+ * JS 的 getUTCDay() 是 0=周日，中文日历从「一」开始。
  * 漏掉这个换算的话整月格子向右偏一天，而每格仍标着正确的日期。
  */
 export function leadingBlanks(yearPart: number, monthPart: number): number {
@@ -26,9 +26,9 @@ export function leadingBlanks(yearPart: number, monthPart: number): number {
 }
 
 /**
- * @param month         `YYYY-MM`
- * @param recordedDates 当月有记账的那些日期（`YYYY-MM-DD`），可以含当月之外的
- * @param todayKey      今天（`YYYY-MM-DD`）
+ * @param month         YYYY-MM
+ * @param recordedDates 当月有记账的那些日期（YYYY-MM-DD），可以含当月之外的
+ * @param todayKey      今天（YYYY-MM-DD）
  */
 export function buildCoverage(
   month: string,
@@ -56,7 +56,7 @@ export function buildCoverage(
 }
 
 /**
- * 铺平成 7 列的格子数组：第 1 天之前的位置用 `null` 占位，末尾也补满整周。
+ * 铺平成 7 列的格子数组：第 1 天之前的位置用 null 占位，末尾也补满整周。
  *
  * 不在模板里用 grid-column span 做偏移：那会让「每格都是一个按钮」
  * 这件事变得不整齐，而下一行的第 1 格又要重新对齐。
@@ -84,7 +84,7 @@ export interface RollSummaryInput {
 /**
  * 卷头条右侧：「10 天有记录 · 共 31 笔」。
  *
- * 截断时必须改口：`limit` 按日期倒序截断，所以「已加载到的天数」只是
+ * 截断时必须改口：limit 按日期倒序截断，所以「已加载到的天数」只是
  * 当月的一部分，而这句连同覆盖细条是用来回答「我漏记了哪几天」的 ——
  * 截断时它们会把窗口外的日子画成「没记」。
  * 所以截断时把「天数」改成「已加载」，并加一句说明。

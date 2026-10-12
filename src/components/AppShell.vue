@@ -17,7 +17,7 @@ import TxnSheet from '@/components/TxnSheet.vue'
   <!--
    * 不在这里画台面色。
    *
-   * ★ 这一行原本是 `bg-counter`，而它把 `body::before` 上的环境层
+   * 这一行原本是 bg-counter，而它把 body::before 上的环境层
    *   完全盖住了 —— 计算样式全部正确（三层渐变、尺寸、层级都对），
    *   但屏幕上一片平灰。只有把截图放大到 4 倍量像素才能发现：
    *   一个不透明的背景会把它下面所有的东西都变成没发生过。
@@ -31,8 +31,8 @@ import TxnSheet from '@/components/TxnSheet.vue'
     </main>
     <AppNav />
     <!--
-      挂在这里而不是三个视图里：`stale` 是每个 useResource 各自的，
-      而「现在屏幕上的数字是不是旧的」是**整页**的属性。
+      挂在这里而不是三个视图里：stale 是每个 useResource 各自的，
+      而「现在屏幕上的数字是不是旧的」是整页的属性。
       各视图各画一条就是三处会漂的实现（本项目已经因为这种结构挨过两次）。
     -->
     <StaleHint />

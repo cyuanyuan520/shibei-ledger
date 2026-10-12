@@ -2,7 +2,7 @@
 /**
  * 设置 —— 一叠小票。
  *
- * 与「一天一张票」是同一条规则：**一段独立的东西就是一张独立的纸**。
+ * 与「一天一张票」是同一条规则：一段独立的东西就是一张独立的纸。
  * 账户、分类、运行状态、这台设备、关于，各是一张票，票与票之间露出台面色。
  *
  * 控件（「添加」「编辑」）与页面抬头放在灰台面上，不放在票里 ——
@@ -53,7 +53,7 @@ const healthError = ref<string | null>(null)
 const healthLoading = ref(true)
 const loggingOut = ref(false)
 
-// ── 账户 ────────────────────────────────────────────────────────────────────
+// 账户
 
 const accountSheetOpen = ref(false)
 const editingAccount = ref<AccountDto | null>(null)
@@ -63,7 +63,7 @@ function openAccount(account: AccountDto | null): void {
   accountSheetOpen.value = true
 }
 
-// ── 分类 ────────────────────────────────────────────────────────────────────
+// 分类
 
 const categoryKind = ref<'expense' | 'income'>('expense')
 const categorySheetOpen = ref(false)
@@ -91,7 +91,7 @@ function openCategory(category: CategoryDto | null, parent: CategoryNodeDto | nu
 /**
  * 从树上按 id 找到完整的分类记录（树上的一级缺少 archived 等字段）。
  *
- * 拿不到就直接不打开面板。反过来的话，`openCategory(null, null)` 会让面板
+ * 拿不到就直接不打开面板。反过来的话，openCategory(null, null) 会让面板
  * 渲染成「添加一级分类」—— 用户点的是「编辑」，却会提交出一个新分类。
  * 「找不到」被映射成「新建」这个 fallback 形状本身就是错的。
  */
@@ -104,7 +104,7 @@ function editCategory(id: string): void {
   openCategory(category, null)
 }
 
-// ── 运行状态 ────────────────────────────────────────────────────────────────
+// 运行状态
 
 onMounted(async () => {
   void ledger.ensure()

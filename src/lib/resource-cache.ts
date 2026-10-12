@@ -21,7 +21,7 @@ const PREFIX = 'shibei.cache.v1.'
 /**
  * 单个条目的大小上限。
  *
- * localStorage 通常只有 5MB，而且它是**同步**的 —— 写一个几 MB 的值
+ * localStorage 通常只有 5MB，而且它是同步的 —— 写一个几 MB 的值
  * 会阻塞主线程，那正好抵消掉缓存带来的好处。
  */
 const MAX_ENTRY_BYTES = 192 * 1024
@@ -60,7 +60,7 @@ function listKeys(store: Storage): string[] {
  * 读一条缓存。
  *
  * 坏数据一律当作「没有」，而不是抛错 —— 缓存的形状可能因为一次改版本、
- * 一次手工改动、或者别的代码用了同一个键而变。**它不值得让应用挂掉。**
+ * 一次手工改动、或者别的代码用了同一个键而变。它不值得让应用挂掉。
  */
 export function readCache<T>(key: string): T | null {
   const store = storage()
@@ -105,7 +105,7 @@ export function cachedAt(key: string): number | null {
 /**
  * 写一条缓存。
  *
- * 满了就丢最旧的那几条再试一次；还是不行就放弃 —— **写不进去不是错误**。
+ * 满了就丢最旧的那几条再试一次；还是不行就放弃 —— 写不进去不是错误。
  */
 export function writeCache(key: string, value: unknown): void {
   const store = storage()
@@ -159,7 +159,7 @@ function trimTo(store: Storage, max: number): void {
 }
 
 /**
- * 清空全部缓存。**登出时必须调用。**
+ * 清空全部缓存。登出时必须调用。
  *
  * 访问口令是长期有效的，同一台机器上换个人打开浏览器，
  * 不清缓存就会让他先看到上一个人的账目。

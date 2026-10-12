@@ -16,7 +16,7 @@ export interface Resource<T> {
   /** 首次加载尚未完成（用于区分「初次骨架」与「切页时的旧数据」） */
   initial: Ref<boolean>
   /**
-   * 当前显示的是**缓存里的旧数据**，新请求还在路上。
+   * 当前显示的是缓存里的旧数据，新请求还在路上。
    * 请求一到就把数据换掉、它归 false；请求失败则显示错误。
    */
   stale: Ref<boolean>
@@ -26,17 +26,17 @@ export interface Resource<T> {
 /**
  * 一个资源的缓存键。
  *
- * 用函数是因为键依赖于月份，而月份是会变的 —— fetcher 是**调用时才读**
- * `month.value`，一个静态字符串只能描述「一开始那个月」。
+ * 用函数是因为键依赖于月份，而月份是会变的 —— fetcher 是调用时才读
+ * month.value，一个静态字符串只能描述「一开始那个月」。
  *
- * 键里必须含**所有会改变响应内容的参数**（月份、limit、窗口长度）。
+ * 键里必须含所有会改变响应内容的参数（月份、limit、窗口长度）。
  * 少一个不报错，只会拿另一份数据冒充这一份。
  */
 export type CacheKey = string | (() => string)
 
 /**
  * 当前有多少个资源正显示着「来自缓存、还没被服务器确认」的数据。
- * 用 `Set` 而不是计数器：同一个实例反复置位不会重复计数。
+ * 用 Set 而不是计数器：同一个实例反复置位不会重复计数。
  */
 const staleIds = ref<ReadonlySet<symbol>>(new Set())
 export const staleCount: ComputedRef<number> = computed(() => staleIds.value.size)
@@ -86,10 +86,10 @@ export function useResource<T>(fetcher: () => Promise<T>, cacheKey?: CacheKey): 
   /*
    * 同步读一次缓存，把首帧直接填上。
    *
-   * 必须是**同步**的：只要 await 一次就会先渲染一帧空骨架。
+   * 必须是同步的：只要 await 一次就会先渲染一帧空骨架。
    * localStorage 是同步 API，它平时被抱怨的「阻塞主线程」在这里恰好是优点。
    *
-   * `initial` 同时置 false：缓存里有内容，就不该再画骨架。
+   * initial 同时置 false：缓存里有内容，就不该再画骨架。
    */
   const fillFromCache = (): void => {
     const key = resolveKey()
@@ -125,15 +125,15 @@ export function useResource<T>(fetcher: () => Promise<T>, cacheKey?: CacheKey): 
       if (current !== sequence) return
       error.value = err instanceof ApiError ? err.message : '数据加载失败，请稍后重试。'
       /*
-       * 失败时**不**退回缓存继续显示：缓存里是上一次的数字，
+       * 失败时不退回缓存继续显示：缓存里是上一次的数字，
        * 而用户读到的会是「现在的」。
        */
       setStale(false)
       /*
-       * 失败时**不**把 initial 置 false。它的语义是「还没有任何数据」，
+       * 失败时不把 initial 置 false。它的语义是「还没有任何数据」，
        * 而不是「请求已经结束」。
        *
-       * 于是视图里有一条硬要求：**错误分支必须排在使用 initial 的分支之前**。
+       * 于是视图里有一条硬要求：错误分支必须排在使用 initial 的分支之前。
        *
        *   v-if="error"          ← 必须最先
        *   v-else-if="initial"

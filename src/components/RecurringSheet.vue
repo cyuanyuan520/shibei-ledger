@@ -4,19 +4,19 @@
  *
  * ── 这个面板最重要的职责不是填表，是提前说清楚「保存后会发生什么」 ──
  *
- * 周期规则与其它数据不同：它一保存就会**倒着补出一批历史账目**。
+ * 周期规则与其它数据不同：它一保存就会倒着补出一批历史账目。
  * 「房租，每月 1 号」这条规则如果开始日期选了半年前，保存的那一刻
  * 账本里会凭空多出六笔房租。用户不会把这件事联系到自己刚才的操作上 ——
  * 他只会看到「账本变多了」。
  *
  * 所以两件事必须做：
- *   1. 开始日期默认是**今天**，而不是空着或某个月初
+ *   1. 开始日期默认是今天，而不是空着或某个月初
  *   2. 只要开始日期在过去，就在按钮上方用一行字说明会补出多少笔
  *
  * ── 「停用」与「删除」是两个动作，不是两个说法 ──
  *
  * 停用：以后不再自动生成，已经生成的账目保留
- * 删除：规则本身也不要了，已经生成的账目**仍然保留**
+ * 删除：规则本身也不要了，已经生成的账目仍然保留
  *
  * 两者都会保留历史，因为那些是真实发生过的钱。把它们合成一个「删除」
  * 会让用户以为会连带删掉历史账，从而不敢动 —— 于是规则永远留在那里。
@@ -109,7 +109,7 @@ watch(
       intervalCount.value = 1
       dayOfMonth.value = Number(toDateKey(new Date()).slice(8, 10))
       dayOfWeek.value = 1
-      // ★ 默认今天。默认成月初或留空都会让「一保存就补出一堆账」成为默认行为。
+      // 默认今天。默认成月初或留空都会让「一保存就补出一堆账」成为默认行为。
       startsOn.value = toDateKey(new Date())
       endsOn.value = null
       isActive.value = true
@@ -247,7 +247,7 @@ async function remove(): Promise<void> {
       </SheetHeader>
 
       <div class="space-y-5 px-4 pt-2 pb-6">
-        <!-- ── 类型 ─────────────────────────────────────────────── -->
+        <!-- 类型-->
         <div class="flex gap-2">
           <Button
             v-for="option in (['expense', 'income', 'transfer'] as const)"
@@ -260,7 +260,7 @@ async function remove(): Promise<void> {
           </Button>
         </div>
 
-        <!-- ── 金额 ─────────────────────────────────────────────── -->
+        <!-- 金额-->
         <div>
           <label class="receipt-label" for="rule-amount">每次金额</label>
           <div class="mt-2 flex items-baseline gap-2 border-b-2 border-ink pb-2">
@@ -275,7 +275,7 @@ async function remove(): Promise<void> {
           </div>
         </div>
 
-        <!-- ── 分类 / 账户 ──────────────────────────────────────── -->
+        <!-- 分类 / 账户-->
         <div class="divide-y divide-rule-soft border-y border-rule-soft">
           <button
             v-if="!isTransfer"
@@ -323,7 +323,7 @@ async function remove(): Promise<void> {
           </div>
         </div>
 
-        <!-- ── 频率 ─────────────────────────────────────────────── -->
+        <!-- 频率-->
         <div>
           <span class="receipt-label">重复</span>
 
@@ -402,7 +402,7 @@ async function remove(): Promise<void> {
           </div>
         </div>
 
-        <!-- ── 起止 ─────────────────────────────────────────────── -->
+        <!-- 起止-->
         <div class="divide-y divide-rule-soft border-y border-rule-soft">
           <div class="flex items-center justify-between gap-3 py-3">
             <span class="receipt-label">开始</span>

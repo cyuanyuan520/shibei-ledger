@@ -3,7 +3,7 @@
  * 「记一笔」—— 一张正在打印的小票。
  *
  * 面板从屏幕下沿推上来，上沿带锯齿撕边（样式在 main.css 的
- * `[data-slot='sheet-content'][data-side='bottom']::before`）。
+ * [data-slot='sheet-content'][data-side='bottom']::before）。
  * 它读起来应该像一张纸正从打印机里吐出来 —— 这是整套设计里
  * 「用形制代替装饰」最集中的一处：抽屉不需要圆角和投影来说明
  * 「我在你上面」，撕边本身就把这件事说完了。
@@ -25,7 +25,7 @@
  *
  * ── 字段为什么是「标签在上、值在下」 ──
  *
- * 原来的写法是「标签 值」同行，靠 `items-baseline` 对齐。
+ * 原来的写法是「标签 值」同行，靠 items-baseline 对齐。
  * 那是一个脆弱的结构：只要有一格里的值是个 flex 容器（比如带图标的日期），
  * 它的基线就变成第一个子项的基线，整格会被顶偏 —— 这个错真的发生过。
  *
@@ -119,13 +119,13 @@ function rememberAccountId(id: string): void {
   }
 }
 
-// ── 打开时初始化 ────────────────────────────────────────────────────────────
+// 打开时初始化
 
 watch(open, (isOpen) => {
   // 主面板关掉时，三个子面板必须一并关掉。
   //
   // 它们是与 Sheet 平级的兄弟节点而不是它的子节点（嵌套对话框的
-  // 焦点陷阱会把键盘导航夹死），所以它们**不会**随着主面板卸载。
+  // 焦点陷阱会把键盘导航夹死），所以它们不会随着主面板卸载。
   // 不清这个状态的后果是：用户打开过分类面板、又用下滑手势关掉了整个面板，
   // 下次点「记一笔」时分类面板会直接盖在后面，看起来像界面卡住了。
   if (!isOpen) {
@@ -172,9 +172,9 @@ watch(open, (isOpen) => {
 /**
  * 切换类型时对分类的处理。
  *
- * 只有一件事真的需要清：**支出与收入是两棵不同的分类树**。
+ * 只有一件事真的需要清：支出与收入是两棵不同的分类树。
  * 带着一个支出分类切到收入，提交时会被服务端的复合外键拒掉
- * （`(category_id, kind)` 必须落在同一个分类上），而用户看到的只是
+ * （(category_id, kind) 必须落在同一个分类上），而用户看到的只是
  * 一句「分类与类型不匹配」，根本不知道分类是什么时候被填进去的。
  *
  * 支出 ↔ 转账则不该清：两者共用「转出账户」这个概念，而转账提交时
@@ -188,7 +188,7 @@ watch(kind, (next, previous) => {
   }
 })
 
-// ── 金额 ────────────────────────────────────────────────────────────────────
+// 金额
 
 function onPadInput(value: string): void {
   if (value === '__clear__') {
@@ -209,7 +209,7 @@ const amountCents = computed(() => parseYuanToCents(amountInput.value) ?? 0)
 const amountDisplay = computed(() => (amountInput.value === '' ? '0.00' : amountInput.value))
 const amountEmpty = computed(() => amountInput.value === '' || amountCents.value === 0)
 
-// ── 分类显示 ────────────────────────────────────────────────────────────────
+// 分类显示
 
 const selectedCategory = computed(() =>
   categoryId.value === null ? null : (ledger.categoryById.get(categoryId.value) ?? null),
@@ -223,7 +223,7 @@ const categoryPath = computed(() => {
   return parent ? `${parent.name} › ${category.name}` : category.name
 })
 
-// ── 账户显示 ────────────────────────────────────────────────────────────────
+// 账户显示
 
 const accountName = computed(() =>
   accountId.value === null ? null : (ledger.accountById.get(accountId.value)?.name ?? null),
@@ -244,7 +244,7 @@ function onTransferInPicked(id: string): void {
   if (accountId.value === id) accountId.value = null
 }
 
-// ── 可提交性 ────────────────────────────────────────────────────────────────
+// 可提交性
 
 /**
  * 支出与收入必须选分类。
@@ -279,7 +279,7 @@ const blockedReason = computed(() => {
   return null
 })
 
-// ── 提交 ────────────────────────────────────────────────────────────────────
+// 提交
 
 async function save(): Promise<void> {
   if (!canSave.value || saving.value) return
@@ -380,7 +380,7 @@ async function remove(): Promise<void> {
         </p>
       </SheetHeader>
 
-      <!-- ── 分录行：事由在左，金额在右 ─────────────────────────────── -->
+      <!-- 分录行：事由在左，金额在右-->
       <div class="px-5 pt-1">
         <div class="flex items-baseline justify-between gap-4">
           <!-- 支出 / 收入：选分类 -->
@@ -437,15 +437,15 @@ async function remove(): Promise<void> {
         <!--
           备注只有一条下划线，没有边框 —— 它就是票面上金额旁边那半行小字。
 
-          ★ 这里原先有 `outline-none`，它把聚焦环静默地消掉了。
+          这里原先有 outline-none，它把聚焦环静默地消掉了。
 
           :focus-visible 的环写在 main.css 的 @layer base 里，而
-          `outline-none` 是 utilities 层的工具类 —— **层优先级高于选择器特异性**，
+          outline-none 是 utilities 层的工具类 —— 层优先级高于选择器特异性，
           所以全局那条规则被整条清掉，而不是被覆盖成另一种样式。
-          实测：聚焦前后那块区域 76744 个像素里变化 **0**。
+          实测：聚焦前后那块区域 76744 个像素里变化 0。
           （同一个坑在 [role='tabpanel'] 上已经踩过一次。）
 
-          ★ 另外它原先没有可访问名称，只有一个 placeholder ——
+          另外它原先没有可访问名称，只有一个 placeholder ——
           而 placeholder 不是标签：输入之后它就没了，屏幕阅读器也不一定念它。
         -->
         <input
@@ -459,7 +459,7 @@ async function remove(): Promise<void> {
         />
       </div>
 
-      <!-- ── 字段：标签在上、值在下 ──────────────────────────────────── -->
+      <!-- 字段：标签在上、值在下-->
       <div class="grid grid-cols-2 border-t border-rule-soft">
         <button
           type="button"
@@ -502,10 +502,10 @@ async function remove(): Promise<void> {
         </button>
       </div>
 
-      <!-- ── 收银机键盘 ────────────────────────────────────────────────── -->
+      <!-- 收银机键盘-->
       <NumberPad @input="onPadInput" />
 
-      <!-- ── 提交：黑块白字 ────────────────────────────────────────────── -->
+      <!-- 提交：黑块白字-->
       <div class="flex items-center gap-2 border-t border-ink px-5 py-3">
         <Button
           v-if="editing"
