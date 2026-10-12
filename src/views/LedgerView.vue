@@ -225,7 +225,7 @@ function showMore(): void {
   <div class="px-3 pt-4 pb-6">
     <!-- ── 台面：页面身份与控件 ──────────────────────────────────────── -->
     <header class="mb-3 flex items-center justify-between gap-3 px-2">
-      <h1 class="font-mono text-[0.9375rem] leading-none font-medium tracking-[0.2em] text-ink">
+      <h1 class="font-mono text-[0.9375rem] leading-none font-medium tracking-[0.06em] text-ink">
         流水
       </h1>
       <MonthSwitcher v-model="month" />

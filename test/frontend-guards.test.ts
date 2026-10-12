@@ -410,3 +410,40 @@ test('备注输入框自己决定焦点样式，不用全局那圈描边', () =>
     '备注框没有自己的焦点下划线，键盘用户看不出焦点在哪',
   )
 })
+
+test('各页的页标题用同一个尺度', () => {
+  /**
+   * 页面标题是四个页面共有的一个尺度。设置页曾经自己用了 1.75rem
+   * （28px），而其余三处是 0.9375rem（15px）—— 它成了全站最大的字，
+   * 而它只是一页的标题。
+   *
+   * 尺度统一写在 TITLE 里。改这一处等于改全部，不会再有某一页自己放大。
+   */
+  const TITLE = 'font-mono text-[0.9375rem] leading-none font-medium tracking-[0.06em] text-ink'
+  const files = readdirSync(path.join(SRC, 'views'))
+    .filter((f) => f.endsWith('.vue'))
+    .map((f) => path.join(SRC, 'views', f))
+
+  const offenders: string[] = []
+  let scanned = 0
+
+  for (const file of files) {
+    const lines = readFileSync(file, 'utf8').split('\n')
+    lines.forEach((line, i) => {
+      if (!line.includes('<h1')) return
+      scanned++
+      // 属性能换行，往下再看 3 行
+      const block = lines.slice(i, i + 4).join(' ')
+      if (!block.includes(TITLE)) {
+        offenders.push(`${path.relative(SRC, file)}:${i + 1}`)
+      }
+    })
+  }
+
+  assert.ok(scanned > 0, '一个页标题都没扫到，这条守卫在空转')
+  assert.deepEqual(
+    offenders,
+    [],
+    `这些页标题没有用统一的尺度：${offenders.join(', ')}`,
+  )
+})

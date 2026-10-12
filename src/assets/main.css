@@ -774,3 +774,11 @@
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
+
+/*
+ * 页标题的尺度。
+ * 概览、流水、统计、设置四页的标题都用这一组值：font-mono、
+ * text-[0.9375rem]、leading-none、font-medium、tracking-[0.06em]。
+ * test/frontend-guards.test.ts 里有一条守卫盯着它。
+ * 改尺度要改这一处说明，并且四个页面一起改。
+ */

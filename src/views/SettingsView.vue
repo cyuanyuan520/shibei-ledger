@@ -156,7 +156,7 @@ async function logout(): Promise<void> {
 <template>
   <div class="px-3 pt-4 pb-6">
     <header class="mb-3 px-2">
-      <h1 class="font-mono text-[1.75rem] leading-none font-medium tracking-[0.06em] text-ink">
+      <h1 class="font-mono text-[0.9375rem] leading-none font-medium tracking-[0.06em] text-ink">
         设置
       </h1>
     </header>

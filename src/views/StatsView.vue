@@ -218,7 +218,7 @@ function signedPercent(value: number): string {
   <div class="px-3 pt-4 pb-6">
     <header class="mb-3 px-2">
       <div class="flex items-center justify-between gap-3">
-        <h1 class="font-mono text-[0.9375rem] leading-none tracking-[0.06em] text-ink">统计</h1>
+        <h1 class="font-mono text-[0.9375rem] leading-none font-medium tracking-[0.06em] text-ink">统计</h1>
         <MonthSwitcher v-model="month" />
       </div>
 
