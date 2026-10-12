@@ -50,6 +50,149 @@ describe('PWA manifest 与视觉体系不能漂移', () => {
   })
 })
 
+/**
+ * 首屏那一段内联样式里的重复值。
+ *
+ * ★ 这一段是被漏掉的那一块。
+ *
+ * `8f40db5` 的提交信息里写着「加了首屏占位的守卫」，而实际守住的只有
+ * theme-color 一处 meta。把 `.boot` 里的值故意改坏再跑全部 142 项测试：
+ *
+ *   background: #e8e8e8 → #e0e0e0   全绿
+ *   --tooth-h: 5px → 8px             全绿
+ *   纸色 #fcfaf6 → #ffffff             全绿
+ *   （对照：改 manifest 的 theme_color → 2 条红）
+ *
+ * 而首屏是**用户见的第一个画面**，它的重复值又是最容易漂的一处
+ * （#EFEDE7 → #E8E8E8 已经漂过一次）。
+ */
+describe('首屏占位不能与主题漂移', () => {
+  const readBoot = () => {
+    const html = readFileSync(join(ROOT, 'index.html'), 'utf8')
+    const style = html.match(/<style>([\s\S]*?)<\/style>/)
+    if (!style) throw new Error('index.html 里找不到内联 style')
+    /*
+     * ★ 先剥掉注释再扫。
+     *
+     * 第一版没剥，于是扫到了我自己写的解释：「它原先写着 background: #e8e8e8」——
+     * **一段说明历史值为什么被删掉的注释，把这个测试弄红了。**
+     *
+     * 这和之前那次「朴素的字符串替换命中了引用同一段代码的注释」是同一个形状：
+     * 只要扫描器分不清「代码」与「关于代码的文字」，它就会把正确的东西报成错的。
+     */
+    return style[1]!.replace(/\/\*[\s\S]*?\*\//g, '')
+  }
+
+  /**
+   * ★ 这条断言的第一版是错的：我写成「首屏里的色值必须都等于 --paper」。
+   *
+   * 而首屏是一张票据：**它本来就要同时用纸色和墨色**（纸底 + 黑色标题）。
+   * 一个太窄的断言和太宽的断言一样会把对的东西说成错的 ——
+   * 太宽的那次在下面「墨与台面严格中性」里已经踩过一次。
+   *
+   * 真正要守的是：**首屏的色值必须全部来自令牌集**（不能自己发明一个近似值，
+   * 而那个正是它犯过的错：纸写成 #EFEDE7 的那个年代）。
+   */
+  it('首屏只用令牌色（纸与墨），不自己发明近似值', () => {
+    const boot = readBoot()
+    const css = readCss()
+    const allowed = new Set([cssColor(css, 'ink'), cssColor(css, 'paper')])
+    const used = [...boot.matchAll(/#[0-9a-fA-F]{6}/g)].map((m) => m[0].toLowerCase())
+
+    expect(used.length, '首屏里应当有颜色').toBeGreaterThan(0)
+    for (const hex of used) {
+      expect(allowed.has(hex), `首屏里的 ${hex} 既不是 --ink 也不是 --paper`).toBe(true)
+    }
+    expect(used, '首屏得真的画出纸来').toContain(cssColor(css, 'paper'))
+  })
+
+  it('首屏的齿尺寸 = main.css 的 --tooth-w / --tooth-h', () => {
+    const css = readCss()
+    const boot = readBoot()
+    const grab = (source: string, name: string) => {
+      const m = source.match(new RegExp(`--${name}:\\s*(\\d+px)`))
+      if (!m) throw new Error(`找不到 --${name}`)
+      return m[1]
+    }
+
+    expect(grab(boot, 'tooth-w')).toBe(grab(css, 'tooth-w'))
+    expect(grab(boot, 'tooth-h')).toBe(grab(css, 'tooth-h'))
+  })
+
+  /**
+   * ★ 首屏不能自己画底色。
+   *
+   * 它原先写 `background: #e8e8e8` —— 也就是台面的颜色，看起来「一致」。
+   * 但台面不是一种颜色，是**颜色加六层纹理**（点阵、颗粒、主光、暗角）。
+   * 一块平色盖在环境层上面，用户就会在「加载完了」那一瞬看到材质突变。
+   *
+   * 去掉之后它继承 body 的台面色与环境层 —— 首屏**就是**真正的台面，
+   * 不需要把六层再拄一份（拄一份就是又造出五处可能漂的值）。
+   */
+  it('首屏不自己画底色，而是继承 body', () => {
+    const boot = readBoot()
+    const block = boot.match(/\.boot\s*\{([^}]*)\}/)
+    expect(block, '找不到 .boot 规则').not.toBeNull()
+    expect(
+      block![1],
+      '.boot 不该声明 background —— 它会盖住 body::before 上的环境层',
+    ).not.toMatch(/background/)
+  })
+
+  /**
+   * ★ 不变式：--background 必须等于 --paper，不是 --counter。
+   *
+   * shadcn 的组件用 `bg-background` 表示「它们渲染在**哪张纸**上」，
+   * 所以这个值指向纸。曾经它是 --counter（那是一次真实的 P0：
+   * 所有组件的底色比票面深了一档，而 #E8E8E8 与 #FCFAF6 肉眼分不出）。
+   *
+   * 把 main.css 里这一行改成 --counter，142 项测试**全绿** —— 没有任何钉子。
+   */
+  it('--background 指向 --paper，不是 --counter', () => {
+    const css = readCss()
+    const value = css.match(/--background:\s*([^;]+);/)
+    expect(value, 'main.css 里找不到 --background').not.toBeNull()
+    expect(value![1]!.trim()).toBe('var(--paper)')
+  })
+})
+
+/**
+ * 图标。
+ *
+ * ★ 这是第五处「同一个概念两处实现」。
+ *
+ * 图标是应用的脸（主屏、标签页、安装弹窗），而它的色值写在三个地方：
+ * `scripts/gen-icons.mjs` 的 INK、`public/icon.svg`、`public/favicon.svg`。
+ * 实测它们全部停在视觉重做**之前**的值：
+ *
+ *   底  rgb(26,29,28) = #1A1D1C（而 --ink 是 #0A0A0A，而且 R≠G≠B）
+ *   主体 rgb(239,237,231) = #EFEDE7（正是注释里写明「已换成 #E8E8E8」的旧值）
+ *
+ * 而 gen-icons.mjs 的注释当时写着「与 --ink 一致」。
+ */
+describe('图标色值与主题一致', () => {
+  it('gen-icons.mjs 的 INK = --ink', () => {
+    const source = readFileSync(join(ROOT, 'scripts', 'gen-icons.mjs'), 'utf8')
+    const match = source.match(/const INK = '(#[0-9a-fA-F]{6})'/)
+    expect(match, 'gen-icons.mjs 里找不到 const INK').not.toBeNull()
+    expect(match![1]!.toLowerCase()).toBe(cssColor(readCss(), 'ink'))
+  })
+
+  it('icon.svg 与 favicon.svg 只用墨色或纸色', () => {
+    const css = readCss()
+    const allowed = new Set([cssColor(css, 'ink'), cssColor(css, 'paper')])
+
+    for (const file of ['icon.svg', 'favicon.svg']) {
+      const svg = readFileSync(join(ROOT, 'public', file), 'utf8')
+      const used = [...svg.matchAll(/#[0-9a-fA-F]{6}/g)].map((m) => m[0].toLowerCase())
+      expect(used.length, `${file} 里一个颜色也没有？`).toBeGreaterThan(0)
+      for (const hex of used) {
+        expect(allowed.has(hex), `${file} 里的 ${hex} 既不是 --ink 也不是 --paper`).toBe(true)
+      }
+    }
+  })
+})
+
 describe('颜色：墨与台面严格中性，纸允许微暖', () => {
   /**
    * 这两条不是审美偏好，是「热敏打印」这件事的物理后果。
