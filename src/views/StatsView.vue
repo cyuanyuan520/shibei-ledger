@@ -162,6 +162,50 @@ const leastDayLabel = computed(() => `本月日${side.value === 'expense' ? '支
  */
 const showLeastDay = computed(() => side.value === 'expense' && daysWithActivity.value >= 2)
 
+/** 当前口径的笔数。分类占比里每类都带笔数，加起来就是它。 */
+const sideCount = computed(() => shares.value.reduce((sum, item) => sum + item.count, 0))
+
+/** 平均单笔。没有笔数时为 null，不是 0 —— 零笔的「平均每笔」没有含义。 */
+const averagePerTxn = computed(() =>
+  sideCount.value === 0 ? null : Math.round(sideTotal.value / sideCount.value),
+)
+
+/** 储蓄率 = 结余 ÷ 收入。没有收入时无从谈起，返回 null。 */
+const savingRate = computed(() => {
+  const totals = stats.value?.totals
+  if (!totals || totals.incomeCents <= 0) return null
+  return totals.balanceCents / totals.incomeCents
+})
+
+const WEEKDAY_LABELS = ['一', '二', '三', '四', '五', '六', '日']
+
+/**
+ * 一周七天的合计，按周一到周日排。
+ *
+ * 'YYYY-MM-DD' 后面补 T00:00:00 是按本地时间解析。直接写
+ * new Date('2026-10-01') 会被当成 UTC 零点，东八区下整整早一天，
+ * 每一天的星期都会算错一格。
+ */
+const byWeekday = computed(() => {
+  const totals = [0, 0, 0, 0, 0, 0, 0]
+  for (const day of stats.value?.daily ?? []) {
+    totals[new Date(`${day.date}T00:00:00`).getDay()] += amountOf(day)
+  }
+  return [...totals.slice(1), totals[0]].map((amountCents, i) => ({
+    label: WEEKDAY_LABELS[i]!,
+    amountCents,
+  }))
+})
+
+const weekdayPeak = computed(() => Math.max(1, ...byWeekday.value.map((w) => w.amountCents)))
+
+const weekdayHasActivity = computed(() => byWeekday.value.some((w) => w.amountCents > 0))
+
+/** 星期分布里最高的那天。并列时取靠前的那个（周一在前）。 */
+const weekdayTop = computed(() =>
+  byWeekday.value.reduce((best, w) => (w.amountCents > best.amountCents ? w : best)),
+)
+
 const sideTotal = computed(() =>
   stats.value === null ? 0 : side.value === 'expense' ? stats.value.totals.expenseCents : stats.value.totals.incomeCents,
 )
@@ -216,26 +260,35 @@ function signedPercent(value: number): string {
 
 <template>
   <div class="px-3 pt-4 pb-6">
-    <header class="mb-3 px-2">
-      <div class="flex items-center justify-between gap-3">
-        <h1 class="font-mono text-[0.9375rem] leading-none font-medium tracking-[0.06em] text-ink">统计</h1>
-        <MonthSwitcher v-model="month" />
-      </div>
+    <!--
+      一行装下三样东西。页面名字由下面小票的抬头显示，所以这里只留一个
+      给读屏用的 h1；口径开关收成一个分段控件，跟月份选择器并排。
+      它只是切换视角，不是这一页的主角，原来两个 44px 的等宽按钮占掉了
+      首屏一大块。
+    -->
+    <header class="mb-3 flex items-center justify-between gap-3 px-2">
+      <h1 class="sr-only">统计</h1>
 
-      <!-- 口径开关。三个分析版块共用它，所以放在它们之上。 -->
-      <div class="mt-3 flex gap-2" role="tablist" aria-label="统计口径">
-        <Button
+      <div
+        class="flex rounded-[6px] border border-ink/25 p-0.5"
+        role="tablist"
+        aria-label="统计口径"
+      >
+        <button
           v-for="option in (['expense', 'income'] as const)"
           :key="option"
-          class="flex-1"
-          :variant="side === option ? 'default' : 'outline'"
+          type="button"
           role="tab"
           :aria-selected="side === option"
+          class="h-8 rounded-[4px] px-3 text-[0.75rem] leading-none transition-colors focus-visible:[outline-offset:-2px]"
+          :class="side === option ? 'bg-ink font-medium text-paper' : 'text-ink-soft'"
           @click="side = option"
         >
           {{ option === 'expense' ? '按支出' : '按收入' }}
-        </Button>
+        </button>
       </div>
+
+      <MonthSwitcher v-model="month" />
     </header>
 
     <!-- 错误态必须排在空态前面：「没拿到数据」与「没有数据」是两件事 -->
@@ -378,6 +431,14 @@ function signedPercent(value: number): string {
             <span class="text-ink-soft">日均支出</span>
             <span class="num text-ink">{{ formatYuan(stats.averageDailyExpenseCents) }}</span>
           </div>
+          <div v-if="averagePerTxn !== null" class="flex justify-between gap-3">
+            <span class="text-ink-soft">平均单笔</span>
+            <span class="num text-ink">{{ formatYuan(averagePerTxn) }}</span>
+          </div>
+          <div v-if="savingRate !== null" class="flex justify-between gap-3">
+            <span class="text-ink-soft">储蓄率</span>
+            <span class="num text-ink">{{ signedPercent(savingRate) }}</span>
+          </div>
           <template v-if="expenseComparison">
             <div class="flex justify-between gap-3">
               <span class="text-ink-soft">支出比上月</span>
@@ -461,6 +522,60 @@ function signedPercent(value: number): string {
             </span>
           </div>
         </div>
+      </ReceiptPaper>
+
+      <!-- ── 星期分布 ─────────────────────────────────────────────── -->
+      <ReceiptPaper>
+        <ReceiptHead
+          title="星期分布"
+          :subtitle="monthPeriodLabel(month)"
+          align="between"
+          :code="`${code}-W`"
+        />
+
+        <div class="mt-4">
+          <ReceiptRule variant="perf" />
+        </div>
+
+        <div
+          class="mt-5 flex h-16 items-end gap-1.5"
+          role="img"
+          :aria-label="`${monthPeriodLabel(month)}按星期统计的${side === 'expense' ? '支出' : '收入'}`"
+        >
+          <div
+            v-for="day in byWeekday"
+            :key="day.label"
+            class="flex min-h-[2px] flex-1 items-end"
+            :style="{ height: `max(2px, ${(day.amountCents / weekdayPeak) * 100}%)` }"
+          >
+            <div
+              class="w-full"
+              :class="day.amountCents > 0 ? 'bg-ink' : 'bg-rule-soft'"
+              :style="{ height: '100%' }"
+            />
+          </div>
+        </div>
+
+        <!-- 七个标签也按 flex-1 排，与上面七根柱子一一对齐 -->
+        <div class="mt-1.5 flex gap-1.5">
+          <span
+            v-for="day in byWeekday"
+            :key="day.label"
+            class="machine flex-1 text-center"
+            :class="day.amountCents > 0 ? 'text-ink' : ''"
+          >
+            {{ day.label }}
+          </span>
+        </div>
+
+        <div class="mt-4">
+          <ReceiptRule variant="perf" />
+        </div>
+
+        <p v-if="weekdayHasActivity" class="machine pt-3 leading-relaxed">
+          {{ side === 'expense' ? '花得最多的是周' : '收入最多的是周' }}{{ weekdayTop.label }}
+        </p>
+        <p v-else class="machine pt-3 leading-relaxed">本月没有{{ side === 'expense' ? '支出' : '收入' }}</p>
       </ReceiptPaper>
 
       <!--
