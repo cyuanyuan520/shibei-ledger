@@ -150,10 +150,14 @@ async function toggle(rule: RecurringRuleDto): Promise<void> {
           停用 / 启用做成行内的小字，而不是另起一排按钮。
           它不是这个列表的主要动作（主要动作是「点进去改规则」），
           而一个与主要动作同样显眼的开关会让用户误以为「启用中」是个需要处理的状态。
+
+          但这行小字只有 18px 高，够不到 24px 的触摸目标下限，而且它不在句子里，
+          用不上行内例外。用伪元素把可点区域上下各撑 6px、左右各 8px：
+          视觉一点没变，能点到的地方从 52×18 变成 68×30。
         -->
         <button
           type="button"
-          class="machine mt-1.5 underline decoration-rule decoration-1 underline-offset-2 disabled:no-underline"
+          class="machine relative mt-1.5 underline decoration-rule decoration-1 underline-offset-2 disabled:no-underline after:absolute after:-inset-x-2 after:-inset-y-1.5 after:content-['']"
           :disabled="toggling === rule.id"
           @click="toggle(rule)"
         >

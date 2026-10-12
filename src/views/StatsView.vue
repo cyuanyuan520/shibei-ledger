@@ -86,6 +86,14 @@ const stats = computed<StatsResponse | null>(() =>
   page.data.value !== null && page.data.value.month === month.value ? page.data.value.stats : null,
 )
 
+/**
+ * 看的是不是当前这个月。
+ *
+ * 「本月」这几个字在下面若干标签里出现过，而翻到历史月份时它们全是错的 ——
+ * 同一屏上抬头徽章已经写着「历史」，正文却还在说本月。
+ */
+const isCurrentMonth = computed(() => month.value === toMonthKey(new Date()))
+
 const code = computed(() => receiptCode(month.value))
 const isEmpty = computed(() => stats.value !== null && stats.value.totals.count === 0)
 
@@ -123,7 +131,8 @@ const daysWithActivity = computed(
  * 因为两个词本来就不一样。
  */
 const daysWithActivityLabel = computed(() =>
-  side.value === 'expense' ? '本月消费天数' : '本月收入天数',
+  (isCurrentMonth.value ? '本月' : '') +
+  (side.value === 'expense' ? '消费天数' : '收入天数'),
 )
 
 /** 最高的一天。并列时取最早的那天（先花掉的钱先说话）。 */
@@ -149,8 +158,12 @@ const leastDay = computed(() => {
 })
 
 /** 这两个标签与 peakDay / leastDay 用的是同一个口径判断，必须跟着 tab 走 */
-const peakDayLabel = computed(() => `本月日${side.value === 'expense' ? '支出' : '收入'}最多的一天`)
-const leastDayLabel = computed(() => `本月日${side.value === 'expense' ? '支出' : '收入'}最少的一天`)
+const peakDayLabel = computed(
+  () => `${isCurrentMonth.value ? '本月' : ''}日${side.value === 'expense' ? '支出' : '收入'}最多的一天`,
+)
+const leastDayLabel = computed(
+  () => `${isCurrentMonth.value ? '本月' : ''}日${side.value === 'expense' ? '支出' : '收入'}最少的一天`,
+)
 
 /**
  * 「最少」在两种情况下不显示：
@@ -327,7 +340,7 @@ function signedPercent(value: number): string {
         </p>
 
         <p v-else-if="shares.length === 0" class="machine py-8 text-center leading-relaxed">
-          本月没有{{ side === 'expense' ? '支出' : '收入' }}
+          这个月没有{{ side === 'expense' ? '支出' : '收入' }}
         </p>
 
         <ul v-else class="space-y-4 pt-4">
@@ -392,7 +405,7 @@ function signedPercent(value: number): string {
                   在这里再用一次，那个约定就不再成立 —— 而一个只在一个地方
                   成立的约定，下次改动时没人会记得。
                 -->
-                <span v-if="point.month === month" class="machine ml-1.5">本月</span>
+                <span v-if="point.month === month && isCurrentMonth" class="machine ml-1.5">本月</span>
               </span>
               <span
                 class="num text-[0.875rem] leading-tight"
@@ -424,10 +437,10 @@ function signedPercent(value: number): string {
 
         <div class="space-y-2 pt-3 text-[0.875rem]">
           <div class="flex justify-between gap-3">
-            <span class="text-ink-soft">本月笔数</span>
+            <span class="text-ink-soft">{{ isCurrentMonth ? '本月笔数' : '笔数' }}</span>
             <span class="num text-ink">{{ stats.totals.count }}</span>
           </div>
-          <div class="flex justify-between gap-3">
+          <div v-if="!isEmpty" class="flex justify-between gap-3">
             <span class="text-ink-soft">日均支出</span>
             <span class="num text-ink">{{ formatYuan(stats.averageDailyExpenseCents) }}</span>
           </div>
@@ -575,7 +588,7 @@ function signedPercent(value: number): string {
         <p v-if="weekdayHasActivity" class="machine pt-3 leading-relaxed">
           {{ side === 'expense' ? '花得最多的是周' : '收入最多的是周' }}{{ weekdayTop.label }}
         </p>
-        <p v-else class="machine pt-3 leading-relaxed">本月没有{{ side === 'expense' ? '支出' : '收入' }}</p>
+        <p v-else class="machine pt-3 leading-relaxed">这个月没有{{ side === 'expense' ? '支出' : '收入' }}</p>
       </ReceiptPaper>
 
       <!--

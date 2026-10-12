@@ -477,3 +477,46 @@ test('小票入场动画尊重减弱动效，且不超时间预算', () => {
     `入场动画 ${declared[1]}ms 超过了 200ms 的预算`,
   )
 })
+
+test('「本月」不能写死在描述所看月份的文案里', () => {
+  /**
+   * 用户能翻到任何一个历史月份，而「本月」这几个字在那些月份里全是错的。
+   * 曾经的样子是：抬头徽章已经正确写着「历史」，正文里却还是
+   * 「本月消费天数」「本月笔数」「本月共 0 笔」—— 同一屏自相矛盾。
+   *
+   * 规则：提到「本月」的那一行必须同时出现 isCurrentMonth，
+   * 也就是它必须是判断出来的，而不是写死的。
+   *
+   * MonthSwitcher 的「本月」是回到当月的按钮，不在这个规则里 ——
+   * 它整个组件就是为这件事存在的。
+   */
+  const files = [
+    ...readdirSync(path.join(SRC, 'views')).map((f) => path.join(SRC, 'views', f)),
+    ...readdirSync(path.join(SRC, 'components')).map((f) => path.join(SRC, 'components', f)),
+    ...readdirSync(path.join(SRC, 'components/settings')).map((f) => path.join(SRC, 'components/settings', f)),
+  ].filter((f) => f.endsWith('.vue') && !f.endsWith('MonthSwitcher.vue'))
+
+  const offenders: string[] = []
+  let scanned = 0
+
+  for (const file of files) {
+    const lines = readFileSync(file, 'utf8').split('\n')
+    lines.forEach((line, i) => {
+      const code = line.replace(/\/\/.*$/, '')
+      if (!code.includes('本月')) return
+      // 注释不算
+      if (/^\s*(\*|\/\*|<!--)/.test(code)) return
+      scanned++
+      if (!code.includes('isCurrentMonth')) {
+        offenders.push(`${path.relative(SRC, file)}:${i + 1}  ${code.trim().slice(0, 50)}`)
+      }
+    })
+  }
+
+  assert.ok(scanned > 0, '一处「本月」都没扫到，这条守卫在空转')
+  assert.deepEqual(
+    offenders,
+    [],
+    `这些地方把「本月」写死了，翻到历史月份时会是错的：\n  ${offenders.join('\n  ')}`,
+  )
+})

@@ -95,13 +95,23 @@ const code = computed(() => `月结单 NO.${receiptCode(month.value)}`)
 
 const averageLabel = computed(() => {
   const cents = summary.value?.averageDailyExpenseCents
-  return cents === undefined ? null : formatYuan(cents)
+  if (cents === undefined) return null
+  // 一笔都没有时它没有分母，「日均支出 0.00」会被读成一个算出来的结果
+  if (summary.value?.totals.count === 0) return null
+  return formatYuan(cents)
 })
+
+/** 零不加号：「−0.00」与「+0.00」都是零，而负零看起来像算错了。 */
+function signedYuan(cents: number, sign: string): string {
+  return (cents === 0 ? '' : sign) + formatYuan(cents)
+}
 
 /** 页脚的机器信息行 */
 const footLines = computed(() => {
   if (totals.value === null) return []
-  const lines = [`本月共 ${totals.value.count} 笔`]
+  const lines = [
+    isCurrentMonth.value ? `本月共 ${totals.value.count} 笔` : `共 ${totals.value.count} 笔`,
+  ]
   if (averageLabel.value !== null) lines.push(`日均支出 ${averageLabel.value}`)
   return lines
 })
@@ -155,7 +165,7 @@ onMounted(() => {
         <div class="py-3">
           <Skeleton class="h-7 w-full" />
         </div>
-        <span class="sr-only">正在打印本月账单</span>
+        <span class="sr-only">正在打印这张账单</span>
       </template>
 
       <div v-else-if="page.error.value" class="py-5">
@@ -168,12 +178,12 @@ onMounted(() => {
         <div class="py-3">
           <div class="flex items-baseline justify-between gap-3">
             <span class="text-[0.9375rem]">支出</span>
-            <span class="num text-[0.9375rem]">{{ '\u2212' + formatYuan(totals.expenseCents) }}</span>
+            <span class="num text-[0.9375rem]">{{ signedYuan(totals.expenseCents, '\u2212') }}</span>
           </div>
           <div class="mt-2 flex items-baseline justify-between gap-3">
             <span class="text-[0.9375rem]">收入</span>
             <span class="num text-[0.9375rem] font-medium">
-              {{ '+' + formatYuan(totals.incomeCents) }}
+              {{ signedYuan(totals.incomeCents, '+') }}
             </span>
           </div>
         </div>

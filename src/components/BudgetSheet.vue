@@ -136,7 +136,7 @@ async function remove(): Promise<void> {
             />
           </div>
           <p v-if="budget" class="machine mt-2 leading-relaxed">
-            本月已经花掉 {{ formatYuan(budget.spentCents) }}
+            已经花掉 {{ formatYuan(budget.spentCents) }}
           </p>
         </div>
 

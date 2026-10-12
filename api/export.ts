@@ -88,37 +88,46 @@ export default route({
       return
     }
 
-    json(res, 200, {
-      _meta: {
-        app: '拾贝记账',
-        version: EXPORT_VERSION,
-        exportedAt: stamp,
-        range,
-        // 单位必须写进文件本身。少这一句，一个月后打开这个文件的人
-        // （包括自己）看到 `1820` 无法判断它是 ¥1820 还是 ¥18.20。
-        amountUnit: 'cent',
-        amountUnitNote: '所有金额字段的单位是「分」，整数。1820 表示 ¥18.20。',
-        dateFormat: 'YYYY-MM-DD',
-        note: 'transactions 按日期倒序。budgets 的 period_day 已归一为当月 1 号。',
-      },
-      accounts,
-      categories,
-      budgets,
-      recurringRules,
-      transactions: transactions.map((row) => ({
-        id: row.id,
-        kind: row.kind,
-        amountCents: toCents(row.amount_cents),
-        occurredOn: row.occurred_on,
-        note: row.note,
-        category: row.category_name,
-        parentCategory: row.parent_category_name,
-        account: row.account_name,
-        toAccount: row.to_account_name,
-        recurringRuleId: row.recurring_rule_id,
-        createdAt: row.created_at,
-      })),
-    })
+    sendFile(
+      res,
+      JSON.stringify(
+        {
+          _meta: {
+            app: '拾贝记账',
+            version: EXPORT_VERSION,
+            exportedAt: stamp,
+            range,
+            // 单位必须写进文件本身。少这一句，一个月后打开这个文件的人
+            // （包括自己）看到 `1820` 无法判断它是 ¥1820 还是 ¥18.20。
+            amountUnit: 'cent',
+            amountUnitNote: '所有金额字段的单位是「分」，整数。1820 表示 ¥18.20。',
+            dateFormat: 'YYYY-MM-DD',
+            note: 'transactions 按日期倒序。budgets 的 period_day 已归一为当月 1 号。',
+          },
+          accounts,
+          categories,
+          budgets,
+          recurringRules,
+          transactions: transactions.map((row) => ({
+            id: row.id,
+            kind: row.kind,
+            amountCents: toCents(row.amount_cents),
+            occurredOn: row.occurred_on,
+            note: row.note,
+            category: row.category_name,
+            parentCategory: row.parent_category_name,
+            account: row.account_name,
+            toAccount: row.to_account_name,
+            recurringRuleId: row.recurring_rule_id,
+            createdAt: row.created_at,
+          })),
+        },
+        null,
+        2,
+      ),
+      'application/json; charset=utf-8',
+      `shibei-ledger-${stamp.slice(0, 10)}.json`,
+    )
   },
 })
 
