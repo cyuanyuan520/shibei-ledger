@@ -359,30 +359,19 @@ function showMore(): void {
           <div class="flex items-center justify-between pt-0.5">
             <span class="machine">1 日</span>
 
-              <!--
-                ★ 箭头只在台面上，不跟着纸走。
-
-                展开后它曾经落到索引纸的下面（理由：「控件的动作方向要和
-                内容展开的方向一致」）。那条规矩没错，但它的代价量出来是
-                76px 的空白 —— 20 + 32 + 24，两张纸之间夹着一个按钮的高度。
-
-                而台面这一行**本来就在索引纸的正上方**：控件与它的内容相邻，
-                方向也仍是「上方的控件、下方的内容」，和收起时完全一致。
-                既能翻身，也没占地方。
-              -->
+              <!-- 收起状态下箭头在这行里。展开后它跟着纸走到下面 ——
+                   控件的动作方向必须和内容展开的方向一致，
+                   否则点了之后消失的东西在箭头的另一侧。
+                   它多出来的高度用负边距吃掉了，见下面那张纸的末尾。 -->
               <button
+                v-if="!calendarOpen"
                 type="button"
                 class="my-0.5 flex h-8 w-8 items-center justify-center text-ink-soft"
                 :aria-expanded="calendarOpen"
-                :aria-label="`当月共 ${streaks.recorded} 天有记账，${calendarOpen ? '收起日历' : '展开日历'}`"
+                :aria-label="`当月共 ${streaks.recorded} 天有记账，展开日历`"
                 @click="toggleCalendar"
               >
-                <ChevronDown
-                  :size="16"
-                  :stroke-width="2"
-                  :class="calendarOpen ? 'rotate-180' : ''"
-                  aria-hidden="true"
-                />
+                <ChevronDown :size="16" :stroke-width="2" aria-hidden="true" />
               </button>
             <span class="machine">{{ coverage.length }} 日</span>
           </div>
@@ -524,13 +513,40 @@ function showMore(): void {
       </ReceiptPaper>
 
       <!--
-        收起箭头留在台面上，不进纸：纸是记录，控件是机器。
-        （它展开后落到纸的下面，是因为控件的动作方向要和内容展开的方向一致。）
+        收起箭头留在台面上、不进纸：纸是记录，控件是机器。
+
+        ★ 它展开后落到索引纸的下面 —— 控件的动作方向必须和内容展开的方向
+          一致，否则点了之后消失的东西在箭头的另一侧。
+
+        ★ 但它**不能再多占高度**。上一版这里是 mt-5 + 32px + mt-6 = 76px，
+          于是我把箭头搬到上面去省空间 —— 省对了数字，改坏了方向。
+
+          现在：箭头块的上下边距各 4px，而下面那叠日票在展开时不再重复
+          加一次 mt-6。总间距 = 4 + 32 + 4 = **40px**，
+          和索引内部那道 40px 的节奏同一个数。
       -->
+      <div v-if="calendarOpen" class="my-1 flex justify-center">
+        <button
+          type="button"
+          class="flex h-8 w-8 items-center justify-center text-ink-soft"
+          aria-expanded="true"
+          aria-label="收起日历"
+          @click="toggleCalendar"
+        >
+          <ChevronDown :size="16" :stroke-width="2" class="rotate-180" aria-hidden="true" />
+        </button>
+      </div>
 
       <!-- 一天一张票。票与票之间的间距必须大于两侧齿高之和（2×5px），
-           否则相邻两张票的齿会叠在一起。 -->
-      <div v-if="current.list.totalCount > 0" class="mt-6 space-y-6">
+           否则相邻两张票的齿会叠在一起。
+
+           展开索引时上边距归零：间距由上面那个箭头块提供，
+           两处都加就是两段空白相加。 -->
+      <div
+        v-if="current.list.totalCount > 0"
+        class="space-y-6"
+        :class="calendarOpen ? 'mt-0' : 'mt-6'"
+      >
         <DayReceipt
           v-for="group in current.list.days"
           :key="group.date"
