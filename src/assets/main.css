@@ -260,9 +260,34 @@
     border-color: var(--border);
   }
 
+  /*
+    ★ canvas 的颜色 = 底部导航的颜色，而**不是**台面色。
+
+    iPhone 底部那 34px（Home Indicator 区）web 内容**画不进去**。
+    那不是 position: fixed 不行 —— 是 WebKit 在系统层拦截了那块区域，
+    并用 `html` / `body` 的背景色去填它。有人试过七种 CSS 方案
+    （100dvh / 固定定位遮罩 / 负 bottom / transform 位移 / 改 overflow……）
+    全部失败，因为那块像素根本不由我们的元素决定。
+
+    所以唯一的解法是**让两边的颜色一样**，那条带就看不见了。
+
+      底部导航   --ink      #0A0A0A
+      我们这条带 --counter  #E8E8E8   ← 浅色带就是这么露出来的
+
+    关键细节：`html` 有背景之后，`body` 的背景就不再传播到 canvas 了，
+    于是两者可以分开 —— canvas（含底部那条带）是墨色，
+    而 body 自己那块仍是台面色。视觉上半点没变，除了那条带。
+
+    代价：如果 iOS 也用 canvas 色去填**顶部**状态栏，那里会变成黑的。
+    按 Apple 的文档，`apple-mobile-web-app-status-bar-style: default`
+    下顶部是不透明的、由 `theme-color` 上色，所以不该受影响 ——
+    但这一条我无法在模拟器里验证（那正是本轮踩过的坑），
+    需要拿真机看一眼顶部。
+  */
   html {
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
+    background-color: var(--ink);
   }
 
   body {
