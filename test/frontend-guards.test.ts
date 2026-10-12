@@ -304,3 +304,45 @@ test('底部导航的当前页状态不能挂在 exact-active-class 上', () => 
   )
   assert.ok(code.includes('<template>'), '剥注释剥过头了，连模板都删掉了')
 })
+
+test('读 ledger 数据的视图必须自己调用 ensure()', () => {
+  /**
+   * ledger store 是单例，账户与分类由 ensure() 惰性加载。
+   * 一个视图如果直接读 netWorthCents / accounts / tree 而不调用它，
+   * 数据就一直是初值 —— 单独打开这一页永远不对，而先去过设置页
+   * 或打开过记一笔再回来又是好的，换个入口就复现不了。
+   *
+   * 概览页的「全部账户净资产」就是这样长期不显示的。
+   *
+   * revision 不在其列：它是 store 内部的计数器，初值就是有效值。
+   */
+  const NEEDS = /ledger\.(netWorthCents|accounts|tree|categories)\b/
+  // 只看 views。组件（各类 sheet、选择器）总是从已经 ensure() 过的页面里
+  // 打开，要求它们各自再调一次是多余的，而且会把正确的设计报成违规。
+  const files = readdirSync(path.join(SRC, 'views'))
+    .filter((f) => f.endsWith('.vue'))
+    .map((f) => path.join(SRC, 'views', f))
+
+  const offenders: string[] = []
+  let scanned = 0
+
+  for (const file of files) {
+    const raw = readFileSync(file, 'utf8')
+    const code = raw
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/^\s*\/\/.*$/gm, '')
+    if (!code.includes('useLedgerStore()')) continue
+    scanned++
+    if (NEEDS.test(code) && !code.includes('ledger.ensure(')) {
+      offenders.push(path.relative(SRC, file))
+    }
+  }
+
+  assert.ok(scanned > 0, '一个视图都没扫到，这条守卫在空转')
+  assert.deepEqual(
+    offenders,
+    [],
+    `这些文件读了 ledger 的数据却没调用 ensure()，数据会停在初值：${offenders.join(', ')}`,
+  )
+})

@@ -20,7 +20,7 @@
  * 结余用黑底白字。收据打印机只有黑白两色，反白是它能做到的最强对比，
  * 所以它必须留给唯一一个最重要的数。用第二次就不再是重点了。
  */
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import ReceiptFoot from '@/components/receipt/ReceiptFoot.vue'
 import ReceiptHead from '@/components/receipt/ReceiptHead.vue'
 import ReceiptLine from '@/components/receipt/ReceiptLine.vue'
@@ -112,6 +112,15 @@ function reload(): void {
 
 watch(month, reload, { immediate: true })
 watch(() => ledger.revision, reload)
+
+/**
+ * 净资产取自账户接口，只有 ledger.ensure() 会去取。
+ * 不在这里调用，本页单看永远是 0，那一行就不显示；
+ * 而先去过设置页或打开过记一笔再回来又是好的，换个入口就复现不了。
+ */
+onMounted(() => {
+  void ledger.ensure()
+})
 </script>
 
 <template>
@@ -215,8 +224,16 @@ watch(() => ledger.revision, reload)
           </button>
         </div>
 
-        <div class="pt-3">
-          <ReceiptRule variant="perf" />
+        <BudgetReceipt :month="month" :code="receiptCode(month)" />
+
+        <div
+          v-if="ledger.netWorthCents !== 0"
+          class="flex items-baseline justify-between pt-3"
+        >
+          <span class="machine">全部账户净资产</span>
+          <span class="num text-[0.8125rem] text-ink-soft">
+            {{ formatYuanWithSymbol(ledger.netWorthCents) }}
+          </span>
         </div>
       </template>
 
@@ -224,17 +241,5 @@ watch(() => ledger.revision, reload)
         <ReceiptFoot :code="receiptCode(month)" :lines="footLines" />
       </div>
     </ReceiptPaper>
-
-    <!-- 净资产放在票外：它是所有账户加总，不属于某一个月的账单。
-         塞进月结票里会让「这张票覆盖哪段时间」变得含糊。 -->
-    <!-- 预算进度。只在设过预算时出现（见组件头部的说明） -->
-    <BudgetReceipt :month="month" :code="receiptCode(month)" />
-
-    <div v-if="ledger.netWorthCents !== 0" class="mt-3 flex items-baseline justify-between px-2">
-      <span class="machine">全部账户净资产</span>
-      <span class="num text-[0.8125rem] text-ink-soft">
-        {{ formatYuanWithSymbol(ledger.netWorthCents) }}
-      </span>
-    </div>
   </div>
 </template>

@@ -29,7 +29,6 @@ import { formatYuan } from '@/lib/money'
 import { queries } from '@/lib/queries'
 import { useLedgerStore } from '@/stores/ledger'
 import InkBar from '@/components/receipt/InkBar.vue'
-import ReceiptHead from '@/components/receipt/ReceiptHead.vue'
 import ReceiptRule from '@/components/receipt/ReceiptRule.vue'
 
 const props = defineProps<{ month: string; code: string }>()
@@ -72,87 +71,86 @@ function percentValue(budget: BudgetDto): string {
 </script>
 
 <template>
-  <!-- 读不到就不画这张票。预算不是账本的主体，为它显示一个错误态会喧宾夺主 ——
-       而「概览页没有预算」与「预算读取失败」在这里的后果是一样的：
-       去设置页看一眼就知道了。 -->
-  <section v-if="hasAny && view" class="receipt">
-    <div class="receipt-paper tear" aria-hidden="true" />
-    <div class="receipt-body px-5 py-4">
-      <ReceiptHead title="预算" :subtitle="`${code.slice(0, 4)} 年 ${Number(code.slice(4, 6))} 月`" align="between" :code="`${code}-B`" />
+  <!-- 这一块挂在月结小票里面，不自带纸与撕边。
+       读不到就不画：预算不是账本的主体，为它显示一个错误态会喧宾夺主，
+       而「没有预算」与「预算读取失败」在这里的后果相同，去设置页看一眼就知道。 -->
+  <section v-if="hasAny && view">
+    <div class="pt-3">
+    <p class="receipt-label text-center">预算</p>
+    </div>
 
-      <div class="pt-4">
-        <ReceiptRule variant="perf" />
+    <div class="pt-3">
+    <ReceiptRule variant="perf" />
+    </div>
+
+    <!-- 总预算 -->
+    <div v-if="view.overall" class="pt-4">
+      <div class="flex items-baseline justify-between gap-3">
+        <span class="text-[0.9375rem] text-ink">整月总额</span>
+        <span class="num text-[0.9375rem] text-ink">
+          {{ formatYuan(view.overall.spentCents) }}
+          <span class="text-ink-faint">/ {{ formatYuan(view.overall.amountCents) }}</span>
+        </span>
       </div>
-
-      <!-- 总预算 -->
-      <div v-if="view.overall" class="pt-4">
-        <div class="flex items-baseline justify-between gap-3">
-          <span class="text-[0.9375rem] text-ink">整月总额</span>
-          <span class="num text-[0.9375rem] text-ink">
-            {{ formatYuan(view.overall.spentCents) }}
-            <span class="text-ink-faint">/ {{ formatYuan(view.overall.amountCents) }}</span>
-          </span>
-        </div>
-        <div class="mt-2 flex items-center gap-2">
-          <InkBar
-            class="flex-1"
-            :height="6"
-            :value="ratio(view.overall)"
-            :label="`整月预算已用 ${percentValue(view.overall)}`"
-          />
-          <span class="num w-11 shrink-0 text-right text-[0.75rem] leading-none text-ink-soft">
-            {{ percentValue(view.overall) }}
-          </span>
-        </div>
-        <p class="machine mt-1.5">
-          <template v-if="view.overall.remainingCents >= 0">
-            还可以花 {{ formatYuan(view.overall.remainingCents) }}
-          </template>
-          <template v-else>已超出 {{ formatYuan(-view.overall.remainingCents) }}</template>
-        </p>
+      <div class="mt-2 flex items-center gap-2">
+        <InkBar
+          class="flex-1"
+          :height="6"
+          :value="ratio(view.overall)"
+          :label="`整月预算已用 ${percentValue(view.overall)}`"
+        />
+        <span class="num w-11 shrink-0 text-right text-[0.75rem] leading-none text-ink-soft">
+          {{ percentValue(view.overall) }}
+        </span>
       </div>
-
-      <!-- 分类预算 -->
-      <template v-if="rows.length > 0">
-        <div class="pt-4">
-          <ReceiptRule variant="solid" />
-        </div>
-
-        <ul class="space-y-3.5 pt-4">
-          <li v-for="budget in rows" :key="budget.id">
-            <div class="flex items-baseline justify-between gap-3">
-              <span class="truncate text-[0.875rem] text-ink">{{ budget.categoryName }}</span>
-              <span class="num shrink-0 text-[0.875rem] text-ink">
-                {{ formatYuan(budget.spentCents) }}
-                <span class="text-ink-faint">/ {{ formatYuan(budget.amountCents) }}</span>
-              </span>
-            </div>
-            <div class="mt-1.5 flex items-center gap-2">
-              <InkBar
-                class="flex-1"
-                :height="4"
-                :value="ratio(budget)"
-                :label="`${budget.categoryName} 预算已用 ${percentValue(budget)}`"
-              />
-              <span class="num w-11 shrink-0 text-right text-[0.75rem] leading-none text-ink-soft">
-                {{ percentValue(budget) }}
-              </span>
-            </div>
-            <p v-if="budget.remainingCents < 0" class="machine mt-1">
-              已超出 {{ formatYuan(-budget.remainingCents) }}
-            </p>
-          </li>
-        </ul>
-      </template>
-
-      <div class="pt-4">
-        <ReceiptRule variant="perf" />
-      </div>
-
-      <p class="machine pt-3 leading-relaxed">
-        满幅 = 这个月设定的额度<br />
-        超出的部分进度条画不出来，看上面的数字
+      <p class="machine mt-1.5">
+        <template v-if="view.overall.remainingCents >= 0">
+          还可以花 {{ formatYuan(view.overall.remainingCents) }}
+        </template>
+        <template v-else>已超出 {{ formatYuan(-view.overall.remainingCents) }}</template>
       </p>
     </div>
+
+    <!-- 分类预算 -->
+    <template v-if="rows.length > 0">
+      <div class="pt-4">
+        <ReceiptRule variant="solid" />
+      </div>
+
+      <ul class="space-y-3.5 pt-4">
+        <li v-for="budget in rows" :key="budget.id">
+          <div class="flex items-baseline justify-between gap-3">
+            <span class="truncate text-[0.875rem] text-ink">{{ budget.categoryName }}</span>
+            <span class="num shrink-0 text-[0.875rem] text-ink">
+              {{ formatYuan(budget.spentCents) }}
+              <span class="text-ink-faint">/ {{ formatYuan(budget.amountCents) }}</span>
+            </span>
+          </div>
+          <div class="mt-1.5 flex items-center gap-2">
+            <InkBar
+              class="flex-1"
+              :height="4"
+              :value="ratio(budget)"
+              :label="`${budget.categoryName} 预算已用 ${percentValue(budget)}`"
+            />
+            <span class="num w-11 shrink-0 text-right text-[0.75rem] leading-none text-ink-soft">
+              {{ percentValue(budget) }}
+            </span>
+          </div>
+          <p v-if="budget.remainingCents < 0" class="machine mt-1">
+            已超出 {{ formatYuan(-budget.remainingCents) }}
+          </p>
+        </li>
+      </ul>
+    </template>
+
+    <div class="pt-4">
+      <ReceiptRule variant="perf" />
+    </div>
+
+    <p class="machine pt-3 leading-relaxed">
+      满幅 = 这个月设定的额度<br />
+      超出的部分进度条画不出来，看上面的数字
+    </p>
   </section>
 </template>
