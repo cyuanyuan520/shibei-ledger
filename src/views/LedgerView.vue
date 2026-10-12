@@ -401,15 +401,22 @@ function showMore(): void {
       <ReceiptPaper v-if="calendarOpen" class="mt-6">
         <div class="flex items-baseline justify-between gap-3">
           <!--
-            ★ 18px 不是随手选的。
+            ★ 12px，不是 18px。
 
-            点阵字体的设计尺寸是 12px（每字一格 12×12 的点阵），
-            只有在**整数倍**下才一格一格对得上屏幕像素。
-            2× 屏上 15px 就是 30 个设备像素 = 2.5 格，半个格子的笔画
-            会被摊到两个像素上 —— 看起来「有点糊」，而看不出哪里不对。
-            18px 是 3 格，正好。
+            日票的标题也是 18px，但它主要是**数字**（Plex Mono），
+            而这里是四个汉字 —— 同样 px 下汉字几乎撑满字面，数字不到一半，
+            所以两者虽然数值相同，读起来却不是一个量级。
+
+            点阵字体只有设计尺寸的**整数倍**可用：6× 放大下量过，
+            12px 每一笔都是同一格宽、绝对均匀，而 15px 的笔画粗细不齐
+            （2.5 格摊到像素上）。所以比 18 小的只有一个选择。
+
+            同是 12px 时靠字距把它和字段标签分开 ——
+            字距是唯一不会和点阵打架的属性（它只加空隙，不碰笔画）。
           -->
-          <p class="num text-[1.125rem] leading-none font-medium text-ink">记账索引</p>
+          <p class="num text-[0.75rem] leading-none font-medium tracking-[0.15em] text-ink">
+            记账索引
+          </p>
           <p class="machine leading-none text-ink-faint">{{ monthShortName(month) }}</p>
         </div>
 
@@ -431,7 +438,7 @@ function showMore(): void {
           三行 items-center 对齐日历整体，而不是从星期行开始往下数：
           后者会让统计看起来是日历的附注。
         -->
-        <div class="flex items-center justify-center gap-3 pt-3.5">
+        <div class="flex items-center justify-center gap-10 pt-3.5">
           <!--
             迷你月历。
 
