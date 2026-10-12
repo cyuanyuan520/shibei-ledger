@@ -221,7 +221,29 @@ async function main() {
   console.log('  ✓ 已登录')
 
   // ── 安全检查 ──────────────────────────────────────────────────────────
-  const before = await api('/api/transactions?limit=1000')
+  /*
+   * ★ 一定要带全史区间。
+   *
+   * 这个探测原先写的是 `/api/transactions?limit=1000` —— 而不带 from/to 时
+   * 它**默认只返回当月**。
+   *
+   * `b8d0144` 修掉了清理那半边（同样是因为当月口径，只删了当月），
+   * 却把**决定要不要清理**的这一半留在了原样。于是：
+   *
+   *   下个月 1 号打开（当月还没有流水），或手动清过当月
+   *     → before.totalCount === 0
+   *     → 既不拦也不清
+   *     → 往已有的全史数据上**追加**约 350 笔
+   *     → 而日志仍然打印「累计 349 笔」、「本月 31 笔」—— 全部正常
+   *
+   * 实测同一句话在真实库上的差别：
+   *   当月口径      totalCount = 31
+   *   全史口径      368 笔，跨 7 个月
+   *
+   * 只取 1 条 —— 这里只需要知道「有」还是「没有」。
+   */
+  const FULL_HISTORY = 'from=1970-01-01&to=2999-12-31&limit=1'
+  const before = await api(`/api/transactions?${FULL_HISTORY}`)
   if (before.totalCount > 0 && !force) {
     console.error(
       `\n  库里已经有 ${before.totalCount} 笔流水，不覆盖。\n` +
@@ -244,7 +266,7 @@ async function main() {
      * 接口一次最多 1000 条，所以循环删到空为止。
      */
     for (let round = 0; round < 60; round += 1) {
-      const page = await api('/api/transactions?from=1970-01-01&to=2999-12-31&limit=1000')
+      const page = await api(`/api/transactions?from=1970-01-01&to=2999-12-31&limit=1000`)
       if (page.days.length === 0) break
       for (const day of page.days) {
         for (const item of day.items) await api(`/api/transactions/${item.id}`, { method: 'DELETE' })
