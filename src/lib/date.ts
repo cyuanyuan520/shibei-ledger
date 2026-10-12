@@ -71,6 +71,19 @@ export function toDateKey(date: Date): string {
   return `${year}-${month}-${day}`
 }
 
+/**
+ * 某年某月有几天。
+ *
+ * 用「下个月的第 0 天」这个写法而不是闰年判断：`Date` 自己知道每月的天数，
+ * 而平闰年的规则（4 年一闰、百年不闰、四百年再闰）自己写一遍就是又一处
+ * 可能错、且只在 2100 年才露面的地方。
+ *
+ * `Date.UTC` 而不是 `new Date` —— 后者的月份溢出行为会受本地时区影响。
+ */
+export function daysInMonth(year: number, month: number): number {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate()
+}
+
 /** "YYYY-MM" 形式的本月键 */
 export function toMonthKey(date: Date): string {
   return toDateKey(date).slice(0, 7)

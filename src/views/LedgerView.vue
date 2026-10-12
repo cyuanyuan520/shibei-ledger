@@ -36,9 +36,10 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { openTxnSheetForEdit } from '@/composables/useTxnSheet'
 import { useResource } from '@/composables/useResource'
 import { monthPeriodLabel, monthShortName, toDateKey, toMonthKey } from '@/lib/date'
-import { computeStreaks, type StreakDay } from '@/lib/streak'
+import { computeStreaks } from '@/lib/streak'
 import { queries } from '@/lib/queries'
 import { useLedgerStore } from '@/stores/ledger'
+import { flattenToWeeks, buildCoverage, type CoverageDay } from '@/lib/coverage'
 
 const ledger = useLedgerStore()
 
@@ -86,12 +87,7 @@ const rollMeta = computed(() => {
   return parts.join(' · ')
 })
 
-/** 当月的日历格：每一天一格，带星期对齐。 */
-interface CoverageDay extends StreakDay {
-  day: number
-  /** 这一天之前要空几格才能让第 1 天落在正确的星期上（周一为一周之首） */
-  leading: number
-}
+/** 当月的日历格与铺平。算法在 src/lib/coverage.ts —— 抽出去是为了能被测试钉住。 */
 
 /**
  * 记账覆盖：当月每一天一格。
@@ -114,29 +110,11 @@ interface CoverageDay extends StreakDay {
 const coverage = computed<CoverageDay[]>(() => {
   const list = current.value?.list
   if (!list) return []
-
-  const withRecords = new Set(list.days.map((day) => day.date))
-  const [yearPart, monthPart] = month.value.split('-').map(Number) as [number, number]
-  const dayCount = new Date(Date.UTC(yearPart, monthPart, 0)).getUTCDate()
-  const today = toDateKey(new Date())
-
-  // 周一为一周之首：把 JS 的 0=周日 换算成 0=周一
-  const firstWeekday = new Date(Date.UTC(yearPart, monthPart - 1, 1)).getUTCDay()
-  const leading = (firstWeekday + 6) % 7
-
-  return Array.from({ length: dayCount }, (_, index) => {
-    const day = index + 1
-    const date = `${month.value}-${String(day).padStart(2, '0')}`
-    return {
-      day,
-      date,
-      filled: withRecords.has(date),
-      isToday: date === today,
-      // 未来的日子用最淡的格：它们既没被漏记，也还没到
-      isFuture: date > today,
-      leading: index === 0 ? leading : 0,
-    }
-  })
+  return buildCoverage(
+    month.value,
+    list.days.map((day) => day.date),
+    toDateKey(new Date()),
+  )
 })
 
 /** 日历表头。周一排第一，与上面的 leading 算法配套。 */
@@ -149,14 +127,7 @@ const WEEKDAY_HEAD = ['一', '二', '三', '四', '五', '六', '日']
  * 「每格都是一个按钮」这件事变得不整齐，而下一行的第 1 格又要重新对齐。
  * 在数据里补 null 是一次性的，模板里只管渲染。
  */
-const calendarCells = computed<Array<CoverageDay | null>>(() => {
-  const days = coverage.value
-  if (days.length === 0) return []
-  const cells: Array<CoverageDay | null> = Array.from({ length: days[0]!.leading }, () => null)
-  for (const day of days) cells.push(day)
-  while (cells.length % 7 !== 0) cells.push(null)
-  return cells
-})
+const calendarCells = computed<Array<CoverageDay | null>>(() => flattenToWeeks(coverage.value))
 
 /**
  * 连续记录的天数。
