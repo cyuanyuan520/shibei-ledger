@@ -375,78 +375,91 @@ function showMore(): void {
             <span class="machine">{{ coverage.length }} 日</span>
           </div>
 
-          <!-- 日历。格子填满整宽，正方形，不留大面积空白 -->
-          <div v-if="calendarOpen" class="pt-1">
-            <div class="grid grid-cols-7 gap-1">
-              <span
-                v-for="label in WEEKDAY_HEAD"
-                :key="label"
-                class="machine pb-1 text-center"
-                aria-hidden="true"
-              >
-                {{ label }}
-              </span>
+            <!--
+              日历索引：小尺寸、高密度、低权重。
 
-              <template
-                v-for="(cell, index) in calendarCells"
-                :key="cell?.date ?? `pad-${index}`"
-              >
-                <span v-if="cell === null" class="aspect-square" />
+              ★ 它不该占满整行。
+
+              前两版都在「铺满宽度」上较劲（47×47），而那把它变成了一个
+              主角级的大组件 —— 可它只是一个索引：告诉你哪几天缺了。
+              一个索引占掉整屏宽，眼睛就会把它当成主要内容，
+              而真正的主要内容（下面的流水）被推到了屏幕外。
+
+              现在每格 20×20、格距 3px，整块 158px —— 不到票宽的六成。
+              省下的横向空间给右边的连续天数，两边一起构成一个紧凑的信息块。
+            -->
+            <div v-if="calendarOpen" class="pt-2">
+              <div class="flex items-start gap-4">
+                <div class="grid shrink-0 grid-cols-7 gap-[3px]">
+                  <span
+                    v-for="label in WEEKDAY_HEAD"
+                    :key="label"
+                    class="machine w-5 pb-0.5 text-center text-[0.5625rem]"
+                    aria-hidden="true"
+                  >
+                    {{ label }}
+                  </span>
+
+                  <template
+                    v-for="(cell, index) in calendarCells"
+                    :key="cell?.date ?? `pad-${index}`"
+                  >
+                    <span v-if="cell === null" class="h-5 w-5" />
+                    <button
+                      v-else
+                      type="button"
+                      class="num h-5 w-5 border text-[0.625rem] leading-none transition-colors"
+                      :class="
+                        cell.filled
+                          ? 'border-ink bg-ink text-paper'
+                          : cell.isFuture
+                            ? 'border-transparent bg-ink/6 text-ink-faint'
+                            : 'border-rule text-ink-soft active:bg-ink/10'
+                      "
+                      :disabled="!cell.filled"
+                      :aria-label="
+                        `${cell.day} 日${cell.filled ? '，有记账，点开查看' : cell.isFuture ? '，还没到' : '，没有记账'}`
+                      "
+                      @click="scrollToDay(cell.date)"
+                    >
+                      {{ cell.day }}
+                    </button>
+                  </template>
+                </div>
+
+                <dl class="min-w-0 flex-1 space-y-1.5 pt-4 text-[0.8125rem]">
+                  <div class="flex items-baseline justify-between gap-2">
+                    <dt class="text-ink-soft">记了</dt>
+                    <dd class="num text-ink">{{ streaks.recorded }} 天</dd>
+                  </div>
+                  <div class="flex items-baseline justify-between gap-2">
+                    <dt class="text-ink-soft">当前连着</dt>
+                    <dd class="num text-ink">{{ streaks.current }} 天</dd>
+                  </div>
+                  <div class="flex items-baseline justify-between gap-2">
+                    <dt class="text-ink-soft">最长连着</dt>
+                    <dd class="num text-ink">{{ streaks.longest }} 天</dd>
+                  </div>
+                </dl>
+              </div>
+
+              <p class="machine pt-2.5 leading-relaxed">
+                实心 = 那天有账，点一下跳到那天的票 · 连续只在当月内统计
+              </p>
+
+              <!-- ★ 展开后箭头落到日历下面：控件的动作方向与内容展开的方向一致 -->
+              <div class="flex justify-center pb-0.5 pt-1">
                 <button
-                  v-else
                   type="button"
-                  class="num aspect-square w-full border text-[0.8125rem] transition-colors"
-                  :class="
-                    cell.filled
-                      ? 'border-ink bg-ink text-paper'
-                      : cell.isFuture
-                        ? 'border-transparent bg-ink/6 text-ink-faint'
-                        : 'border-ink/25 text-ink-soft active:bg-ink/10'
-                  "
-                  :disabled="!cell.filled"
-                  :aria-label="
-                    `${cell.day} 日${cell.filled ? '，有记账，点开查看' : cell.isFuture ? '，还没到' : '，没有记账'}`
-                  "
-                  @click="scrollToDay(cell.date)"
+                  class="flex h-8 w-8 items-center justify-center text-ink-soft"
+                  aria-expanded="true"
+                  aria-label="收起日历"
+                  @click="toggleCalendar"
                 >
-                  {{ cell.day }}
+                  <ChevronDown :size="16" :stroke-width="2" class="rotate-180" aria-hidden="true" />
                 </button>
-              </template>
+              </div>
             </div>
-
-            <div class="pt-3">
-              <ReceiptRule variant="solid" />
-            </div>
-
-            <div class="flex items-baseline justify-between gap-4 pt-2.5 text-[0.8125rem]">
-              <span class="text-ink-soft">
-                记了 <span class="num text-ink">{{ streaks.recorded }}</span> 天
-              </span>
-              <span class="text-ink-soft">
-                当前连着 <span class="num text-ink">{{ streaks.current }}</span> 天
-              </span>
-              <span class="text-ink-soft">
-                最长 <span class="num text-ink">{{ streaks.longest }}</span> 天
-              </span>
-            </div>
-
-            <p class="machine pt-2 leading-relaxed">
-              实心 = 那天有账，点一下跳到那天的票 · 连续只在当月内统计
-            </p>
-
-            <!-- ★ 展开后箭头落到日历下面：控件的动作方向与内容展开的方向一致 -->
-            <div class="flex justify-center pb-0.5 pt-1.5">
-              <button
-                type="button"
-                class="flex h-8 w-8 items-center justify-center text-ink-soft"
-                aria-expanded="true"
-                aria-label="收起日历"
-                @click="toggleCalendar"
-              >
-                <ChevronDown :size="16" :stroke-width="2" class="rotate-180" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
         </template>
       </section>
 
