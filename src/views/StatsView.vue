@@ -152,6 +152,16 @@ const leastDay = computed(() => {
 const peakDayLabel = computed(() => `本月日${side.value === 'expense' ? '支出' : '收入'}最多的一天`)
 const leastDayLabel = computed(() => `本月日${side.value === 'expense' ? '支出' : '收入'}最少的一天`)
 
+/**
+ * 「最少」在两种情况下不显示：
+ *
+ *   1. 收入。收入通常一个月只有一两天，那两天里「最少的一天」不是一件
+ *      值得知道的事，而只有一天时它和「最多的一天」是同一个数。
+ *   2. 有数据的天数少于两天。此时最多与最少必然重合，
+ *      两行显示同一个日子同一个金额，读起来像坏了。
+ */
+const showLeastDay = computed(() => side.value === 'expense' && daysWithActivity.value >= 2)
+
 const sideTotal = computed(() =>
   stats.value === null ? 0 : side.value === 'expense' ? stats.value.totals.expenseCents : stats.value.totals.incomeCents,
 )
@@ -444,7 +454,7 @@ function signedPercent(value: number): string {
             <span class="text-ink-soft">{{ peakDayLabel }}</span>
             <span class="num text-ink-soft">—</span>
           </div>
-          <div v-if="leastDay" class="flex justify-between gap-3">
+          <div v-if="showLeastDay && leastDay" class="flex justify-between gap-3">
             <span class="text-ink-soft">{{ leastDayLabel }}</span>
             <span class="num text-ink">
               {{ Number(leastDay.date.slice(8, 10)) }} 日 · {{ formatYuan(leastDay.value) }}
