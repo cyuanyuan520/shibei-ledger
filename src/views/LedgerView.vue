@@ -307,173 +307,148 @@ function showMore(): void {
     </ReceiptPaper>
 
     <template v-else-if="current">
-      <!-- ── 卷头条 ──────────────────────────────────────────────────
-           这一卷票的起始：上沿是干净的切边（纸还没被撕），下沿才是齿。
-           上面没有金额 —— 金额归概览页。
+      <!-- ══ 台面：这一叠是什么 ════════════════════════════════════════
+           ★ 它**不是一张小票**。
 
-           ★ 它必须给出概览页与统计页都给不出的东西，否则就只是一块占地方的纸。
-             概览知道「花了多少」，统计知道「钱花在哪几天」，
-             而只有流水页能回答「**哪几天我忘了记**」—— 那就是下面这一条。
-             记账的人真正在意的不是某天花了几十块，而是「我这个月有没有断」。 -->
-      <ReceiptPaper tear="bottom">
-        <div class="text-center">
-          <p class="num text-[0.9375rem] leading-none font-medium text-ink">{{ periodLabel }}</p>
-          <p v-if="rollMeta" class="machine mt-2 leading-none">{{ rollMeta }}</p>
+           用户的原话是「顶部摘要和下面的普通小票太像同级卡片，导致页面缺乏层次感」——
+           而那个问题的根源是：两者都是白纸、同宽、同样的内边距、同样的投影，
+           所以眼睛读到的是「两张一样的卡片」。
+
+           修法不是把头部做得更重（那是把两个同级卡片变成一大一小两张卡片），
+           而是**把它从「纸」里拿出来**：小票是记录，而这一段是页面外壳 ——
+           它告诉你这叠纸是什么。放在台面上，于是台面 = 外壳、纸 = 内容，
+           这套设计本来就有的二分在这里正好用得上。
+
+           顺带解决了「背景太重」：把内容从纸上挪到台面上，
+           纸的块数少了一张，页面反而更轻。 -->
+      <section class="mb-6 px-2">
+        <div class="flex items-baseline justify-between gap-3">
+          <p class="num text-[1.0625rem] leading-none font-medium text-ink">{{ periodLabel }}</p>
+          <p v-if="rollMeta" class="machine leading-none">{{ rollMeta }}</p>
         </div>
 
-        <!-- 空态就长在这张票上。
-             原先它是另起一张票，于是屏幕上同时出现「共 0 笔」与
-             「还没有记过一笔」—— 同一件事说两遍，还多占一张纸。 -->
         <template v-if="current.list.totalCount === 0">
-          <div class="pt-4">
-            <ReceiptRule variant="perf" />
-          </div>
-          <p class="pt-4 text-center text-[0.875rem] leading-relaxed text-ink-soft">
+          <p class="pt-4 text-[0.875rem] leading-relaxed text-ink-soft">
             这个月还没有记过一笔
           </p>
-          <p class="pt-2 text-center text-[0.75rem] leading-relaxed text-ink-faint">
+          <p class="pt-1.5 text-[0.75rem] leading-relaxed text-ink-faint">
             点下方中间的「记一笔」，第一笔就会出现在这里
           </p>
         </template>
 
-        <!--
+        <template v-else>
           <!--
-            记账覆盖：一条紧凑的细墨，点开变成日历。
+            记账覆盖条：当月每一天一道细墨，有记录的是实心。
 
-            两种形态分工明确：
-              细条 —— 「这个月的形状」。有没有断、断得早还是断得晚，一眼可见，
-                      代价是十几个像素高。
-              日历 —— 「具体是哪一天」。缺口在第 7 格还是第 8 格，细条上数不出来；
-                      而日历每一格都印着日期，还能点进去。
+            ★ 它本身**不是**控件。原先整条可点，而可点区域没有任何视觉线索 ——
+              用户只能靠猜。箭头才是控件。
 
-            细条整个是一条横贯票面的可点区域：高约 22px、宽约 330px，
-            远在 24×24 的触摸门槛之上。而日历格子约 42×30，同样够大。
+            ★ 今天不单独加圈。那个 ring 是齐整的一排里唯一的异形元素，
+              而细条的全部价值就在于齐整：加了它，眼睛会先去看那个不一样的东西。
+              今天是几号在日历里本来就看得见。
           -->
-          <template v-else>
-            <div class="pt-4">
-              <ReceiptRule variant="perf" />
+          <div class="flex items-end gap-[3px] pt-3.5" aria-hidden="true">
+            <div
+              v-for="day in coverage"
+              :key="day.date"
+              class="h-4 flex-1"
+              :class="day.filled ? 'bg-ink' : day.isFuture ? 'bg-ink/8' : 'bg-ink/20'"
+            />
+          </div>
+
+          <div class="flex items-center justify-between pt-0.5">
+            <span class="machine">1 日</span>
+
+            <!-- 收起状态下箭头在这里（展开后它移到日历下面） -->
+            <button
+              v-if="!calendarOpen"
+              type="button"
+              class="my-0.5 flex h-8 w-8 items-center justify-center text-ink-soft"
+              aria-expanded="false"
+              :aria-label="`当月共 ${streaks.recorded} 天有记账，展开日历`"
+              @click="toggleCalendar"
+            >
+              <ChevronDown :size="16" :stroke-width="2" aria-hidden="true" />
+            </button>
+            <span v-else class="h-9" />
+
+            <span class="machine">{{ coverage.length }} 日</span>
+          </div>
+
+          <!-- 日历。格子填满整宽，正方形，不留大面积空白 -->
+          <div v-if="calendarOpen" class="pt-1">
+            <div class="grid grid-cols-7 gap-1">
+              <span
+                v-for="label in WEEKDAY_HEAD"
+                :key="label"
+                class="machine pb-1 text-center"
+                aria-hidden="true"
+              >
+                {{ label }}
+              </span>
+
+              <template
+                v-for="(cell, index) in calendarCells"
+                :key="cell?.date ?? `pad-${index}`"
+              >
+                <span v-if="cell === null" class="aspect-square" />
+                <button
+                  v-else
+                  type="button"
+                  class="num aspect-square w-full border text-[0.8125rem] transition-colors"
+                  :class="
+                    cell.filled
+                      ? 'border-ink bg-ink text-paper'
+                      : cell.isFuture
+                        ? 'border-transparent bg-ink/6 text-ink-faint'
+                        : 'border-ink/25 text-ink-soft active:bg-ink/10'
+                  "
+                  :disabled="!cell.filled"
+                  :aria-label="
+                    `${cell.day} 日${cell.filled ? '，有记账，点开查看' : cell.isFuture ? '，还没到' : '，没有记账'}`
+                  "
+                  @click="scrollToDay(cell.date)"
+                >
+                  {{ cell.day }}
+                </button>
+              </template>
             </div>
 
-            <!--
-              细条本身**不是**控件。
-
-              ★ 它原先整条可点，而可点区域没有任何视觉线索 —— 用户只能靠猜。
-                改成下拉按钮之后，「这里能展开」变成了一件看得见的事，
-                而细条回到它本来的身份：一张图。
-
-              ★ 今天不再单独加一圈边框。
-                那个 ring 是新制的细条上唯一一个异形元素，而细条的整价值
-                恰恰在于**齐整的一排**：加了它就变成「一排小条 + 一个不一样的东西」，
-                眼睛会先去看那个不一样的东西。今天的标记留给日历 —— 那里每一格
-                都有日期，本来就知道今天是几号，标记反而多余。
-            -->
-            <div class="flex items-end gap-[3px] pt-4" aria-hidden="true">
-              <div
-                v-for="day in coverage"
-                :key="day.date"
-                class="h-4 flex-1"
-                :class="
-                  day.filled ? 'bg-ink' : day.isFuture ? 'bg-rule-soft' : 'border border-rule'
-                "
-              />
+            <div class="pt-3">
+              <ReceiptRule variant="solid" />
             </div>
 
-            <div class="flex items-center justify-between pt-1.5">
-              <span class="machine">1 日</span>
+            <div class="flex items-baseline justify-between gap-4 pt-2.5 text-[0.8125rem]">
+              <span class="text-ink-soft">
+                记了 <span class="num text-ink">{{ streaks.recorded }}</span> 天
+              </span>
+              <span class="text-ink-soft">
+                当前连着 <span class="num text-ink">{{ streaks.current }}</span> 天
+              </span>
+              <span class="text-ink-soft">
+                最长 <span class="num text-ink">{{ streaks.longest }}</span> 天
+              </span>
+            </div>
 
+            <p class="machine pt-2 leading-relaxed">
+              实心 = 那天有账，点一下跳到那天的票 · 连续只在当月内统计
+            </p>
+
+            <!-- ★ 展开后箭头落到日历下面：控件的动作方向与内容展开的方向一致 -->
+            <div class="flex justify-center pb-0.5 pt-1.5">
               <button
                 type="button"
-                class="my-1 flex h-8 w-8 items-center justify-center text-ink-soft"
-                :aria-expanded="calendarOpen"
-                :aria-label="`当月共 ${streaks.recorded} 天有记账，${calendarOpen ? '收起' : '展开'}日历`"
+                class="flex h-8 w-8 items-center justify-center text-ink-soft"
+                aria-expanded="true"
+                aria-label="收起日历"
                 @click="toggleCalendar"
               >
-                <ChevronDown
-                  :size="16"
-                  :stroke-width="2"
-                  aria-hidden="true"
-                  class="transition-transform"
-                  :class="calendarOpen ? 'rotate-180' : ''"
-                />
+                <ChevronDown :size="16" :stroke-width="2" class="rotate-180" aria-hidden="true" />
               </button>
-
-              <span class="machine">{{ coverage.length }} 日</span>
             </div>
-
-            <!-- 日历：每格约 42×30，可以放心做成可点的 -->
-            <div v-if="calendarOpen" class="pt-4">
-              <!--
-                正方形小格，居中。
-
-                ★ 不用 aspect-[7/5] + w-full。
-                  那会让每格跟着票宽长成 48×34 的长方形 —— 一方面「太大了」，
-                  另一方面宽度随屏宽变化时，同一张日历在不同手机上疏密不同。
-                  固定 2rem（32px）+ gap-1.5，整块 260px 居中：
-                  形状稳定，而且在 390px 宽的小票上两侧留白，不显得拥挤。
-              -->
-              <div class="mx-auto grid w-fit grid-cols-7 gap-1.5">
-                <span
-                  v-for="label in WEEKDAY_HEAD"
-                  :key="label"
-                  class="machine w-8 pb-1 text-center"
-                  aria-hidden="true"
-                >
-                  {{ label }}
-                </span>
-
-                <template
-                  v-for="(cell, index) in calendarCells"
-                  :key="cell?.date ?? `pad-${index}`"
-                >
-                  <span v-if="cell === null" class="h-8 w-8" />
-                  <button
-                    v-else
-                    type="button"
-                    class="num h-8 w-8 border text-[0.75rem] transition-colors"
-                    :class="
-                      cell.filled
-                        ? 'border-ink bg-ink text-paper'
-                        : cell.isFuture
-                          ? 'border-transparent bg-rule-soft/60 text-ink-faint'
-                          : 'border-rule text-ink-faint active:bg-paper-sunk'
-                    "
-                    :disabled="!cell.filled"
-                    :aria-label="
-                      `${cell.day} 日${cell.filled ? '，有记账，点开查看' : cell.isFuture ? '，还没到' : '，没有记账'}`
-                    "
-                    @click="scrollToDay(cell.date)"
-                  >
-                    {{ cell.day }}
-                  </button>
-                </template>
-              </div>
-
-              <div class="pt-3">
-                <ReceiptRule variant="solid" />
-              </div>
-
-              <div class="space-y-1.5 pt-3 text-[0.875rem]">
-                <div class="flex justify-between gap-3">
-                  <span class="text-ink-soft">记了几天</span>
-                  <span class="num text-ink">{{ streaks.recorded }} / {{ coverage.length }}</span>
-                </div>
-                <div class="flex justify-between gap-3">
-                  <span class="text-ink-soft">当前连着</span>
-                  <span class="num text-ink">{{ streaks.current }} 天</span>
-                </div>
-                <div class="flex justify-between gap-3">
-                  <span class="text-ink-soft">本月最长连着</span>
-                  <span class="num text-ink">{{ streaks.longest }} 天</span>
-                </div>
-              </div>
-
-              <p class="machine pt-3 leading-relaxed">
-                实心 = 那天有账，点一下跳到那天的票<br />
-                连续只在当月内统计，不跨月
-              </p>
-            </div>
-          </template>
-      </ReceiptPaper>
+          </div>
+        </template>
+      </section>
 
       <!-- 一天一张票。票与票之间的间距必须大于两侧齿高之和（2×5px），
            否则相邻两张票的齿会叠在一起。 -->

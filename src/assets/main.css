@@ -340,11 +340,15 @@
     background-image:
       /* ① 粗网格上的「定位点」：每 5 格一个稍重的点，
              让平面有两级尺度 —— 这就是层次感的来源 */
-      radial-gradient(circle, rgb(10 10 10 / 13%) 1.4px, transparent 1.9px),
+      radial-gradient(circle, rgb(10 10 10 / 11%) 1.4px, transparent 1.9px),
       /* ② 细点阵：材质本身 */
-      radial-gradient(circle, rgb(10 10 10 / 8%) 1px, transparent 1.4px),
-      /* ③ 颗粒：让平面看起来是「一种材料」而不是一块颜色 */
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.42'/%3E%3C/svg%3E"),
+      radial-gradient(circle, rgb(10 10 10 / 6.8%) 1px, transparent 1.4px),
+      /* ③ 颗粒。
+             140px 的图块 → 200px：图块越小，重复的周期越短，
+             眼睛越容易认出「这是一张图在平铺」。而一旦认出，
+             它就从「材质」变成了「图案」—— 那正是视觉疲劳的来源。
+             不透明度 0.42 → 0.34：原来那个量在有纹理的屏幕上看是脏的。 */
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='0.34'/%3E%3C/svg%3E"),
       /* ④ 主光：从左上打过来，向右下衰减。
              偏上偏左而不是居中，因为居中的光看起来像「背景有个光斑」，
              而偏心的光看起来像「有东西在照着它」。 */
@@ -352,12 +356,17 @@
       /* ⑤ 落射光：围着顶部中央的柔和亮区，给镜头一个「对焦点」 */
       radial-gradient(ellipse 120% 70% at 42% -8%, rgb(255 255 255 / 46%) 0%, transparent 58%),
       /* ⑥ 四周压暗：中心亮、边缘沉 —— 这是「呼吸感」真正的来源。
-             没有它，内容四周的空白是无边界的，眼睛不知道哪里是「外面」。 */
-      radial-gradient(ellipse 130% 110% at 50% 40%, rgb(10 10 10 / 0%) 42%, rgb(10 10 10 / 5.5%) 100%);
+             没有它，内容四周的空白是无边界的，眼睛不知道哪里是「外面」。
+
+             ★ 暗角从 5.5% 加深到 8%，同时把亮区收窄（54% → 48% 才开始衰减）。
+               上一版偏「均匀的微暗」—— 而均匀的暗不会产生聚焦，只会整体变灰。
+               要产生聚焦，必须让「亮的那一块」有明确的边界：
+               光落在小票所在的那条竖带上，两侧才真正退到后面去。 */
+      radial-gradient(ellipse 96% 78% at 50% 34%, rgb(10 10 10 / 0%) 40%, rgb(10 10 10 / 4%) 66%, rgb(10 10 10 / 8%) 100%);
     background-size:
       100px 100px,
       20px 20px,
-      140px 140px,
+      200px 200px,
       100% 100%,
       100% 100%,
       100% 100%;
@@ -564,8 +573,20 @@
     z-index: 0;
     background-color: var(--paper);
     border-radius: var(--radius-paper);
-    filter: drop-shadow(0 1px 1px rgb(10 10 10 / 0.07))
-      drop-shadow(0 4px 8px rgb(10 10 10 / 0.05));
+    /*
+     * ★ 阴影加深了一档（0.07/0.05 → 0.11/0.085）。
+     *
+     * 原来那两档在加了纹理的台面上几乎看不见 —— 背景一旦有了结构，
+     * 原来「够用」的阴影就被它的对比度吃掉了，小票看起来像贴在台面上
+     * 而不是放在上面。
+     *
+     * 两层的分工没变：1px 的是接触阴影（纸与台面贴着的那条线），
+     * 8px 的是环境阴影（纸被抬起来多少）。只有接触阴影而没有环境阴影时，
+     * 纸看起来像画上去的墨迹；只有环境阴影而没有接触阴影时，
+     * 纸看起来浮在半空。两个都要，而且小的那个更实、大的那个更虚。
+     */
+    filter: drop-shadow(0 1px 1px rgb(10 10 10 / 0.11))
+      drop-shadow(0 4px 10px rgb(10 10 10 / 0.085));
   }
 
   /* 内容层要显式压在纸上面：纸是绝对定位的，
