@@ -35,7 +35,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { openTxnSheetForEdit } from '@/composables/useTxnSheet'
 import { useResource } from '@/composables/useResource'
-import { monthPeriodLabel, toDateKey, toMonthKey } from '@/lib/date'
+import { monthPeriodLabel, monthShortName, toDateKey, toMonthKey } from '@/lib/date'
 import { queries } from '@/lib/queries'
 import { useLedgerStore } from '@/stores/ledger'
 
@@ -370,98 +370,154 @@ function showMore(): void {
             >
               <ChevronDown :size="16" :stroke-width="2" aria-hidden="true" />
             </button>
-            <span v-else class="h-9" />
+            <!-- 收起状态下箭头在这行里；展开后整块纸会接在下面，
+                 所以这里不再留占位 —— 留了就是一段 36px 的空白。 -->
 
             <span class="machine">{{ coverage.length }} 日</span>
           </div>
 
-            <!--
-              日历索引：小尺寸、高密度、低权重。
-
-              ★ 它不该占满整行。
-
-              前两版都在「铺满宽度」上较劲（47×47），而那把它变成了一个
-              主角级的大组件 —— 可它只是一个索引：告诉你哪几天缺了。
-              一个索引占掉整屏宽，眼睛就会把它当成主要内容，
-              而真正的主要内容（下面的流水）被推到了屏幕外。
-
-              现在每格 20×20、格距 3px，整块 158px —— 不到票宽的六成。
-              省下的横向空间给右边的连续天数，两边一起构成一个紧凑的信息块。
-            -->
-            <div v-if="calendarOpen" class="pt-2">
-              <div class="flex items-start gap-4">
-                <div class="grid shrink-0 grid-cols-7 gap-[3px]">
-                  <span
-                    v-for="label in WEEKDAY_HEAD"
-                    :key="label"
-                    class="machine w-5 pb-0.5 text-center text-[0.5625rem]"
-                    aria-hidden="true"
-                  >
-                    {{ label }}
-                  </span>
-
-                  <template
-                    v-for="(cell, index) in calendarCells"
-                    :key="cell?.date ?? `pad-${index}`"
-                  >
-                    <span v-if="cell === null" class="h-5 w-5" />
-                    <button
-                      v-else
-                      type="button"
-                      class="num h-5 w-5 border text-[0.625rem] leading-none transition-colors"
-                      :class="
-                        cell.filled
-                          ? 'border-ink bg-ink text-paper'
-                          : cell.isFuture
-                            ? 'border-transparent bg-ink/6 text-ink-faint'
-                            : 'border-rule text-ink-soft active:bg-ink/10'
-                      "
-                      :disabled="!cell.filled"
-                      :aria-label="
-                        `${cell.day} 日${cell.filled ? '，有记账，点开查看' : cell.isFuture ? '，还没到' : '，没有记账'}`
-                      "
-                      @click="scrollToDay(cell.date)"
-                    >
-                      {{ cell.day }}
-                    </button>
-                  </template>
-                </div>
-
-                <dl class="min-w-0 flex-1 space-y-1.5 pt-4 text-[0.8125rem]">
-                  <div class="flex items-baseline justify-between gap-2">
-                    <dt class="text-ink-soft">记了</dt>
-                    <dd class="num text-ink">{{ streaks.recorded }} 天</dd>
-                  </div>
-                  <div class="flex items-baseline justify-between gap-2">
-                    <dt class="text-ink-soft">当前连着</dt>
-                    <dd class="num text-ink">{{ streaks.current }} 天</dd>
-                  </div>
-                  <div class="flex items-baseline justify-between gap-2">
-                    <dt class="text-ink-soft">最长连着</dt>
-                    <dd class="num text-ink">{{ streaks.longest }} 天</dd>
-                  </div>
-                </dl>
-              </div>
-
-              <p class="machine pt-2.5 leading-relaxed">
-                实心 = 那天有账，点一下跳到那天的票 · 连续只在当月内统计
-              </p>
-
-              <!-- ★ 展开后箭头落到日历下面：控件的动作方向与内容展开的方向一致 -->
-              <div class="flex justify-center pb-0.5 pt-1">
-                <button
-                  type="button"
-                  class="flex h-8 w-8 items-center justify-center text-ink-soft"
-                  aria-expanded="true"
-                  aria-label="收起日历"
-                  @click="toggleCalendar"
-                >
-                  <ChevronDown :size="16" :stroke-width="2" class="rotate-180" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
         </template>
       </section>
+
+      <!--
+        记账索引：展开后是一张**独立的小票**。
+
+        ★ 它上一版挂在台面的 `<section>` 里，和记账覆盖条挤在一起，
+          于是读起来是「一段说明文字 + 一堆控件」——
+          而它其实是一份**索引**：一张能单独拿在手里的纸。
+
+          搬到纸上之后，每一处细节都回到票的语言：
+          · 顶部一条实线，是票头与票身的断口（和日票同一个规矩）
+          · 左边是迷你月历，18×18 的格子、4px 间距 —— 高密度、低权重
+          · 右边三行「票据字段」：标签在左、数值在右、中间一条点线牵过去
+            （点线是发票与菜单的写法，它让两端成为一个字段而不是两个词）
+          · 数值 17px 而标签 12px —— 「突出数字」靠的是字号差，不是加粗
+
+        ★ 格子仍可点，而这一点确实违反了「纸不可交互」。
+          接受它是因为这个组件**本身就是索引** ——
+          索引的天职就是导航，一个不能点开的索引不是索引。
+          其余仍然守着那条线：控件（收起箭头）留在台面上，不进纸。
+      -->
+      <ReceiptPaper v-if="calendarOpen" class="mt-6">
+        <div class="flex items-baseline justify-between gap-3">
+          <!--
+            ★ 18px 不是随手选的。
+
+            点阵字体的设计尺寸是 12px（每字一格 12×12 的点阵），
+            只有在**整数倍**下才一格一格对得上屏幕像素。
+            2× 屏上 15px 就是 30 个设备像素 = 2.5 格，半个格子的笔画
+            会被摊到两个像素上 —— 看起来「有点糊」，而看不出哪里不对。
+            18px 是 3 格，正好。
+          -->
+          <p class="num text-[1.125rem] leading-none font-medium text-ink">记账索引</p>
+          <p class="machine leading-none">{{ monthShortName(month) }}</p>
+        </div>
+
+        <div class="pt-3">
+          <ReceiptRule variant="solid" />
+        </div>
+
+        <div class="flex items-start gap-5 pt-3.5">
+          <!--
+            迷你月历。
+
+            18×18 的格子配 4px 的间距 —— 比上一版（20×20 配 3px）更小更密，
+            而间距反而更大：格与格之间的空隙才是「一排格子」这个形态的来源，
+            贴在一起就成了色块。整块 150px。
+
+            今天的标记用 **outline**：它是纯方形的、不参与布局，
+            而且无论格子是实心还是空心都看得见 ——
+            因为它与格子之间隔着一圈纸色（offset）。
+            写了 var(--ink) 而不是 Tailwind 的简写，是因为
+            outline 在没写 style 时不显形，那种失败是静默的。
+          -->
+          <div class="grid shrink-0 grid-cols-7 gap-1">
+            <span
+              v-for="label in WEEKDAY_HEAD"
+              :key="label"
+              class="machine w-[1.125rem] pb-1 text-center text-[0.5625rem] leading-none"
+              aria-hidden="true"
+            >
+              {{ label }}
+            </span>
+
+            <template
+              v-for="(cell, index) in calendarCells"
+              :key="cell?.date ?? `pad-${index}`"
+            >
+              <span v-if="cell === null" class="h-[1.125rem] w-[1.125rem]" />
+              <button
+                v-else
+                type="button"
+                class="num h-[1.125rem] w-[1.125rem] border text-[0.625rem] leading-none transition-colors"
+                :class="[
+                  cell.filled
+                    ? 'border-ink bg-ink text-paper'
+                    : cell.isFuture
+                      ? 'border-transparent bg-ink/6 text-ink-faint'
+                      : 'border-rule text-ink-soft active:bg-ink/10',
+                  cell.isToday ? '[outline:2px_solid_var(--ink)] [outline-offset:1px]' : '',
+                ]"
+                :disabled="!cell.filled"
+                :aria-label="
+                  `${cell.day} 日${cell.isToday ? '，今天' : ''}${cell.filled ? '，有记账，点开查看' : cell.isFuture ? '，还没到' : '，没有记账'}`
+                "
+                @click="scrollToDay(cell.date)"
+              >
+                {{ cell.day }}
+              </button>
+            </template>
+          </div>
+
+          <!-- 票据字段：标签 — 点线 — 数值 -->
+          <dl class="flex min-w-0 flex-1 flex-col gap-3 pt-6">
+            <div class="flex items-baseline gap-2">
+              <dt class="shrink-0 text-[0.75rem] leading-none text-ink-soft">已记</dt>
+              <span class="min-w-2 flex-1 border-b border-dotted border-rule" />
+              <dd class="num shrink-0 text-[1.0625rem] leading-none font-medium text-ink">
+                {{ streaks.recorded
+                }}<span class="ml-0.5 text-[0.6875rem] font-normal text-ink-soft">天</span>
+              </dd>
+            </div>
+
+            <div class="flex items-baseline gap-2">
+              <dt class="shrink-0 text-[0.75rem] leading-none text-ink-soft">当前连续</dt>
+              <span class="min-w-2 flex-1 border-b border-dotted border-rule" />
+              <dd class="num shrink-0 text-[1.0625rem] leading-none font-medium text-ink">
+                {{ streaks.current
+                }}<span class="ml-0.5 text-[0.6875rem] font-normal text-ink-soft">天</span>
+              </dd>
+            </div>
+
+            <div class="flex items-baseline gap-2">
+              <dt class="shrink-0 text-[0.75rem] leading-none text-ink-soft">最长连续</dt>
+              <span class="min-w-2 flex-1 border-b border-dotted border-rule" />
+              <dd class="num shrink-0 text-[1.0625rem] leading-none font-medium text-ink">
+                {{ streaks.longest
+                }}<span class="ml-0.5 text-[0.6875rem] font-normal text-ink-soft">天</span>
+              </dd>
+            </div>
+          </dl>
+        </div>
+
+        <p class="machine pt-4 leading-relaxed">点格跳到那天的票 · 连续按当月内计算</p>
+      </ReceiptPaper>
+
+      <!--
+        收起箭头留在台面上，不进纸：纸是记录，控件是机器。
+        （它展开后落到纸的下面，是因为控件的动作方向要和内容展开的方向一致。）
+      -->
+      <div v-if="calendarOpen" class="mt-5 flex justify-center">
+        <button
+          type="button"
+          class="flex h-8 w-8 items-center justify-center text-ink-soft"
+          aria-expanded="true"
+          aria-label="收起日历"
+          @click="toggleCalendar"
+        >
+          <ChevronDown :size="16" :stroke-width="2" class="rotate-180" aria-hidden="true" />
+        </button>
+      </div>
 
       <!-- 一天一张票。票与票之间的间距必须大于两侧齿高之和（2×5px），
            否则相邻两张票的齿会叠在一起。 -->
