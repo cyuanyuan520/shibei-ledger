@@ -1,18 +1,13 @@
 /**
- * Phase 4 端到端测试：统计 / 预算 / 周期记账 / 导出。
+ * 统计、预算、周期记账与导出的端到端测试。
  *
  *   npm run dev                    （另一个终端）
  *   APP_ACCESS_KEY=<密钥> npm run test:e2e
  *
- * ── 这一层为什么不能只靠单测
- *
- * occurrences() 的日期推算有 25 项单测盯着，但那些测试碰不到：
- *   · 水位线到底有没有真的写进数据库（batch 里少一条 update 也照样「成功」）
- *   · 唯一索引是不是真的挡住了第二次补生成（并发安全的真正保证在数据库）
- *   · 金额经过 neon-http 驱动往返之后还是不是整数（bigint 回来的是字符串）
- *   · CHECK 约束在 endsOn 到期时会不会让停用失败
- *
- * 这几件事全都只在真实数据库上才存在。
+ * 这些用例必须打在真实数据库上，单测覆盖不到它们：水位线有没有真的写进库
+ * （batch 里少一条 update 也照样「成功」）、唯一索引有没有真的挡住第二次
+ * 补生成（并发安全的保证在数据库里）、金额经过 neon-http 驱动往返之后还是
+ * 不是整数（bigint 回来的是字符串）、CHECK 约束会不会让停用失败。
  *
  * 测试自己创建并清理数据，重复跑不留残余。
  */
@@ -67,7 +62,7 @@ const money = (cents) => (cents / 100).toFixed(2)
 
 let serverMonth
 let accounts = []
-/** 预算用例与 Gate 4 回归都要用的分类 id */
+/** 预算用例与若干回归用例共用的分类 id */
 let foodParentId
 
 before(async () => {
@@ -209,11 +204,9 @@ describe('周期记账 —— 补生成', () => {
     const run = await post('/api/recurring/run', {})
     assert.equal(run.status, 200)
 
-    // 必须显式给区间。
-    //  1. GET /api/transactions 不给 from/to 时默认只返回当月，
-    //     而这条规则的账目在三个月前 —— 忘了区间就会拿到 0 条，
-    //     并且断言「条数不变」也会因为两边都是 0 而假绿。
-    //  2. 区间要盖住 m3 到 m2。
+    // 必须显式给区间。GET /api/transactions 不给 from/to 时默认只返回当月，
+    // 而这条规则的账目在三个月前：忘了区间会拿到 0 条，断言「条数不变」
+    // 也会因为两边都是 0 而假绿。区间要盖住 m3 到 m2。
     const txns = await get(`/api/transactions?from=${m3()}-01&to=${m2()}-${daysInMonth(m2())}&limit=1000`)
     const mine = txns.body.days.flatMap((d) => d.items).filter((t) => t.note === MARK)
     assert.equal(mine.length, 2, `启用不会把已经生成过的日期再补一遍（实际拿到 ${mine.length} 条）`)
@@ -595,9 +588,9 @@ describe('导出', () => {
   })
 })
 
-// 
-// 写操作的返回形状（Phase 2 定下的约定，Phase 4 的新端点必须同样遵守）
-// 
+//
+// 写操作的返回形状。所有写端点都必须遵守这条约定。
+//
 
 describe('写操作都返回被改动的资源', () => {
   test('POST /api/recurring 返回完整规则而不是只有 id', async () => {
@@ -662,13 +655,10 @@ describe('写操作都返回被改动的资源', () => {
 // money 助手在断言失败时用来打印可读金额
 void money
 
-// 
-// Gate 4 修复项的回归测试
 //
-// 这几条都对应一个曾经真实存在的缺陷，而且都是静默的：
-// 界面上看得到数字、数字看起来也合理，只是错的。
-// 不加断言的话，它们会在下一次重构时原样长回来。
-// 
+// 回归测试。每一条对应一种静默的错法：界面上看得到数字、
+// 数字看起来也合理，只是错的。不加断言就会在重构时原样长回来。
+//
 
 describe('Gate 4 回归', () => {
   test('两页的「日均支出」必须是同一个数', async () => {
@@ -677,8 +667,8 @@ describe('Gate 4 回归', () => {
     const summary = await get(`/api/summary?month=${serverMonth}`)
     const stats = await get(`/api/stats?month=${serverMonth}`)
 
-    // 曾经：概览除「已过天数」、统计除「整月天数」——
-    // 同一个 10 月、同一笔 31 元，两页相差 2.6 倍，而两边都没写口径。
+    // 两页的分母只能有一份实现。各算一套的结果是同一个月的同一天，
+    // 两页给出相差数倍的日均支出，而两边都没写口径。
     assert.equal(
       stats.body.averageDailyExpenseCents,
       summary.body.averageDailyExpenseCents,
@@ -722,8 +712,9 @@ describe('Gate 4 回归', () => {
       amountCents: 5000,
     })
 
-    // 曾经会 200，然后返回 spentCents: 0 —— 「这个月没花钱」的假象，
-    // 而同一笔支出在父预算里是算进去的，两行还并排显示在设置页。
+    // 子分类的预算必须拒绝：接受它会返回 spentCents: 0，
+    // 造成「这个月没花钱」的假象，而同一笔支出在父预算里是算进去的，
+    // 两行还并排显示在设置页。
     assert.equal(res.status, 400)
     assert.equal(res.body.code, 'invalid_category_level')
   })
