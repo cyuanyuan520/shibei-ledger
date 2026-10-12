@@ -267,3 +267,66 @@ describe('颜色：墨与台面严格中性，纸允许微暖', () => {
     expect(offenders, `这些颜色既不中性又暖过头：${offenders.join(' ')}`).toEqual([])
   })
 })
+
+/**
+ * ★ iOS 沉浸式：顶部那块屏幕归谁。
+ *
+ * 这两个值必须**成对**，改一个不改另一个就是坏的：
+ *
+ *   badge-style = default            → 系统画一条不透明的状态栏，
+ *                                      内容从它下面开始（看上出「对」，
+ *                                      因为颜色跟着 theme-color，
+ *                                      但纹理断在那里，读起来像被裁成方形）
+ *   badge-style = black-translucent  → 布局视口覆盖整屏，纹理铺到最上沿
+ *                                      ★ 但系统不再让位，内容必须自己让
+ *
+ * 所以：要沉浸式，就得同时有 AppShell 的 safe-area padding；
+ * 反过来，若哪天退回 default，那个 padding 会变成多余的 47px 空白。
+ *
+ * 守它是因为**两个值彼此不相干，而后果只在真机上看得见** ——
+ * 我这一轮就是在模拟器里反复看都没发现顶部缺了一块。
+ */
+describe('iOS 沉浸式：状态栏归内容或归系统，两个值必须成对', () => {
+  it('要沉浸式，就同时要有 safe-area 上边距（首屏与应用两边都要）', () => {
+    const html = readFileSync(join(ROOT, 'index.html'), 'utf8')
+    const shell = readFileSync(join(ROOT, 'src', 'components', 'AppShell.vue'), 'utf8')
+    // readBoot 在那个 describe 的内部作用域，这里就地取一次
+    const bootRaw = (html.match(/<style>([\s\S]*?)<\/style>/) ?? [])[1] ?? ''
+    expect(bootRaw, 'index.html 里找不到内联 style').not.toBe('')
+    /*
+     * ★ 先剥注释再断言 —— 今天第四次踩这个坑了。
+     *
+     * 上面那段解释里我自己引用了两次 `env(safe-area-inset-top)`：
+     * 于是把真正的 padding 声明删掉，注释还留着，这条断言照样是绿的。
+     * 我第一次跑反向验证它就**没有红**，才发现。
+     *
+     * readBoot 早就是因为同一个原因才剥注释的，而我新写的这条忘了。
+     */
+    const boot = bootRaw.replace(/\/\*[\s\S]*?\*\//g, '')
+
+    const style = html.match(/name="apple-mobile-web-app-status-bar-style"\s+content="([^"]+)"/)
+    expect(style, '找不到状态栏样式声明').not.toBeNull()
+
+    if (style![1] === 'black-translucent') {
+      expect(shell, '沉浸式下 AppShell 必须自己让出状态栏高度').toContain(
+        'pt-[env(safe-area-inset-top)]',
+      )
+      expect(boot, '沉浸式下首屏也得让 —— 不然挂载时会往下跳 47px').toContain(
+        'env(safe-area-inset-top)',
+      )
+    } else {
+      expect(shell, '非沉浸式下系统已经让过位了，这里不该再让一次').not.toContain(
+        'pt-[env(safe-area-inset-top)]',
+      )
+    }
+  })
+
+  it('viewport-fit=cover —— 没有它 env(safe-area-inset-*) 全是 0', () => {
+    const html = readFileSync(join(ROOT, 'index.html'), 'utf8')
+    const vp = html.match(/name="viewport"[^>]*content="([^"]+)"/)
+    expect(vp, '找不到 viewport').not.toBeNull()
+    expect(vp![1], '没有 viewport-fit=cover，safe-area 变量永远是 0').toContain(
+      'viewport-fit=cover',
+    )
+  })
+})

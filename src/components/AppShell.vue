@@ -23,8 +23,21 @@ import TxnSheet from '@/components/TxnSheet.vue'
    *
    *   台面色现在是 body 自己的背景色（见 main.css），环境层是它的
    *   ::before。外壳只负责排版，不重画背景。
+   *
+   * ★ `pt-[env(safe-area-inset-top)]` 是给 iOS 沉浸式用的。
+   *
+   *   配合 index.html 里的 `apple-mobile-web-app-status-bar-style:
+   *   black-translucent`（Apple 原话：「To use the entire screen, set the
+   *   status bar style to translucent black」）—— 布局视口会覆盖整个屏幕，
+   *   连状态栏那块也归内容，于是台面与环境层的纹理一直铺到屏幕最上沿。
+   *
+   *   代价是系统不再给我们让位，**内容得自己让**：没有这行 padding-top，
+   *   「本月」与月份切换器会跑到状态栏底下。
+   *
+   *   两个环境都不会误伤：standalone 里它等于状态栏高度，
+   *   普通 Safari 标签页与桌面端都是 0。
    -->
-  <div class="min-h-dvh">
+  <div class="min-h-dvh pt-[env(safe-area-inset-top)]">
     <main class="mx-auto w-full max-w-[25rem] pb-[calc(3.5rem+1.5rem+env(safe-area-inset-bottom))]">
       <RouterView />
     </main>

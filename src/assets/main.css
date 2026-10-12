@@ -279,10 +279,26 @@
     而 body 自己那块仍是台面色。视觉上半点没变，除了那条带。
 
     代价：如果 iOS 也用 canvas 色去填**顶部**状态栏，那里会变成黑的。
-    按 Apple 的文档，`apple-mobile-web-app-status-bar-style: default`
-    下顶部是不透明的、由 `theme-color` 上色，所以不该受影响 ——
-    但这一条我无法在模拟器里验证（那正是本轮踩过的坑），
-    需要拿真机看一眼顶部。
+
+    ── 2026-10 追加：顶部已经改成 `black-translucent` ──
+
+    真机看过了：`default` 下顶部是一条**不透明的系统栏**，
+    内容从它下面开始 —— 颜色跟 theme-color 一致（所以看着「对」），
+    但纹理断在那里，读起来是一个「被裁成方形」的应用，
+    而不是一个占据整块屏幕的应用。
+
+    于是换成 `black-translucent`（Apple 原话：「To use the entire screen,
+    set the status bar style to translucent black」）：布局视口覆盖整个屏幕，
+    连状态栏那块也归内容，纹理一直铺到最上沿。
+    系统不再给我们让位，所以 AppShell 自己补 `pt-[env(safe-area-inset-top)]`。
+
+    **`html` 的背景在这两版里都是必需的**，但服务的对象变了：
+    现在它只负责底部那条带（Home Indicator 区，web 内容永远画不进去），
+    顶部已由内容自己铺满。
+
+    待真机确认：`black-translucent` 下状态栏文字是白色的。
+    我们的台面是浅灰 #E8E8E8 —— 若时间/电量读不清，
+    见 AGENTS 记录的两个备选（顶部压一条墨色带 / 退回 default）。
   */
   html {
     -webkit-text-size-adjust: 100%;
