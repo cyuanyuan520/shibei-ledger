@@ -10,6 +10,7 @@
  */
 import { ref, shallowRef, type Ref } from 'vue'
 import { ApiError } from '@/lib/api'
+import { readCache, writeCache } from '@/lib/resource-cache'
 
 export interface Resource<T> {
   data: Ref<T | null>
@@ -17,17 +18,48 @@ export interface Resource<T> {
   loading: Ref<boolean>
   /** 首次加载尚未完成（用于区分「初次骨架」与「切页时的旧数据」） */
   initial: Ref<boolean>
+  /**
+   * 当前显示的是**缓存里的旧数据**，新请求还在路上。
+   *
+   * 只用来给用户一个「正在更新」的提示。它不会长时间为 true：
+   * 请求一到就把数据换掉、它归 false；请求失败则显示错误。
+   */
+  stale: Ref<boolean>
   load: () => Promise<void>
 }
 
-export function useResource<T>(fetcher: () => Promise<T>): Resource<T> {
+/**
+ * @param fetcher  发请求
+ * @param cacheKey 给了就用「先给旧的，同时去要新的」—— 见 lib/resource-cache.ts。
+ *                 不给则行为与以前完全一致（有些资源不值得缓存）。
+ */
+export function useResource<T>(fetcher: () => Promise<T>, cacheKey?: string): Resource<T> {
   const data = shallowRef<T | null>(null)
   const error = ref<string | null>(null)
   const loading = ref(false)
   const initial = ref(true)
+  const stale = ref(false)
 
   // 每次请求递增。只有最后一次发出的请求有权写入结果。
   let sequence = 0
+
+  /*
+   * ★ 同步读一次缓存，把首帧直接填上。
+   *
+   * 这一步必须是**同步**的：只要 await 一次就会先渲染一帧空骨架，
+   * 而那正是我们要消除的东西。localStorage 是同步 API，
+   * 它平时被抱怨的「阻塞主线程」在这里恰好是优点。
+   *
+   * `initial` 同时置 false：缓存里有内容，就不该再画骨架。
+   */
+  if (cacheKey) {
+    const cached = readCache<T>(cacheKey)
+    if (cached !== null) {
+      data.value = cached
+      initial.value = false
+      stale.value = true
+    }
+  }
 
   async function load(): Promise<void> {
     const current = ++sequence
@@ -39,9 +71,19 @@ export function useResource<T>(fetcher: () => Promise<T>): Resource<T> {
       if (current !== sequence) return
       data.value = result
       initial.value = false
+      stale.value = false
+      if (cacheKey) writeCache(cacheKey, result)
     } catch (err) {
       if (current !== sequence) return
       error.value = err instanceof ApiError ? err.message : '数据加载失败，请稍后重试。'
+      /*
+       * ★ 失败时**不**退回缓存继续显示。
+       *
+       * 缓存里是**上一次**的数字，而用户读到的会是「现在的」。
+       * 一个记账应用把钱数显示得笃定而它是旧的，比报一个错严重得多 ——
+       * 这正是本项目一直在打的那种仗（同一件事两个数字）。
+       */
+      stale.value = false
       /*
        * 注意：失败时**不**把 initial 置 false（有测试钉住这一点）。
        *
@@ -63,5 +105,5 @@ export function useResource<T>(fetcher: () => Promise<T>): Resource<T> {
     }
   }
 
-  return { data, error, loading, initial, load }
+  return { data, error, loading, initial, stale, load }
 }
