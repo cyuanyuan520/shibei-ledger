@@ -380,3 +380,33 @@ test('记一笔的提示行不能随输入开关', () => {
     )
   }
 })
+
+test('备注输入框自己决定焦点样式，不用全局那圈描边', () => {
+  /**
+   * 备注是一行无边框的文字，位于两条发丝分隔线之间。
+   * 全局的 :focus-visible 给它画的是 2px 实线描边 —— 实测包围盒
+   * (20, 400, 484, 441)，一个 464×41 的纯黑矩形，像表单输入框，
+   * 在这个设计里格格不入。
+   *
+   * 改成让这一行的分隔线加墨：focus-visible 时 outline 关掉，
+   * 换成 2px 的内阴影下划线。实测差异区域只剩 (20, 441, 484, 443)，
+   * 一条 464×2 的墨色线。
+   */
+  const src = readFileSync(path.join(SRC, 'components/TxnSheet.vue'), 'utf8')
+  const lines = src.split('\n')
+
+  const at = lines.findIndex((l) => l.includes('aria-label="备注"'))
+  assert.ok(at >= 0, '没找到备注输入框，这条守卫在空转')
+
+  // 属性可能换行，向前后各看 6 行
+  const block = lines.slice(Math.max(0, at - 6), at + 7).join('\n')
+
+  assert.ok(
+    block.includes('focus-visible:outline-none'),
+    '备注框没关掉全局描边，聚焦时会出现一个纯黑矩形',
+  )
+  assert.ok(
+    block.includes('focus-visible:shadow-[inset_0_-2px_0_var(--ink)]'),
+    '备注框没有自己的焦点下划线，键盘用户看不出焦点在哪',
+  )
+})
