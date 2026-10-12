@@ -18,8 +18,18 @@ const ROOT = path.resolve(import.meta.dirname, '..')
 const SOURCE = path.join(ROOT, 'public', 'icon.svg')
 const OUT_DIR = path.join(ROOT, 'public', 'icons')
 
-/** 与 --ink 一致。写死是必要的：SVG 里读不到 CSS 变量。 */
-const INK = '#1A1D1C'
+/**
+ * 与 --ink 一致。写死是必要的：SVG 里读不到 CSS 变量。
+ *
+ * ★ 它曾经写的是 #1A1D1C，而注释就写着「与 --ink 一致」——
+ *   而 --ink 是 #0A0A0A。一句写着「一致」的注释比没有注释更坏：
+ *   下一个人读到这里就不会去核对。
+ *
+ *   现在 test/theme.test.ts 里有一条测试盯着这个常量与 --ink 相等。
+ *   （它同时也盯着 public/icon.svg 与 favicon.svg 里的色值 ——
+ *    那两个才是图标真正的颜色来源，这个常量只用于 maskable 的底。）
+ */
+const INK = '#0A0A0A'
 
 const svg = readFileSync(SOURCE, 'utf8')
 const inner = svg.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '')

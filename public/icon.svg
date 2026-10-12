@@ -6,10 +6,10 @@
     单一图标同时满足 any 与 maskable：主体只占画布中段约 46%，
     落在 maskable 安全区（内切圆 80%）内，被裁成圆形也不会碰到笔画。
   -->
-  <rect width="512" height="512" fill="#1A1D1C" />
+  <rect width="512" height="512" fill="#0A0A0A" />
   <g
     fill="none"
-    stroke="#EFEDE7"
+    stroke="#FCFAF6"
     stroke-width="26"
     stroke-linecap="butt"
     stroke-linejoin="miter"
