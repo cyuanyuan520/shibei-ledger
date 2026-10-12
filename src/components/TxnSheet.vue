@@ -431,13 +431,27 @@ async function remove(): Promise<void> {
 
         <div class="perf mt-3"></div>
 
-        <!-- 备注只有一条下划线，没有边框 —— 它就是票面上金额旁边那半行小字 -->
+        <!--
+          备注只有一条下划线，没有边框 —— 它就是票面上金额旁边那半行小字。
+
+          ★ 这里原先有 `outline-none`，它把聚焦环静默地消掉了。
+
+          :focus-visible 的环写在 main.css 的 @layer base 里，而
+          `outline-none` 是 utilities 层的工具类 —— **层优先级高于选择器特异性**，
+          所以全局那条规则被整条清掉，而不是被覆盖成另一种样式。
+          实测：聚焦前后那块区域 76744 个像素里变化 **0**。
+          （同一个坑在 [role='tabpanel'] 上已经踩过一次。）
+
+          ★ 另外它原先没有可访问名称，只有一个 placeholder ——
+          而 placeholder 不是标签：输入之后它就没了，屏幕阅读器也不一定念它。
+        -->
         <input
           v-model="note"
           type="text"
           maxlength="60"
           placeholder="备注"
-          class="w-full bg-transparent py-2.5 text-[0.875rem] text-ink outline-none placeholder:text-ink-faint"
+          aria-label="备注"
+          class="w-full bg-transparent py-2.5 text-[0.875rem] text-ink placeholder:text-ink-faint"
           @keydown.enter="save"
         />
       </div>

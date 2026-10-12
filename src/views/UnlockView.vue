@@ -113,7 +113,7 @@ async function submit(): Promise<void> {
             spellcheck="false"
             :aria-invalid="errorText ? 'true' : undefined"
             aria-describedby="access-key-note"
-            class="num mt-2 h-11 w-full border-b-2 border-ink bg-transparent text-[1.0625rem] text-ink outline-none"
+            class="num mt-2 h-11 w-full border-b-2 border-ink bg-transparent text-[1.0625rem] text-ink"
             @input="clearErrors()"
           />
 

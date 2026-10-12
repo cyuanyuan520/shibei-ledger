@@ -33,11 +33,27 @@ const isCurrentMonth = computed(() => props.modelValue === toMonthKey(new Date()
 </script>
 
 <template>
+  <!--
+    ★ 外面这层 `overflow-hidden` 会把焦点环裁掉。
+
+    焦点环是 `outline: 2px solid` 配 `outline-offset: 2px` —— 它画在按钮
+    **外面** 2px 处，而这一层把它框在圆角里，于是环的左边/上边/下边全没了，
+    只剩右边那一条落在**相邻那个按钮身上**。实测：按钮本体 64×64 设备像素，
+    而聚焦后墨迹包围盒是 8×255 —— 一条竖线，没有描出被聚焦的控件。
+
+    而这两个箭头是整个页面最先 Tab 到的两个控件。
+
+    修法是把这两个按钮的环**向内缩**：`outline-offset` 取负值时，
+    outline 画在元素**内部**，于是裁不掉，而且仍然完整地包围着按钮。
+
+    写法必须能压过 `@layer base` 里的全局 :focus-visible —— 工具类属于
+    utilities 层，层优先级高于选择器特异性，所以这里能赢。
+  -->
   <div class="flex items-center gap-2">
     <div class="flex items-center overflow-hidden rounded-md border border-ink/25 bg-paper/70">
       <button
         type="button"
-        class="flex size-8 items-center justify-center text-ink transition-colors active:bg-paper-sunk"
+        class="flex size-8 items-center justify-center text-ink transition-colors focus-visible:[outline-offset:-2px] active:bg-paper-sunk"
         aria-label="上一个月"
         @click="step(-1)"
       >
@@ -48,7 +64,7 @@ const isCurrentMonth = computed(() => props.modelValue === toMonthKey(new Date()
 
       <button
         type="button"
-        class="flex size-8 items-center justify-center text-ink transition-colors active:bg-paper-sunk"
+        class="flex size-8 items-center justify-center text-ink transition-colors focus-visible:[outline-offset:-2px] active:bg-paper-sunk"
         aria-label="下一个月"
         @click="step(1)"
       >
