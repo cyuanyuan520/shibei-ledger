@@ -107,7 +107,7 @@ SESSION_SECRET
 ```bash
 npm run dev            # http://127.0.0.1:5173
 npm run dev:lan        # 同局域网，方便用真机调
-npm test               # 117 项单元测试
+npm test               # 202 项单元测试（纯逻辑 + 组件）
 npm run typecheck      # 三遍 tsc（前端 / 服务端 / 测试）
 ```
 
@@ -216,6 +216,39 @@ Vercel 免费额度的 Cron 是每日一次，而它会为「用户根本没打�
 趋势的满幅是最高的那个月，预算的满幅是额度本身。它们必须长得不一样，
 否则读者会以为最高的那个月占了百分之百 —— 具体怎么区分见
 `src/views/StatsView.vue` 的注释。
+
+## 已知问题
+
+### 模拟器里的撕边阴影横线 —— 不是产品缺陷
+
+在 Chrome / Edge 的开发者工具里**切换到移动设备仿真**（实测 iPhone 16，
+393×852 @DPR3）时，小票撕边处的阴影会变成一条平直的横带。
+
+已经在真机（iPhone XR，已安装的 PWA）上确认：**这个问题不存在**。
+它是开发工具的设备仿真在非整数布局视口缩放下的光栅化产物。
+
+当时排查过的路（供后来人不要再跑一遍）：
+
+- Chrome 与 Firefox 在桌面尺寸下截图**逐像素相同**，加上环境层也没有差异
+- 最小复现页需带 `<meta name="viewport">`，否则 `mobile: true` 会退到 980px 布局视口
+- 被否掉的三个假设：逐列扫描量到的其实是纸的边界（它本来就跟着齿走）；
+  `mask-image` 与 `conic-gradient` 两条实现路径的 A/B 结果完全相同
+
+### iOS 沉浸式状态栏 —— 暂时搁置
+
+iPhone Safari 添加到主屏幕后，顶部状态栏是一条不透明的系统栏，
+内容从它下面开始（而不是铺满整屏）。底部那一条（Home Indicator 区）已修。
+
+**底部为什么能修、顶部为什么不能**：Apple 的文档写明，底部那块
+web 内容永远画不进去，系统用 `html`/`body` 的背景色填它 ——
+所以让两边的颜色一样就看不见了（`main.css` 里 `html` 的背景就是这么来的）。
+顶部则是另一种机制。试过 `black-translucent` + 两处
+`env(safe-area-inset-top)`，真机上无效，已退回（commit `436adb6`）。
+
+下次的正确入口**不是先改 CSS**，而是先用真机量出「系统到底给了我们哪块屏幕」
+（`innerHeight` vs `screen.height`、`env(safe-area-inset-*)` 的实际值）。
+`test/theme.test.ts` 里留下了两条守卫，它们守的是
+「状态栏样式与 safe-area padding 必须成对改」，两个方向都守。
 
 ## 数据与隐私
 
