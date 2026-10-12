@@ -4,7 +4,7 @@
  *   npm run dev                    （另一个终端）
  *   APP_ACCESS_KEY=<密钥> npm run test:e2e
  *
- * ── 这一层为什么不能只靠单测 ──
+ * ── 这一层为什么不能只靠单测
  *
  * occurrences() 的日期推算有 25 项单测盯着，但那些测试碰不到：
  *   · 水位线到底有没有真的写进数据库（batch 里少一条 update 也照样「成功」）

@@ -1,46 +1,20 @@
 // @vitest-environment node
 //
-// 显式声明 node 环境。
-//   这个文件只用 node: 内建模块（fs / path / assert），没有 DOM 需求，
-//   而 vitest.config.ts 的全局 environment 是 happy-dom。
-//   现在的 vitest 版本在 happy-dom 下仍然解析 node: 内建模块，所以不加也能过 ——
-//   但那是依赖一个没被承诺的行为：一次小版本升级就可能让这四个文件在 import 阶段报
-//   「No such built-in module: node:」，而症状是测试数量悄悄变少而不是变红。
-//   一行 pragma 换掉这个不确定性。
+// 本文件只用 node: 内建模块，没有 DOM 需求，而 vitest.config.ts 的全局
+// environment 是 happy-dom。在 happy-dom 下解析 node: 内建模块属于未被承诺的
+// 行为，一旦失效，症状是测试数量悄悄变少而不是变红。显式声明可以避开。
 
 /**
  * 前端静态守卫。
  *
- *   npm test
+ * 检查那些静态可判、但破坏了也不会报错的前端写法。
  *
- * ── 为什么需要这样一条测试 ──
+ * 端到端测试打在真实 HTTP 与真实数据库上，看不到前端内部的响应式契约。
+ * 一个典型例子：在 script setup 顶层把 props 解构成常量。组件被 v-for 复用时，
+ * 那个常量停在首次渲染的值上，界面不报错、不空白，只是安静地显示旧数字。
+ * 这类问题只在组件被复用时出现，手工点一遍是看不到的。
  *
- * 本项目有 58 项打到真实 HTTP + 真实 Neon 的端到端测试，它们对服务端很严格；
- * 但前端一行都没有覆盖。而这个缺口刚刚以最坏的形式暴露过一次：
- *
- *   DayReceipt.vue 里写着 const dayExpense = props.group.expenseCents。
- *
- * 父组件用 v-for + :key="group.date" 渲染它，所以同一天的分组实例是
- * 被复用而不是重建的。props 解构成常量之后，那个常量停在首次渲染的值上 ——
- * 界面不报错、不空白、不闪烁，只是安静地显示一个旧数字。
- *
- * 后果：用户今天先记 ¥50 再记 ¥20，列表两行加起来 70，日计写 50，
- * 而页头的月结算写 70。同一屏上两个都「看起来对」的数字。它不会自愈 ——
- * 重新拉数据也不行，只有换月份或换路由才恢复。
- *
- * 这类 bug 的形态很固定：它只在「组件被复用」时才出现，
- * 所以写组件的人只要在干净的一次性环境里手点一遍，永远看不到它。
- * 端到端测试同理 —— 它们看不到前端内部的响应式契约。
- *
- * ── 这条守卫的定位 ──
- *
- * 它是一条针对特定模式的静态检查，不是通用的正确性保证。
- * 它抓的是「在 script setup 顶层把 props 解构成常量」这一种写法 ——
- * 本仓里出现过一次的那种。它不会抓响应式问题的其它形态。
- *
- * 真正的答案是引入组件测试基建（vitest + @vue/test-utils），
- * 断言「props 变化必须反映到 DOM」。在那之前，这条守卫比什么都没有强得多：
- * 它零依赖、跑得快、而且只在真的出现这个模式时才报。
+ * 这里的每一条都是针对特定模式的静态检查，不是通用的正确性保证。
  */
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
@@ -77,32 +51,8 @@ function walk(dir: string): string[] {
 /**
  * 找出 script setup 顶层的 props 快照。
  *
- * ── 覆盖的四种写法 ──
- *
- *   const a = props.x            取属性
- *   const a = props.x.y          取嵌套属性
- *   const a = props?.x           可选链       ← 曾经漏掉
- *   const a = props['x']         下标       ← 曾经漏掉
- *   const { x } = props          解构       ← 曾经漏掉，且是最常被写出来的形式
- *
- * 前三版只匹了 ^const \w+ = props\.[\w.]+$，于是它对自己的名字撒谎：
- *   文件头写着「它抓的是把 props 解构成常量这一种写法」，而解构恰好逃得掉。
- *   用探针组件验过：
- *
- *     const { group } = props                    ← 不报（字面意义上的「解构成常量」）
- *     const dayExpense = props.group.expenseCents ← 报 ✓
- *     const dayIncome = props.group?.expenseCents ← 不报
- *     const viaBracket = props['group']           ← 不报
- *
- *   而可选链正是 DayReceipt 那次 P0 的同期变体。
- *
- * ── 判定要点 ──
- *
- *   - 必须在顶层（行首不缩进）。写在 watch / computed 回调体内的
- *     const x = props.y 是安全的，那是每次重新执行时重新取值。
- *   - 右边必须以 props 开头。const x = computed(() => props.y) 不匹配。
- *   - 先剥掉注释：一段引用同一段代码的注释会被当成代码 ——
- *     这个坑在这个仓库里踩过两次（朴素的字符串替换、以及首屏色值守卫）。
+ * 下面五种写法都要认，少一种就会漏。
+ * 解构是最常被写出来的一种，也最容易漏。
  */
 interface SnapshotPattern {
   /** 报错文案里用的名字 */

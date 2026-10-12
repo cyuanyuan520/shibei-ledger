@@ -3,7 +3,7 @@
  *
  *   node scripts/fetch-shadcn.mjs [组件名...]
  *
- * ── 为什么不用 npx shadcn-vue add ──
+ * ── 为什么不用 npx shadcn-vue add
  * shadcn 的组件本质就是「复制进你项目的源文件」，CLI 只负责把注册表里的
  * JSON 解开落盘。而 CLI 内部的 HTTP 客户端不认 HTTP_PROXY（Node 的原生 fetch
  * 在 v24 需要 NODE_USE_ENV_PROXY=1 才认，但 CLI 用的不是原生 fetch），

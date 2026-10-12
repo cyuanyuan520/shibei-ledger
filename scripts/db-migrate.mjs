@@ -3,7 +3,7 @@
  *
  *   npm run db:migrate
  *
- * ── 为什么不用 drizzle-kit migrate ──
+ * ── 为什么不用 drizzle-kit migrate
  * 在本项目的实际环境里（Windows + Neon 的 HTTP 驱动），它会在打印完
  * 「Using '@neondatabase/serverless' driver」之后，以退出码 1 结束，
  * 而一个字都不打印：spinner 转完就停，既不建表也不报错。
@@ -48,7 +48,7 @@ if (!existsSync(JOURNAL)) {
 }
 
 /**
- * ── 为什么用 WebSocket 的 Pool 而不是 HTTP 的 neon() ──
+ * ── 为什么用 WebSocket 的 Pool 而不是 HTTP 的 neon()
  * 这是本次排查最关键的发现：HTTP 驱动一次只能发一条语句，
  * 而 sql.unsafe(多语句字符串) 不会报错，只是静默不执行。
  * 这就是 drizzle-kit 的 migrate 为什么会「退出码 1 但一个字不打印」——
