@@ -75,34 +75,86 @@ function walk(dir: string): string[] {
 }
 
 /**
- * 找出 script setup 顶层的 `const X = props.y` / `= props.y.z`。
+ * 找出 script setup 顶层的 props 快照。
  *
- * 判定要点：
- *   - 必须**在顶层**（缩进为零）。写在 `watch` / `computed` 回调体内的
+ * ── 覆盖的四种写法 ──
+ *
+ *   const a = props.x            取属性
+ *   const a = props.x.y          取嵌套属性
+ *   const a = props?.x           可选链       ← 曾经漏掉
+ *   const a = props['x']         下标       ← 曾经漏掉
+ *   const { x } = props          解构       ← 曾经漏掉，且是最常被写出来的形式
+ *
+ * ★ 前三版只匹了 `^const \w+ = props\.[\w.]+$`，于是它对**自己的名字**撒谎：
+ *   文件头写着「它抓的是把 props 解构成常量这一种写法」，而解构恰好逃得掉。
+ *   用探针组件验过：
+ *
+ *     const { group } = props                    ← 不报（字面意义上的「解构成常量」）
+ *     const dayExpense = props.group.expenseCents ← 报 ✓
+ *     const dayIncome = props.group?.expenseCents ← 不报
+ *     const viaBracket = props['group']           ← 不报
+ *
+ *   而可选链正是 DayReceipt 那次 P0 的**同期变体**。
+ *
+ * ── 判定要点 ──
+ *
+ *   - 必须**在顶层**（行首不缩进）。写在 `watch` / `computed` 回调体内的
  *     `const x = props.y` 是安全的，那是每次重新执行时重新取值。
- *   - 右边必须以 `props.` 开头。`const x = computed(() => props.y)` 不匹配。
- *   - 跳过注释行。
- *
- * 用正则而不是 AST：这里要抓的模式窄到可以用一句话说清楚，
- * 而引入一个解析器来抓它，成本远大于收益。
+ *   - 右边必须以 `props` 开头。`const x = computed(() => props.y)` 不匹配。
+ *   - 先剥掉注释：**一段引用同一段代码的注释会被当成代码** ——
+ *     这个坑在这个仓库里踩过两次（朴素的字符串替换、以及首屏色值守卫）。
  */
+interface SnapshotPattern {
+  /** 报错文案里用的名字 */
+  label: string
+  source: string
+}
+
+/** 一条命中：行号 + 是哪种写法 + 原文片段（给修的人定位用） */
 interface PropSnapshot {
   line: number
   name: string
   text: string
 }
 
+const SNAPSHOT_PATTERNS: SnapshotPattern[] = [
+  {
+    label: '把 props 解构成常量',
+    // 允许跨行：const {\n  group,\n} = props
+    source: '^(?:const|let|var)\\s*\\{[\\s\\S]{0,300}?\\}\\s*=\\s*props\\b',
+  },
+  {
+    label: '把 props 的属性取成常量',
+    // props. / props?. / props[ 都算 —— 三种都是「当场取一个值存下来」
+    source: '^(?:const|let|var)\\s+[\\w$]+\\s*=\\s*props\\s*(?:\\?\\.|\\.|\\[)',
+  },
+]
+
+/** 剥掉块注释与整行的行内注释，避开「注释里引用了同一段代码」 */
+function stripComments(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, (block) => '\n'.repeat(block.split('\n').length - 1))
+    .split('\n')
+    .map((line) => (/^\s*(\/\/|\*)/.test(line) ? '' : line))
+    .join('\n')
+}
+
 function findPropSnapshots(source: string): PropSnapshot[] {
+  const stripped = stripComments(source)
   const hits: PropSnapshot[] = []
-  const lines = source.split('\n')
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i]
-    if (/^\s+\*|^\s*\/\//.test(line)) continue
-    if (!/^\S/.test(line)) continue // 只看向左顶格的语句
-    const match = line.match(/^const\s+(\w+)\s*=\s*props\.[\w.]+\s*$/)
-    if (match) hits.push({ line: i + 1, name: match[1], text: line.trim() })
+
+  for (const pattern of SNAPSHOT_PATTERNS) {
+    for (const match of stripped.matchAll(new RegExp(pattern.source, 'gm'))) {
+      const start = match.index ?? 0
+      hits.push({
+        line: stripped.slice(0, start).split('\n').length,
+        name: pattern.label,
+        text: match[0].replace(/\s+/g, ' ').slice(0, 60),
+      })
+    }
   }
-  return hits
+
+  return hits.sort((a, b) => a.line - b.line)
 }
 
 test('不得把 props 解构成常量（组件复用时它会停在旧值上）', () => {
@@ -114,7 +166,7 @@ test('不得把 props 解构成常量（组件复用时它会停在旧值上）'
     const script = source.match(/<script[^>]*>([\s\S]*?)<\/script>/)?.[1] ?? ''
     for (const hit of findPropSnapshots(script)) {
       offenders.push(
-        `${path.relative(path.resolve(SRC, '..'), file)}:${hit.line}  ${hit.text}`,
+        `${path.relative(path.resolve(SRC, '..'), file)}:${hit.line}  [${hit.name}] ${hit.text}`,
       )
     }
   }
@@ -122,21 +174,49 @@ test('不得把 props 解构成常量（组件复用时它会停在旧值上）'
   assert.deepEqual(
     offenders,
     [],
-    `\n发现把 props 解构成常量的写法：\n  ${offenders.join('\n  ')}\n\n` +
+    `\n发现 props 快照（组件被复用时它们会停在旧值上）：\n  ${offenders.join('\n  ')}\n\n` +
       '这几行在组件被复用时不会更新。改成 computed：\n' +
       '  const 名字 = computed(() => props.xxx.yyy)\n' +
       '或者干脆在模板里直接写 props 的路径（模板是每次渲染重新求值的）。\n' +
+      '解构也一样危险（`const { x } = props`）：想给局部起个短名字就用 computed 包一层。\n' +
       '详见本文件顶部的说明。\n',
   )
 })
 
 test('守卫本身有效：空样本通过，典型样本报错', () => {
   // 一条静态检查最怕的是「它其实什么也没检查」—— 比如正则写错导致永远不匹配，
-  // 于是永远绿灯。这里用两个反向样本把这条守卫钉住。
+  // 于是永远绿灯。这里用正反样本把这条守卫钉住。
+  //
+  // ★ 这组样本里前四个曾经全都是「应当报但没报」的 —— 见函数注释。
   assert.deepEqual(findPropSnapshots('const a = computed(() => props.x)\n'), [])
   assert.deepEqual(findPropSnapshots('  const a = props.x\n'), [], '缩进的不该报（在回调体内是安全的）')
+
+  // 取属性：三种写法都是「当场取一个值存下来」
   assert.equal(findPropSnapshots('const a = props.x.y\n').length, 1)
   assert.equal(findPropSnapshots('const a = props.x\n').length, 1)
+  assert.equal(findPropSnapshots('const a = props.x?.y\n').length, 1, '可选链')
+  assert.equal(findPropSnapshots(`const a = props['x']\n`).length, 1, '下标')
+
+  // 解构：最常被写出来的形式
+  assert.equal(findPropSnapshots('const { a } = props\n').length, 1, '单行解构')
+  assert.equal(findPropSnapshots('const { a, b } = props.group\n').length, 1)
+  assert.equal(
+    findPropSnapshots('const {\n  a,\n  b,\n} = props\n').length,
+    1,
+    '多行解构',
+  )
+
+  // 注释里引用同一段代码不算 —— 这个坑在本仓里踩过两次
+  assert.deepEqual(findPropSnapshots('// const a = props.x\n'), [])
+  assert.deepEqual(findPropSnapshots('/* const { a } = props */\n'), [])
+  assert.deepEqual(findPropSnapshots(' * const a = props.x\n'), [])
+})
+
+test('守卫能报到行号（不然修的人不知道去哪找）', () => {
+  const hits = findPropSnapshots('const ok = 1\nconst bad = props.x\n')
+  assert.equal(hits.length, 1)
+  assert.equal(hits[0]!.line, 2)
+  assert.equal(hits[0]!.name, '把 props 的属性取成常量')
 })
 
 test('守卫扫到了真实的文件（防止目录推导错导致空转）', () => {
