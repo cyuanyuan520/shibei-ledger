@@ -413,9 +413,18 @@ function showMore(): void {
           <!--
             迷你月历。
 
-            18×18 的格子配 4px 的间距 —— 比上一版（20×20 配 3px）更小更密，
+            18×18 的格子配 **6px** 的间距 —— 比上一版（20×20 配 3px）更小更密，
             而间距反而更大：格与格之间的空隙才是「一排格子」这个形态的来源，
-            贴在一起就成了色块。整块 150px。
+            贴在一起就成了色块。整块 162px。
+
+            ★ 6px 不是随手取的：**18 + 6 = 24**，而 24 是 WCAG 2.5.8（AA）
+              对触摸目标的要求。格子本身比 24 小，但规则里有一条
+              「间距」例外 —— 只要相邻目标的**中心距**不小于 24px 就通过。
+              上一版是 4px 间距、中心距 22px，两条都不满足。
+
+              也就是说那个 6px 是**规则算出来的**，不是目测顺手。
+              而格子太小、真的加到 24×24 的话，整块会从 162px 涨到 192px，
+              把用户想要的紧凑感吃掉。
 
             今天的标记用 **outline**：它是纯方形的、不参与布局，
             而且无论格子是实心还是空心都看得见 ——
@@ -423,11 +432,21 @@ function showMore(): void {
             写了 var(--ink) 而不是 Tailwind 的简写，是因为
             outline 在没写 style 时不显形，那种失败是静默的。
           -->
-          <div class="grid shrink-0 grid-cols-7 gap-1">
+          <div class="grid shrink-0 grid-cols-7 gap-1.5">
+            <!--
+              ★ 星期表头原先写的是 9px（text-[0.5625rem]）。
+
+              那不是「偏钝」而是**明确违规**：点阵字体的设计尺寸是 12px，
+              小于它的字号根本不是锐不锐的问题，而是字根本没画完。
+              而这条规矩是我自己写进 main.css 的 ——
+              **规矩在新写的代码里执行、在旧代码里不执行**，这正是它最坏的形态。
+
+              12px 放在 18px 宽的列里刚好（汉字字面约等于字号）。
+            -->
             <span
               v-for="label in WEEKDAY_HEAD"
               :key="label"
-              class="machine w-[1.125rem] pb-1 text-center text-[0.5625rem] leading-none"
+              class="machine w-[1.125rem] pb-1 text-center text-[0.75rem] leading-none"
               aria-hidden="true"
             >
               {{ label }}
@@ -465,19 +484,19 @@ function showMore(): void {
             <dt class="text-[0.75rem] leading-none text-ink-soft">已记天数</dt>
             <dd class="num text-[1.0625rem] leading-none font-medium text-ink">
               {{ streaks.recorded
-              }}<span class="ml-0.5 text-[0.6875rem] font-normal text-ink-soft">天</span>
+              }}<span class="ml-0.5 text-[0.75rem] font-normal text-ink-soft">天</span>
             </dd>
 
             <dt class="text-[0.75rem] leading-none text-ink-soft">当前连续</dt>
             <dd class="num text-[1.0625rem] leading-none font-medium text-ink">
               {{ streaks.current
-              }}<span class="ml-0.5 text-[0.6875rem] font-normal text-ink-soft">天</span>
+              }}<span class="ml-0.5 text-[0.75rem] font-normal text-ink-soft">天</span>
             </dd>
 
             <dt class="text-[0.75rem] leading-none text-ink-soft">最长连续</dt>
             <dd class="num text-[1.0625rem] leading-none font-medium text-ink">
               {{ streaks.longest
-              }}<span class="ml-0.5 text-[0.6875rem] font-normal text-ink-soft">天</span>
+              }}<span class="ml-0.5 text-[0.75rem] font-normal text-ink-soft">天</span>
             </dd>
           </dl>
         </div>
