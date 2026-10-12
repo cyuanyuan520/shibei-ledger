@@ -227,3 +227,48 @@ test('守卫扫到了真实的文件（防止目录推导错导致空转）', ()
     '连 DayReceipt.vue 都没扫到，说明 scan 的根目录不对',
   )
 })
+
+/**
+ * ★ 反白块只能表达一个意思。
+ *
+ * `ReceiptTotal` 里原先写着「整个应用里只有一处用它」—— 那句是**错的**：
+ * 它出现在两张小票上（概览的月结、统计的月度合计）。
+ * 而那是对的：同一件事的两个视图，不是两个重点。
+ *
+ * 所以真正要守的不是「用了几次」，而是**只用它说一件事**：反白 = 结余。
+ * 拿它去标「超支」或者「预算用尽」，反白就贬值为一个普通的强调色 ——
+ * 而强调色用满之后就没有重点了。
+ */
+test('反白块（variant="reverse"）只能用来标结余', () => {
+  const files = walk(SRC)
+  const offenders: string[] = []
+  let uses = 0
+
+  for (const file of files) {
+    const lines = readFileSync(file, 'utf8').split('\n')
+    lines.forEach((line, i) => {
+      if (!line.includes('variant="reverse"')) return
+      uses += 1
+      /*
+       * 属性可能恰好不在同一行（格式化之后会分多行），所以上下各看 6 行。
+       *
+       * 不能只看同一行：那样会在排版变了一下之后安静地少扫到一次，
+       * 而「少扫到」在这类守卫里的表现就是**永远绿** ——
+       * 这个项目已经在同一个形状上踩过四次（色彩守卫、readBoot、
+       * 重命名、以及本轮的 safe-area 断言）。
+       * 所以下面还有一条 uses > 0，防它空转。
+       */
+      const nearby = lines.slice(Math.max(0, i - 6), i + 7).join('\n')
+      if (!nearby.includes('label="结余"')) {
+        offenders.push(`${path.relative(SRC, file)}:${i + 1}`)
+      }
+    })
+  }
+
+  assert.ok(uses > 0, '一个都没扫到 —— 这个守卫在空转，它没在守任何东西')
+  assert.deepEqual(
+    offenders,
+    [],
+    `这些地方把反白块用在结余以外的语义上：${offenders.join(', ')}`,
+  )
+})

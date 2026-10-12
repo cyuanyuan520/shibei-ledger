@@ -307,6 +307,18 @@
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
     background-color: var(--ink);
+    /*
+     * ★ 键盘 Tab 时，浏览器把焦点元素滚到**贴着视口底边**，
+     *   而底部机台条是固定的 —— 它正好盖住那个刚拿到焦点的元素。
+     *
+     *   对鼠标用户这不存在的；对键盘与读屏用户，它意味着
+     *   「你按了 Tab，焦点确实移了，但你看不到它去哪了」。
+     *
+     *   这个数必须与 AppShell 里 `main` 的 pb 是**同一个表达式**：
+     *   它俩描述的是同一件事（底部要让出多少），两处不一致时
+     *   一边多让一点、一边少让一点，而两边的差值恰好就是被遮住的那几像素。
+     */
+    scroll-padding-bottom: calc(3.5rem + 1.5rem + env(safe-area-inset-bottom));
   }
 
   body {
