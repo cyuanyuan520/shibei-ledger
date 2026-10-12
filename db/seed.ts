@@ -15,7 +15,7 @@
  * ── seed 只做两件事 ──
  *   1. 补齐缺失的预置项
  *   2. 对齐图标与排序
- * 它**绝不**碰 name、archived_at、initial_balance_cents —— 那些是用户的领地。
+ * 它绝不碰 name、archived_at、initial_balance_cents —— 那些是用户的领地。
  * 换句话说：seed 只负责「东西齐不齐、整不整齐」，不负责「把用户的选择改回去」。
  */
 import { existsSync } from 'node:fs'
@@ -41,7 +41,7 @@ interface Counters {
   updated: number
 }
 
-// ---------------------------------------------------------------------------
+// 
 
 async function seedAccounts(): Promise<Counters> {
   const existing = await db()
@@ -88,7 +88,7 @@ async function seedAccounts(): Promise<Counters> {
   return counters
 }
 
-// ---------------------------------------------------------------------------
+// 
 
 async function seedCategories(): Promise<Counters> {
   const existing = await db()
@@ -150,7 +150,7 @@ async function seedCategories(): Promise<Counters> {
         const [created] = await db()
           .insert(categories)
           .values({
-            // 父 id 用**当前**的 rootId：父若被改名，子目仍然挂在正确的那一行上
+            // 父 id 用当前的 rootId：父若被改名，子目仍然挂在正确的那一行上
             parentId: rootId,
             kind,
             name: childName,
@@ -174,7 +174,7 @@ async function seedCategories(): Promise<Counters> {
   return counters
 }
 
-// ---------------------------------------------------------------------------
+// 
 
 /**
  * 让优化器知道真实的行数分布。

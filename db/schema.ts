@@ -3,20 +3,20 @@
  *
  * 三条贯穿全表的硬约束，都由数据库而不是应用层保证：
  *
- *   1. **金额一律整数分**（bigint）。浮点数存钱是记账软件最经典的自伤：
- *      `0.1 + 0.2 !== 0.3`，到了月末汇总就会莫名少一分，而用户完全无从解释。
+ *   1. 金额一律整数分（bigint）。浮点数存钱是记账软件最经典的自伤：
+ *      0.1 + 0.2 !== 0.3，到了月末汇总就会莫名少一分，而用户完全无从解释。
  *      用 bigint 而不是 integer：输入侧允许 9 位整数（约 ¥999,999,999.99），
  *      而 int4 上限 2,147,483,647 分只到 ¥21,474,836.47，差 46 倍 ——
  *      一笔大额录入就会在线上变成 500。
  *
- *   2. **日期一律 `date` 而不是 `timestamptz`**。记账日是「人所在时区的那一天」，
+ *   2. 日期一律 date 而不是 timestamptz。记账日是「人所在时区的那一天」，
  *      不是某个时间点。用 timestamptz 的话，UTC+8 的晚间记账会整体错一天，
  *      月末分组的边界也会漂。
  *
- *   3. **账户余额由流水推导**，不冗余存储。任何缓存字段迟早会和流水对不上，
+ *   3. 账户余额由流水推导，不冗余存储。任何缓存字段迟早会和流水对不上，
  *      而对不上的账本比没有账本更糟。
  *
- * 周期记账的幂等性同理交给数据库：`txn_recurring_unique` 让「同一个规则在同一天
+ * 周期记账的幂等性同理交给数据库：txn_recurring_unique 让「同一个规则在同一天
  * 生成两笔」在物理上不可能发生，而不是靠应用层「记得先查一下」。
  */
 import { sql, type SQL } from 'drizzle-orm'
@@ -60,25 +60,25 @@ const updatedAt = () => timestamp('updated_at', { withTimezone: true }).notNull(
 /**
  * 把常量数组变成 SQL 的 IN 列表。
  *
- * 必须内联成**字面量**，不能用 `sql.join` 的参数化形式 ——
- * 那会生成 `in ($1, $2, $3)`，而 Postgres 的 DDL（CREATE TABLE / CHECK）
+ * 必须内联成字面量，不能用 sql.join 的参数化形式 ——
+ * 那会生成 in ($1, $2, $3)，而 Postgres 的 DDL（CREATE TABLE / CHECK）
  * 不接受参数占位符，迁移会以一句很难看懂的解析错误失败。
  *
  * 这里不存在注入面：值全部来自 shared/domain.ts 的编译期常量，
  * 不经过任何用户输入。转义单引号只是形式上的稳妥。
  *
  * 为什么需要它：列类型是 text 而非 pg enum（加值不需要 ALTER TYPE，迁移更轻），
- * 代价就是**必须自己补 CHECK** —— 否则 `kind = 'foo'` 能写进去，
- * 而聚合里的 `case when kind='expense'` 会把它当成 0：用户会看到
+ * 代价就是必须自己补 CHECK —— 否则 kind = 'foo' 能写进去，
+ * 而聚合里的 case when kind='expense' 会把它当成 0：用户会看到
  * 「本月 12 笔，合计 ¥0」这种无法解释的界面。
  */
 function inList(values: readonly string[]): SQL {
   return sql.raw(values.map((value) => `'${value.replace(/'/g, "''")}'`).join(', '))
 }
 
-// ---------------------------------------------------------------------------
+// 
 // 账户
-// ---------------------------------------------------------------------------
+// 
 
 export const accounts = pgTable(
   'accounts',
@@ -116,9 +116,9 @@ export const accounts = pgTable(
   ],
 )
 
-// ---------------------------------------------------------------------------
+// 
 // 分类（两级：一级是「科目」，二级是「子目」）
-// ---------------------------------------------------------------------------
+// 
 
 export const categories = pgTable(
   'categories',
@@ -136,10 +136,10 @@ export const categories = pgTable(
      * seed 的稳定身份。
      *
      * 为什么不能按 name 匹配：用户把「餐饮」改名为「吃饭」后，seed 在
-     * name 表里找不到「餐饮」，就会**重新创建一个「餐饮」**，而且它的 10 个子目
+     * name 表里找不到「餐饮」，就会重新创建一个「餐饮」，而且它的 10 个子目
      * 也会按新父 id 全部重建 —— 改一个名字换来 11 行幽灵数据，用户无从解释。
      *
-     * 职责划分：`seed_key` 是 seed 的唯一身份，`name` 是用户的展示字段。
+     * 职责划分：seed_key 是 seed 的唯一身份，name 是用户的展示字段。
      * 预置分类可以改名、可以归档，seed 只负责补齐缺失项与对齐图标/排序，
      * 绝不把用户的选择改回去。
      */
@@ -160,15 +160,15 @@ export const categories = pgTable(
     /**
      * 作为复合外键的目标，让「子目与父级同属支出或收入」成为数据库事实。
      *
-     * 必须用 `unique()`（表内 UNIQUE 约束）而不是 `uniqueIndex()`。
-     * 后者会被 drizzle-kit 排到所有 `ALTER TABLE ... ADD CONSTRAINT ... FOREIGN KEY`
-     * **之后**执行，而那时外键已经要求被引用列唯一了 —— 迁移会以
+     * 必须用 unique()（表内 UNIQUE 约束）而不是 uniqueIndex()。
+     * 后者会被 drizzle-kit 排到所有 ALTER TABLE ... ADD CONSTRAINT ... FOREIGN KEY
+     * 之后执行，而那时外键已经要求被引用列唯一了 —— 迁移会以
      * 「there is no unique constraint matching given keys」失败。
      */
     unique('categories_id_kind_unique').on(t.id, t.kind),
     /**
      * 父子 kind 必须一致。
-     * MATCH SIMPLE 的语义正好是我们想要的：`parent_id is null` 时至少一列为 NULL，
+     * MATCH SIMPLE 的语义正好是我们想要的：parent_id is null 时至少一列为 NULL，
      * 约束自动跳过，所以一级分类不受影响。
      */
     foreignKey({
@@ -177,7 +177,7 @@ export const categories = pgTable(
       name: 'categories_parent_kind_fk',
     }).onDelete('cascade'),
     // 同一层级下不允许重名。拆成两个 partial unique index 是因为 SQL 里
-    // NULL 互不相等，`unique (kind, parent_id, name)` 挡不住一级分类重复。
+    // NULL 互不相等，unique (kind, parent_id, name) 挡不住一级分类重复。
     uniqueIndex('categories_root_unique')
       .on(t.kind, t.name)
       .where(sql`${t.parentId} is null and ${t.archivedAt} is null`),
@@ -190,9 +190,9 @@ export const categories = pgTable(
   ],
 )
 
-// ---------------------------------------------------------------------------
+// 
 // 周期记账规则
-// ---------------------------------------------------------------------------
+// 
 
 export const recurringRules = pgTable(
   'recurring_rules',
@@ -233,7 +233,7 @@ export const recurringRules = pgTable(
      * 周期所需的「哪一天」必须给全。
      *
      * 缺了它，一条「每月，但没说几号」的规则可以存进库，
-     * 而补生成时 `dayOfMonth ?? startsOn 的日` 会**静默地**把规则理解成
+     * 而补生成时 dayOfMonth ?? startsOn 的日 会静默地把规则理解成
      * 「每月 startsOn 那天」—— 于是用户看到的是「我明明没选日期，它却自己定了」。
      * 宁可在写入时拒掉。
      *
@@ -265,9 +265,9 @@ export const recurringRules = pgTable(
   ],
 )
 
-// ---------------------------------------------------------------------------
+// 
 // 流水
-// ---------------------------------------------------------------------------
+// 
 
 export const transactions = pgTable(
   'transactions',
@@ -316,17 +316,17 @@ export const transactions = pgTable(
     index('txn_category_idx').on(t.categoryId, t.occurredOn),
     index('txn_account_idx').on(t.accountId, t.occurredOn),
     // 转账的「进账侧」也需要索引：否则账户余额推导里的
-    // `account_id = a.id or to_account_id = a.id` 只能用 Join Filter，
+    // account_id = a.id or to_account_id = a.id 只能用 Join Filter，
     // 退化成对整张流水表的物化重扫（BitmapOr 要求两侧都有索引）。
     index('txn_to_account_idx').on(t.toAccountId, t.occurredOn),
 
     /**
      * 流水的 kind 必须与它的分类一致。
      *
-     * 之前这是一个真实缺口：`POST {kind:'expense', categoryId:<收入分类>}` 会 201 成功，
+     * 之前这是一个真实缺口：POST {kind:'expense', categoryId:<收入分类>} 会 201 成功，
      * 而 Phase 4 按分类统计时会把它算进错误的口径 —— 数字看起来正常，只是错了。
      * 用复合外键而不是在 handler 里多查一次：零额外往返，且 PATCH 与直接 SQL 同样拦得住。
-     * MATCH SIMPLE：`category_id is null`（含转账）自动跳过。
+     * MATCH SIMPLE：category_id is null（含转账）自动跳过。
      */
     foreignKey({
       columns: [t.categoryId, t.kind],
@@ -342,9 +342,9 @@ export const transactions = pgTable(
   ],
 )
 
-// ---------------------------------------------------------------------------
+// 
 // 预算
-// ---------------------------------------------------------------------------
+// 
 
 export const budgets = pgTable(
   'budgets',
@@ -370,9 +370,9 @@ export const budgets = pgTable(
   ],
 )
 
-// ---------------------------------------------------------------------------
+// 
 // 推导类型
-// ---------------------------------------------------------------------------
+// 
 
 export type Account = typeof accounts.$inferSelect
 export type NewAccount = typeof accounts.$inferInsert
