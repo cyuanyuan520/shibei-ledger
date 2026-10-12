@@ -15,15 +15,13 @@
  *   月度趋势 → 横向墨条，无轨道（它是「比最多的那个月小多少」）
  *   每日分布 → 一列细墨柱（31 个点，只给形状，不给数字）
  *
- * ── 两种 100% 必须长得不一样 ──
+ * 占比与趋势都是一条横线，但尺度含义完全不同：前者相对「各项之和」，
+ * 后者相对「最大的那个月」。画成同一个样子，读者会以为最高的那个月占了 100%。
  *
- * 占比与趋势都是一条横线，但它们的满幅含义完全不同：前者是「各项之和」，
- * 后者是「最大的那个月」。画成同一个样子，读者会以为最高的那个月占了 100%。
- *
- * 区分手段有三个，都用上了：
- *   1. 占比有浅色轨道（满幅是各部分之和，必须看得见）；趋势没有轨道
- *   2. 占比每条都标百分比；趋势只在下面用一行机器小字注明「满幅 = 多少钱」
- *   3. 排序不同：占比按金额降序（为了比较大小），趋势按月份升序（为了看时间）
+ * 区分手段有三个：
+ *   1. 占比有浅色轨道；趋势没有轨道
+ *   2. 占比每条都标百分比；趋势只用一行小字给出最高月的金额
+ *   3. 排序不同：占比按金额降序，趋势按月份升序
  *
  * ── 为什么趋势不用柱状图 ──
  *
@@ -35,7 +33,7 @@ import { computed, ref, watch } from 'vue'
 import type { StatsResponse, TrendPointDto } from '@shared/contracts'
 import { useResource } from '@/composables/useResource'
 import { useLedgerStore } from '@/stores/ledger'
-import { formatYuan } from '@/lib/money'
+import { formatYuan, formatYuanWithSymbol } from '@/lib/money'
 import { monthPeriodLabel, monthShortName, receiptCode, toMonthKey } from '@/lib/date'
 import { queries } from '@/lib/queries'
 import MonthSwitcher from '@/components/MonthSwitcher.vue'
@@ -350,9 +348,6 @@ function signedPercent(value: number): string {
             <span class="machine">合计</span>
             <span class="num text-[0.875rem] text-ink">{{ formatYuan(sideTotal) }}</span>
           </div>
-          <p class="machine pt-3 leading-relaxed">
-            满幅 = 各项之和（含「未分类」）
-          </p>
         </template>
       </ReceiptPaper>
 
@@ -407,7 +402,7 @@ function signedPercent(value: number): string {
         </div>
 
         <p class="machine pt-3 leading-relaxed">
-          满幅 = {{ formatYuan(trendPeak) }}（最高那个月，与上图不同尺）
+          最高月{{ side === 'expense' ? '支出' : '收入' }}{{ formatYuanWithSymbol(trendPeak) }}
         </p>
       </ReceiptPaper>
 
@@ -446,7 +441,6 @@ function signedPercent(value: number): string {
 
         <div class="mt-1.5 flex justify-between gap-3">
           <span class="machine">1 日 — {{ stats.daily.length }} 日</span>
-          <span class="machine">满幅 {{ formatYuan(dailyPeak) }}</span>
         </div>
 
         <div class="mt-4">
