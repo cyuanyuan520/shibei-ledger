@@ -410,14 +410,28 @@ function showMore(): void {
             18px 是 3 格，正好。
           -->
           <p class="num text-[1.125rem] leading-none font-medium text-ink">记账索引</p>
-          <p class="machine leading-none">{{ monthShortName(month) }}</p>
+          <p class="machine leading-none text-ink-faint">{{ monthShortName(month) }}</p>
         </div>
 
         <div class="pt-3">
           <ReceiptRule variant="solid" />
         </div>
 
-        <div class="flex items-start gap-5 pt-3.5">
+        <!--
+          ★ 日历与统计是一块，不是左右两块。
+
+          上一版用「标签 —点线— 数值」，而点线的天职就是把两端撑开 ——
+          于是数值被顶到最右，中间留下一段什么都没说的空白，
+          整个展开区读起来就成了「左边一个日历、右边一张表」两个模块。
+
+          改成真正意义上的两列表格：标签一列、数值一列，两列都按内容宽度。
+          于是整块自然收紧，紧贴在日历右边，间距只剩 gap-3 的 12px。
+          右边的留白留着 —— 它比撑开的空白安静。
+
+          三行 items-center 对齐日历整体，而不是从星期行开始往下数：
+          后者会让统计看起来是日历的附注。
+        -->
+        <div class="flex items-center gap-3 pt-3.5">
           <!--
             迷你月历。
 
@@ -469,38 +483,26 @@ function showMore(): void {
             </template>
           </div>
 
-          <!-- 票据字段：标签 — 点线 — 数值 -->
-          <dl class="flex min-w-0 flex-1 flex-col gap-3 pt-6">
-            <div class="flex items-baseline gap-2">
-              <dt class="shrink-0 text-[0.75rem] leading-none text-ink-soft">已记</dt>
-              <span class="min-w-2 flex-1 border-b border-dotted border-rule" />
-              <dd class="num shrink-0 text-[1.0625rem] leading-none font-medium text-ink">
-                {{ streaks.recorded
-                }}<span class="ml-0.5 text-[0.6875rem] font-normal text-ink-soft">天</span>
-              </dd>
-            </div>
+          <dl class="grid shrink-0 grid-cols-[auto_auto] items-baseline gap-x-4 gap-y-3">
+            <dt class="text-[0.75rem] leading-none text-ink-soft">已记</dt>
+            <dd class="num text-[1.0625rem] leading-none font-medium text-ink">
+              {{ streaks.recorded
+              }}<span class="ml-0.5 text-[0.6875rem] font-normal text-ink-soft">天</span>
+            </dd>
 
-            <div class="flex items-baseline gap-2">
-              <dt class="shrink-0 text-[0.75rem] leading-none text-ink-soft">当前连续</dt>
-              <span class="min-w-2 flex-1 border-b border-dotted border-rule" />
-              <dd class="num shrink-0 text-[1.0625rem] leading-none font-medium text-ink">
-                {{ streaks.current
-                }}<span class="ml-0.5 text-[0.6875rem] font-normal text-ink-soft">天</span>
-              </dd>
-            </div>
+            <dt class="text-[0.75rem] leading-none text-ink-soft">当前连续</dt>
+            <dd class="num text-[1.0625rem] leading-none font-medium text-ink">
+              {{ streaks.current
+              }}<span class="ml-0.5 text-[0.6875rem] font-normal text-ink-soft">天</span>
+            </dd>
 
-            <div class="flex items-baseline gap-2">
-              <dt class="shrink-0 text-[0.75rem] leading-none text-ink-soft">最长连续</dt>
-              <span class="min-w-2 flex-1 border-b border-dotted border-rule" />
-              <dd class="num shrink-0 text-[1.0625rem] leading-none font-medium text-ink">
-                {{ streaks.longest
-                }}<span class="ml-0.5 text-[0.6875rem] font-normal text-ink-soft">天</span>
-              </dd>
-            </div>
+            <dt class="text-[0.75rem] leading-none text-ink-soft">最长连续</dt>
+            <dd class="num text-[1.0625rem] leading-none font-medium text-ink">
+              {{ streaks.longest
+              }}<span class="ml-0.5 text-[0.6875rem] font-normal text-ink-soft">天</span>
+            </dd>
           </dl>
         </div>
-
-        <p class="machine pt-4 leading-relaxed">点格跳到那天的票 · 连续按当月内计算</p>
       </ReceiptPaper>
 
       <!--
