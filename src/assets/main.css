@@ -782,3 +782,33 @@
  * test/frontend-guards.test.ts 里有一条守卫盯着它。
  * 改尺度要改这一处说明，并且四个页面一起改。
  */
+
+/*
+ * 小票的入场。
+ *
+ * 用 clip-path 自上而下揭开，读起来像打印机把纸吐出来。clip-path 只裁
+ * 绘制，不动布局：票的位置从第一帧起就占好了，所以没有任何跳动。
+ * 这比动画 max-height 好 —— 那种做法每一帧都在重排，而且下面的内容会跟着滑动。
+ *
+ * 只做裁切，不做缩放。点阵中文字是位图，缩放会让笔画糊掉。
+ *
+ * 200ms 是上限，不是参考值：记账是高频动作，入场的每一毫秒都在等人。
+ */
+@keyframes receipt-print {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+.receipt-print {
+  animation: receipt-print 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .receipt-print {
+    animation: none;
+  }
+}

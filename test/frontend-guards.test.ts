@@ -431,6 +431,8 @@ test('各页的页标题用同一个尺度', () => {
     const lines = readFileSync(file, 'utf8').split('\n')
     lines.forEach((line, i) => {
       if (!line.includes('<h1')) return
+      // 只给读屏用的 h1 不承载视觉尺度，页面名字由小票抬头显示
+      if (line.includes('sr-only')) return
       scanned++
       // 属性能换行，往下再看 3 行
       const block = lines.slice(i, i + 4).join(' ')
@@ -445,5 +447,33 @@ test('各页的页标题用同一个尺度', () => {
     offenders,
     [],
     `这些页标题没有用统一的尺度：${offenders.join(', ')}`,
+  )
+})
+
+test('小票入场动画尊重减弱动效，且不超时间预算', () => {
+  /**
+   * 两条都是会被无声破坏的：
+   *
+   * 1. prefers-reduced-motion: reduce 必须把动画关掉。前庭失调的用户打开
+   *    这个开关之后，任何自上而下扫过的动画都还在，只是没人告诉他们。
+   *    实测：开启后 clip-path 只剩一个取值 none。
+   *
+   * 2. 时长封顶 200ms。记账是高频动作，入场的每一毫秒都在等人。
+   */
+  const css = readFileSync(path.join(SRC, 'assets/main.css'), 'utf8')
+
+  assert.ok(css.includes('@keyframes receipt-print'), '找不到入场动画，这条守卫在空转')
+
+  const reduced = css.slice(css.indexOf('prefers-reduced-motion'))
+  assert.ok(
+    /prefers-reduced-motion[\s\S]{0,200}receipt-print[\s\S]{0,120}animation:\s*none/.test(reduced),
+    '减弱动效时没有关掉小票入场动画',
+  )
+
+  const declared = /receipt-print\s+(\d+)ms/.exec(css)
+  assert.ok(declared, '找不到动画时长')
+  assert.ok(
+    Number(declared[1]) <= 200,
+    `入场动画 ${declared[1]}ms 超过了 200ms 的预算`,
   )
 })

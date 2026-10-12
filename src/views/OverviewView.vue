@@ -132,7 +132,7 @@ onMounted(() => {
       <MonthSwitcher v-model="month" />
     </div>
 
-    <ReceiptPaper>
+    <ReceiptPaper :key="month">
       <ReceiptHead title="拾贝记账" :subtitle="subtitle" :code="code" />
 
       <div class="mt-4">

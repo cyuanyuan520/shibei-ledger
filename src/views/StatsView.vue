@@ -307,7 +307,7 @@ function signedPercent(value: number): string {
       </ReceiptPaper>
     </div>
 
-    <div v-else class="space-y-6">
+    <div v-else :key="month" class="space-y-6">
 
       <!-- ── 分类占比 ─────────────────────────────────────────────── -->
       <ReceiptPaper>

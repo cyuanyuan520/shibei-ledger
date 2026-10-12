@@ -27,7 +27,7 @@
  *          它的上沿是一整张纸的干净切边（这卷纸还没被撕），
  *          下沿才是撕开的那一道。
  */
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 const props = withDefaults(
   defineProps<{
@@ -42,10 +42,30 @@ const tearClass = computed(
   () =>
     ({ both: 'tear', top: 'tear-t', bottom: 'tear-b', none: '' })[props.tear],
 )
+
+/**
+ * 一叠票要依次吐出来，不是一起冒出来 —— 打印机就是这么工作的。
+ *
+ * 序号从 DOM 里读，而不是让每个调用方传进来：ReceiptPaper 出现在
+ * 七八个地方，加一个必填 prop 只会让每个调用点都多一行。
+ *
+ * 延迟封顶在 3 档（最多 90ms）。流水页一个月可能有三十张日票，
+ * 按序号一路推迟下去，最后一张要等一秒多才出现 —— 那是入场动画，
+ * 不是让人等进度条。
+ */
+const el = ref<HTMLElement | null>(null)
+const delay = ref(0)
+
+onMounted(() => {
+  const parent = el.value?.parentElement
+  if (!parent || !el.value) return
+  const siblings = [...parent.querySelectorAll(':scope > .receipt')]
+  delay.value = Math.min(Math.max(siblings.indexOf(el.value), 0), 3) * 30
+})
 </script>
 
 <template>
-  <section class="receipt">
+  <section ref="el" class="receipt receipt-print" :style="{ animationDelay: `${delay}ms` }">
     <!-- 纸。对辅助技术隐藏：它是背景，不承载任何信息。 -->
     <div class="receipt-paper" :class="tearClass" aria-hidden="true"></div>
 
