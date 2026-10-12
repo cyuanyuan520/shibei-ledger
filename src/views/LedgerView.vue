@@ -431,7 +431,7 @@ function showMore(): void {
           三行 items-center 对齐日历整体，而不是从星期行开始往下数：
           后者会让统计看起来是日历的附注。
         -->
-        <div class="flex items-center gap-3 pt-3.5">
+        <div class="flex items-center justify-center gap-3 pt-3.5">
           <!--
             迷你月历。
 
@@ -484,7 +484,7 @@ function showMore(): void {
           </div>
 
           <dl class="grid shrink-0 grid-cols-[auto_auto] items-baseline gap-x-4 gap-y-3">
-            <dt class="text-[0.75rem] leading-none text-ink-soft">已记</dt>
+            <dt class="text-[0.75rem] leading-none text-ink-soft">已记天数</dt>
             <dd class="num text-[1.0625rem] leading-none font-medium text-ink">
               {{ streaks.recorded
               }}<span class="ml-0.5 text-[0.6875rem] font-normal text-ink-soft">天</span>
