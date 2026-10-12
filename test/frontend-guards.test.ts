@@ -272,3 +272,35 @@ test('反白块（variant="reverse"）只能用来标结余', () => {
     `这些地方把反白块用在结余以外的语义上：${offenders.join(', ')}`,
   )
 })
+
+test('底部导航的当前页状态不能挂在 exact-active-class 上', () => {
+  /**
+   * RouterLink 的 exact-active-class 会再补一条 text-paper，而静态类里
+   * 已经有 text-paper/55；border-paper 与 border-transparent 同理。
+   * 同一个属性上的两条工具类，胜负由 Tailwind 的输出顺序决定，实测
+   * border-transparent 排得更靠后，当前页因此与未选中项完全相同。
+   *
+   * 当前页的样式改为挂在 aria-current="page" 上，带属性选择器的变体
+   * 特异性更高，与输出顺序无关。
+   */
+  const raw = readFileSync(path.join(SRC, 'components/AppNav.vue'), 'utf8')
+
+  assert.ok(raw.includes('主导航'), 'AppNav.vue 没读对，这条守卫在空转')
+
+  // 注释里会引用 exact-active-class 这个词来解释为什么不用它，
+  // 所以必须先剥掉注释再扫，否则守卫永远红。
+  const code = raw
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/^\s*\/\/.*$/gm, '')
+
+  assert.ok(
+    !code.includes('exact-active-class'),
+    'AppNav 又用回 exact-active-class，它补的类会被静态类按输出顺序压掉',
+  )
+  assert.ok(
+    code.includes('aria-current=page'),
+    'AppNav 的当前页样式没有挂在 aria-current 上，高亮会失效',
+  )
+  assert.ok(code.includes('<template>'), '剥注释剥过头了，连模板都删掉了')
+})

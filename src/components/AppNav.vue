@@ -1,18 +1,6 @@
 <script setup lang="ts">
 /**
- * 底部导航 —— 收银机台。
- *
- * ── 为什么它是黑的，而小票是白的 ──
- *
- * 这套设计里只有两种东西：**纸**与**机器**。
- *   纸是白的、方的、上下带撕边、只承载记录，不可交互。
- *   机器是黑的、干净的（没有撕边）、承载所有能改变状态的东西。
- *
- * 底部这条黑带就是机器那一侧。撕边只给纸 —— 给机器加锯齿会把
- * 这个二分毁掉，而那正是整套语言成立的地方。
- *
- * 「记一笔」是黑带里唯一的一块白：整屏对比度最高的地方留给唯一的主操作。
- * 不做悬浮圆钮 —— 圆钮属于另一套语言，而且它遮住的正是刚打完的那张小票的末尾。
+ * 底部导航。纸在内容区，这里是机器那一侧，所以通体黑色、不带撕边。
  */
 import { ChartColumn, Plus, Rows3, ScrollText, Settings2 } from '@lucide/vue'
 import { RouterLink } from 'vue-router'
@@ -27,39 +15,60 @@ const right = [
   { name: 'stats', label: '统计', icon: ChartColumn },
   { name: 'settings', label: '设置', icon: Settings2 },
 ] as const
+
+/**
+ * 当前页的样式挂在 aria-current="page" 上，不用 RouterLink 的
+ * exact-active-class。
+ *
+ * 那两种写法加出来的 text-paper / border-paper 与静态的 text-paper/55 /
+ * border-transparent 落在同一个属性上，胜负由 Tailwind 的输出顺序决定。
+ * 实测 border-transparent 排得更靠后，当前页于是既没有白字也没有白边。
+ * 带属性选择器的变体特异性更高，与输出顺序无关。
+ *
+ * 当前页只让图标与标题变满白、加粗，不动背景，也不加白边：
+ * 导航上方紧挨着浅色纸面，白边在那里几乎不可见。
+ */
+const itemClass = [
+  'flex h-14 flex-col items-center justify-center gap-1.5',
+  'text-paper/55 transition-colors active:text-paper',
+  'aria-[current=page]:text-paper',
+  '[&[aria-current=page]_svg]:stroke-[2.4]',
+  '[&[aria-current=page]_span]:font-medium',
+].join(' ')
 </script>
 
 <template>
   <nav class="fixed inset-x-0 bottom-0 z-40 bg-ink" aria-label="主导航">
     <ul class="mx-auto grid max-w-[25rem] grid-cols-5">
       <li v-for="item in left" :key="item.name">
-        <RouterLink
-          :to="{ name: item.name }"
-          class="flex h-14 flex-col items-center justify-center gap-1.5 border-t-2 border-transparent text-paper/60 transition-colors active:text-paper"
-          exact-active-class="border-paper text-paper"
-        >
+        <RouterLink :to="{ name: item.name }" :class="itemClass">
           <component :is="item.icon" :size="19" :stroke-width="1.75" aria-hidden="true" />
           <span class="text-[0.75rem] leading-none">{{ item.label }}</span>
         </RouterLink>
       </li>
 
+      <!--
+        记一笔是唯一的主操作，用一圈描边和加号表示。
+        它不做反白块：白色实心块会盖过导航本身，成为整屏最重的元素，
+        而这个位置只是入口，内容才是重点。
+      -->
       <li>
         <button
           type="button"
-          class="flex h-14 w-full flex-col items-center justify-center gap-1 bg-paper text-ink transition-colors active:bg-rule-soft"
+          class="flex h-14 w-full flex-col items-center justify-center gap-1 text-paper transition-colors active:text-paper/70"
           @click="openTxnSheet"
         >
-          <Plus :size="20" :stroke-width="2.25" aria-hidden="true" />
-          <span class="text-[0.75rem] leading-none font-medium">记一笔</span>
+          <span
+            class="flex size-[30px] items-center justify-center rounded-full border-[1.5px] border-paper"
+          >
+            <Plus :size="17" :stroke-width="2.25" aria-hidden="true" />
+          </span>
+          <span class="text-[0.75rem] leading-none">记一笔</span>
         </button>
       </li>
 
       <li v-for="item in right" :key="item.name">
-        <RouterLink
-          :to="{ name: item.name }"
-          class="flex h-14 flex-col items-center justify-center gap-1.5 border-t-2 border-transparent text-paper/60 transition-colors active:text-paper"
-          exact-active-class="border-paper text-paper"
-        >
+        <RouterLink :to="{ name: item.name }" :class="itemClass">
           <component :is="item.icon" :size="19" :stroke-width="1.75" aria-hidden="true" />
           <span class="text-[0.75rem] leading-none">{{ item.label }}</span>
         </RouterLink>
