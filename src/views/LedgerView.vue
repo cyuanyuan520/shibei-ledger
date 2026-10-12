@@ -211,9 +211,8 @@ watch(
 watch(() => ledger.revision, reload)
 
 /**
- * 「显示更多」必须显式重新载入。
- * 只改 limit 这个 ref 是不会发请求的 —— 它只在 fetcher 的闭包里被读，
- * 而 fetcher 只在 load() 里被调用。曾经就是这样：按钮点下去什么都不发生。
+ 「显示更多」必须显式重新载入。只改 limit 这个 ref 不会发请求：
+ 它只在 fetcher 的闭包里被读，而 fetcher 只在 load() 里被调用。
  */
 function showMore(): void {
   limit.value = Math.min(limit.value + PAGE_SIZE, MAX_LIMIT)
@@ -294,13 +293,9 @@ function showMore(): void {
         <template v-else>
           <!--
             记账覆盖条：当月每一天一道细墨，有记录的是实心。
-
-            它本身不是控件。原先整条可点，而可点区域没有任何视觉线索 ——
-              用户只能靠猜。箭头才是控件。
-
-            今天不单独加圈。那个 ring 是齐整的一排里唯一的异形元素，
-              而细条的全部价值就在于齐整：加了它，眼睛会先去看那个不一样的东西。
-              今天是几号在日历里本来就看得见。
+            它本身不是控件，箭头才是。
+            今天不单独加圈：细条的全部价值在于齐整，加一个异形元素会让眼睛先去看它。
+            今天是几号在日历里本来就看得见。
           -->
           <div class="flex items-end gap-[3px] pt-3.5" aria-hidden="true">
             <div
@@ -431,14 +426,9 @@ function showMore(): void {
           -->
           <div class="grid shrink-0 grid-cols-7 gap-1.5">
             <!--
-              星期表头原先写的是 9px（text-[0.5625rem]）。
-
-              那不是「偏钝」而是明确违规：点阵字体的设计尺寸是 12px，
-              小于它的字号根本不是锐不锐的问题，而是字根本没画完。
-              而这条规矩是我自己写进 main.css 的 ——
-              规矩在新写的代码里执行、在旧代码里不执行，这正是它最坏的形态。
-
-              12px 放在 18px 宽的列里刚好（汉字字面约等于字号）。
+              星期表头 12px 是下限，不能更小：点阵字体的设计尺寸是 12px，
+              小于它的字号不是锐不锐的问题，而是字根本没画完。
+              12px 放在 18px 宽的列里刚好，汉字字面约等于字号。
             -->
             <span
               v-for="label in WEEKDAY_HEAD"
