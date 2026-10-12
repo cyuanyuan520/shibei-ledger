@@ -45,14 +45,14 @@ const monthKey = z
     return m >= 1 && m <= 12
   }, '月份必须在 01–12 之间')
 
-// ---------------------------------------------------------------------------
+// 
 
 /**
- * 字段定义抽出来复用，但**新建与更新两个 schema 各自显式书写**。
+ * 字段定义抽出来复用，但新建与更新两个 schema 各自显式书写。
  *
- * 不能写成 `createSchema.partial()`：Zod v4 的 `.partial()` 只在外层套一个 optional，
- * 字段缺席时内层 `.default()` **仍会求值并注入值**。而处理函数用的是
- * 「非 undefined 即写入」的写法，于是 `PATCH { name: '现金2' }` 会静默把
+ * 不能写成 createSchema.partial()：Zod v4 的 .partial() 只在外层套一个 optional，
+ * 字段缺席时内层 .default() 仍会求值并注入值。而处理函数用的是
+ * 「非 undefined 即写入」的写法，于是 PATCH { name: '现金2' } 会静默把
  * 初始余额清成 0、图标复位成 'Wallet' —— 用户只是改个名，账本却开始说谎，
  * 而且响应是 { ok: true }，完全看不出来。
  */
@@ -86,7 +86,7 @@ export const accountUpdateSchema = z.object({
   archived: z.boolean().optional(),
 })
 
-// ---------------------------------------------------------------------------
+// 
 
 export const categoryCreateSchema = z.object({
   name: name(20, '分类名'),
@@ -103,7 +103,7 @@ export const categoryUpdateSchema = z.object({
   archived: z.boolean().optional(),
 })
 
-// ---------------------------------------------------------------------------
+// 
 
 /**
  * 流水。三种形态互斥，这里只做形状校验；「转账必须两个账户且互不相同」
@@ -134,8 +134,8 @@ export const transactionCreateSchema = z
   })
 
 /**
- * 更新：`note` 必须用不带 default 的版本。
- * 写 `note.optional()`（而 note 自带 default('')）会让「只改金额」的请求
+ * 更新：note 必须用不带 default 的版本。
+ * 写 note.optional()（而 note 自带 default('')）会让「只改金额」的请求
  * 顺手把备注抹成空串 —— 响应还是 200，用户下次看到时已经在别的地方了。
  */
 export const transactionUpdateSchema = z.object({
@@ -168,9 +168,9 @@ export const summaryQuerySchema = z.object({
   recent: z.coerce.number().int().min(0).max(50).default(0),
 })
 
-// ---------------------------------------------------------------------------
+// 
 // 统计
-// ---------------------------------------------------------------------------
+// 
 
 export const statsQuerySchema = z.object({
   month: monthKey.optional(),
@@ -185,9 +185,9 @@ export const statsQuerySchema = z.object({
   months: z.coerce.number().int().min(2).max(12).default(6),
 })
 
-// ---------------------------------------------------------------------------
+// 
 // 预算
-// ---------------------------------------------------------------------------
+// 
 
 export const budgetUpsertSchema = z.object({
   month: monthKey,
@@ -198,9 +198,9 @@ export const budgetUpsertSchema = z.object({
 
 export const budgetQuerySchema = z.object({ month: monthKey.optional() })
 
-// ---------------------------------------------------------------------------
+// 
 // 周期记账
-// ---------------------------------------------------------------------------
+// 
 
 /**
  * 规则与流水共享一套形态约束（转账不能有分类、必须两个不同账户）。
@@ -273,17 +273,17 @@ export const recurringCreateSchema = applyTxnShapeRules(
 )
 
 /**
- * 更新时 `frequency` 可以单独改，所以「每月要几号」不能只依赖输入里的 frequency ——
+ * 更新时 frequency 可以单独改，所以「每月要几号」不能只依赖输入里的 frequency ——
  * 库里已有的频率也算数。
  * 与其在这里做半套校验（半套比没有更糟：它会给出「已通过」的错觉），
- * 不如只校验**输入自身能判定**的那部分，剩下的交给数据库 CHECK 兜底。
+ * 不如只校验输入自身能判定的那部分，剩下的交给数据库 CHECK 兜底。
  */
 /**
- * 更新时**不能**复用那一组形态校验。
+ * 更新时不能复用那一组形态校验。
  *
- * 那三条规则都以 `kind` 为条件（「只有转账才能指定转入账户」），
- * 而 kind 不在更新的字段里 —— 更新一条已有的转账规则时 `v.kind` 是 undefined，
- * `undefined === 'transfer'` 为 false，于是「不得指定转入账户」这条会被当成不满足，
+ * 那三条规则都以 kind 为条件（「只有转账才能指定转入账户」），
+ * 而 kind 不在更新的字段里 —— 更新一条已有的转账规则时 v.kind 是 undefined，
+ * undefined === 'transfer' 为 false，于是「不得指定转入账户」这条会被当成不满足，
  * 一个只是想改金额的请求会报 400 说「只有转账才能指定转入账户」。
  *
  * 而把 kind 加进可更新字段也解决不了：改 kind 必须同时改分类与账户，
@@ -313,9 +313,9 @@ export const recurringUpdateSchema = z
     }
   })
 
-// ---------------------------------------------------------------------------
+// 
 // 导出
-// ---------------------------------------------------------------------------
+// 
 
 export const exportQuerySchema = z
   .object({

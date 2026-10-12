@@ -10,7 +10,7 @@
  *   1. 客户端 IP 的取值来源必须显式选择（见 trustForwardedFor）。若无条件信任
  *      x-forwarded-for，攻击者每次换个头的值就是一个新身份 —— 限流完全失效。
  *   2. 桶的容量必须有硬上限。只清理过期项是不够的：伪造 IP 会持续注入新键，
- *      于是这个 Map 变成一个**未认证的内存增长入口**，比不限流更糟。
+ *      于是这个 Map 变成一个未认证的内存增长入口，比不限流更糟。
  */
 import { ApiError, type ApiRequest } from './http.ts'
 
@@ -29,7 +29,7 @@ interface Bucket {
 const buckets = new Map<string, Bucket>()
 
 /**
- * 是否信任 `x-forwarded-for`。
+ * 是否信任 x-forwarded-for。
  *
  * 默认只在 Vercel 上信任 —— 平台会覆写这个头，客户端无法伪造。
  * 其它宿主（docker、裸 Node、自建反代）必须由部署者显式声明，

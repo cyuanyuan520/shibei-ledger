@@ -23,7 +23,7 @@ export function databaseUrl(): string {
   return read('DATABASE_URL')
 }
 
-/** 访问密钥的 scrypt 哈希，由 `npm run secrets` 生成 */
+/** 访问密钥的 scrypt 哈希，由 npm run secrets 生成 */
 export function accessKeyHash(): string {
   return read('APP_ACCESS_KEY_HASH')
 }

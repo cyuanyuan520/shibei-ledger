@@ -25,8 +25,8 @@ const toAccount = alias(accounts, 'to_account')
  * 投影定义。
  *
  * 它同时决定了两件事：SQL 里 select 什么，以及 DTO 的字段从哪来。
- * 类型上用 `Awaited<ReturnType<typeof baseQuery>>[number]` 从查询**推导**行类型，
- * 而不是另外写一个 interface 再用 `as unknown as` 断言过去 ——
+ * 类型上用 Awaited<ReturnType<typeof baseQuery>>[number] 从查询推导行类型，
+ * 而不是另外写一个 interface 再用 as unknown as 断言过去 ——
  * 后者等于关掉了「投影 ↔ DTO」之间的类型检查：将来新增一个 DTO 字段却忘了加进
  * 投影时，它不会编译报错，只会静默变成 undefined。
  */
@@ -57,7 +57,7 @@ function baseQuery() {
       /**
        * 区间内的真实总条数，与本次窗口无关。
        *
-       * 用窗口函数而不是另发一条 `count(*)`：窗口函数在 LIMIT 之前算完整匹配集，
+       * 用窗口函数而不是另发一条 count(*)：窗口函数在 LIMIT 之前算完整匹配集，
        * 所以结果正确，而两次往返变成一次 —— 冻结约束里写的是
        * 「每请求 ≤1 次 round-trip」，而 Neon 冷启动可能超过 3 秒。
        */
@@ -110,7 +110,7 @@ function conditionsFor(filter: TransactionFilter): SQL[] {
   ]
 
   if (filter.categoryId) {
-    // **一级分类要连带它的子目**。
+    // 一级分类要连带它的子目。
     //
     // 精确匹配叶子在这里是错的：用户点「餐饮」筛选时，账目往往都挂在
     // 「午餐」「晚餐」这些子目上，精确匹配会返回接近 0 条。
@@ -137,7 +137,7 @@ function conditionsFor(filter: TransactionFilter): SQL[] {
 /**
  * 按区间读取流水。
  *
- * 返回 `items` 与 `totalCount` 两个值：前者是**被 limit 截断后**的窗口，
+ * 返回 items 与 totalCount 两个值：前者是被 limit 截断后的窗口，
  * 后者是区间内的真实总数。调用方必须把两者都交给前端 ——
  * 只给窗口的话，用户会看到一个内容不全、合计也不对的账页，而没有任何提示。
  */
@@ -176,16 +176,16 @@ export const KIND_LABELS: Record<TransactionKind, string> = {
   transfer: '转账',
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
+// 
 // 账户与分类的回读
-// ─────────────────────────────────────────────────────────────────────────────
+// 
 //
 // 放在这里的原因与流水一样：同一个 DTO 形状要在「列表」「新建后回读」
 // 「修改后回读」三处出现。各写一份的结果一定是三处慢慢长得不一样，
 // 而客户端的类型声明只是一句断言 —— 它挡不住这种偏差，
 // 偏差只在运行时表现为「某个字段是 undefined」。
 //
-// 这两个函数服务的是一条契约：**所有写操作都返回被改动的那个资源**。
+// 这两个函数服务的是一条契约：所有写操作都返回被改动的那个资源。
 // 曾经不是这样：POST /api/categories 只返回 { id }，
 // 两个 PATCH 返回 { ok: true }，而前端把它们的返回类型声明成了
 // { category: CategoryDto } / { account: AccountDto }。
@@ -275,7 +275,7 @@ export function categoryDtoFrom(row: CategoryRow): CategoryDto {
 /**
  * 读回单个分类。
  *
- * 刻意**不带** archived 过滤（列表带了）：刚归档完的分类如果读不回来，
+ * 刻意不带 archived 过滤（列表带了）：刚归档完的分类如果读不回来，
  * 这个函数就会在成功路径上返回 null，而调用方只能把它写成 404 ——
  * 于是「归档成功」对客户端表现为「这个东西不存在」。
  */

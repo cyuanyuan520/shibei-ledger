@@ -65,7 +65,7 @@ export function todayInAppTimeZone(timeZone: string): string {
 /**
  * 「今天」取应用配置的时区。
  *
- * 包一层而不是让每个 handler 各写一遍 `process.env.APP_TIME_ZONE ?? 'Asia/Shanghai'`：
+ * 包一层而不是让每个 handler 各写一遍 process.env.APP_TIME_ZONE ?? 'Asia/Shanghai'：
  * 默认值写四遍就有四个地方可能不一致，而这类不一致的表现是
  * 「周期记账在 23:00–24:00 之间生成到了第二天」——很难查，且只在特定时段发生。
  */
@@ -87,14 +87,14 @@ export function previousDay(dateKey: string): string {
 }
 
 /**
- * 日均的**分母**。
+ * 日均的分母。
  *
  * 当月按「已经过了几天」算，过去的月份按整月天数算。
  *
  * 8 月 3 号那天看到「日均 12 元」是没有意义的，看到「日均 340 元」才有用。
  *
- * ★ 这个函数必须只有一份。
- *   概览（`/api/summary`）与统计（`/api/stats`）都显示「日均支出」，
+ * 这个函数必须只有一份。
+ *   概览（/api/summary）与统计（/api/stats）都显示「日均支出」，
  *   而它们曾经各算各的：概览除「已过天数」、统计除「整月天数」。
  *   同一个 10 月，同一笔 31 元，两页给出的数字相差 2.6 倍，
  *   而两边的小票上都没写口径 —— 用户只能选择相信其中一个。

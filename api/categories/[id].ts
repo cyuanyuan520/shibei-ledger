@@ -2,7 +2,7 @@
  * /api/categories/[id] —— 修改、归档与删除。
  *
  * 预置分类（isSystem）允许改名与归档，因为「我不用这项」是很正常的诉求；
- * 但**不允许删除**，因为它们是 seed 的一部分，下次 seed 会把它加回来 ——
+ * 但不允许删除，因为它们是 seed 的一部分，下次 seed 会把它加回来 ——
  * 让一个删不掉的东西可以被删，是更糟的体验。归档才是正确的动作。
  */
 import { and, eq, isNull } from 'drizzle-orm'
@@ -13,7 +13,7 @@ import { ApiError, json, parseBody, route } from '../_lib/route.ts'
 import { categoryUpdateSchema, pathId } from '../_lib/validators.ts'
 
 /**
- * 数一个分类下有多少笔账 —— **含它的子目**。
+ * 数一个分类下有多少笔账 —— 含它的子目。
  *
  * 只数自己是不够的：删一个一级分类时会连带删子目，而子目上可能挂着账目。
  * 只数自己的话预检会放行，然后在删子目时被外键 RESTRICT 拦下 ——
@@ -75,7 +75,7 @@ export default route({
       const archivedAt = input.archived ? new Date() : null
       patch.archivedAt = archivedAt
 
-      // 归档一级分类时**连带它的子目**。
+      // 归档一级分类时连带它的子目。
       //
       // 不连带的话会出现两个真相：tree 按 parentId 建树，父不在 all 里，
       // 整棵子树从界面上消失；而 all 里子目还在，于是选择器与统计各说各话，

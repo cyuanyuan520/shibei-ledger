@@ -10,17 +10,17 @@
  *
  * ── 幂等靠什么 ──
  *
- * 靠数据库，不靠这段代码。`transactions` 上有一条部分唯一索引
- * `txn_recurring_unique (recurring_rule_id, occurred_on)`，
+ * 靠数据库，不靠这段代码。transactions 上有一条部分唯一索引
+ * txn_recurring_unique (recurring_rule_id, occurred_on)，
  * 所以即使两个标签页同时补生成、或者补生成因为网络重试跑了两次，
- * 也不会出现重复账目。这里所有 insert 都带 `onConflictDoNothing`，
+ * 也不会出现重复账目。这里所有 insert 都带 onConflictDoNothing，
  * 把「已经存在」当正常情况而不是错误。
  *
  * ── 水位线为什么只能单调前进 ──
  *
- * `last_generated_on` 是**已处理到哪一天**，不是「上次生成的那笔是哪天」。
+ * last_generated_on 是已处理到哪一天，不是「上次生成的那笔是哪天」。
  * 它只用于跳过重算，绝不用于推算下一次的日期 ——
- * 见 `occurrences()` 里那段关于 2 月 28 日的说明。
+ * 见 occurrences() 里那段关于 2 月 28 日的说明。
  */
 import { and, eq, lte, or, isNull, sql as raw } from 'drizzle-orm'
 import { recurringRules, transactions } from '../../db/schema.ts'
@@ -33,26 +33,26 @@ const DAY_MS = 86_400_000
 /**
  * 单次请求最多写多少行。
  *
- * ★ 这个额度是**整次请求共享**的，不是每条规则一份。
+ * 这个额度是整次请求共享的，不是每条规则一份。
  *
  * 原本是「每条规则 400」，而语句总数是跨全部规则累加的 ——
  * 于是一条规则的积压量看起来可控（400），12 条日频率规则却会凑出 4800 条语句。
  * 实测（真实 Neon）：1200 条语句 4.97 秒，4800 条 12.96 秒，
- * 而 `vercel.json` 的 `maxDuration` 是 15 秒。
+ * 而 vercel.json 的 maxDuration 是 15 秒。
  *
- * 超时的后果比慢一点严重得多：`db.batch` 是真原子的（已实测），
- * 所以一次超时 = **所有规则一条都不写、水位线一个都不动**。
+ * 超时的后果比慢一点严重得多：db.batch 是真原子的（已实测），
+ * 所以一次超时 = 所有规则一条都不写、水位线一个都不动。
  * 而积压量不变，下次重试同样规模、同样超时 —— 如果 Neon 侧的事务
- * 在函数被捣毁后没有提交，那就是**周期记账永久冻结**，而且全程没有任何提示。
+ * 在函数被捣毁后没有提交，那就是周期记账永久冻结，而且全程没有任何提示。
  *
  * 800 条约 2.2 秒，留出了充足余量。超出部分不丢：
  * 水位线只推过确实写进去的那些天，剩下的下次继续。
  */
 const MAX_ROWS_PER_RUN = 800
 
-// ---------------------------------------------------------------------------
+// 
 // 日期运算
-// ---------------------------------------------------------------------------
+// 
 
 /**
  * 'YYYY-MM-DD' → 1970-01-01 起的天数。
@@ -105,9 +105,9 @@ export interface RecurringRuleShape {
 }
 
 /**
- * 一条规则从 `startsOn` 到 `through`（含）的全部应发生日。
+ * 一条规则从 startsOn 到 through（含）的全部应发生日。
  *
- * ★ 每一条分支都从**规则本身的锚点**往前推，而不是从「上一次生成的那天」往后推。
+ * 每一条分支都从规则本身的锚点往前推，而不是从「上一次生成的那天」往后推。
  *
  *   这是整段代码里最容易写错、也最难在测试里发现的地方。
  *   如果 monthly 写成「上次是 1 月 31 日 → 下次加一个月」，那么：
@@ -117,15 +117,15 @@ export interface RecurringRuleShape {
  *     3 月 28 日 →（加一月）4 月 28 日   ← 越漂越远
  *
  *   而且它漂得很安静：日期看起来都「合理」，只是全部错了。
- *   从锚点（`startsOn` 的月份）按 n 个月递增就没有这个问题 ——
+ *   从锚点（startsOn 的月份）按 n 个月递增就没有这个问题 ——
  *   每个月独立地做一次「取该月第 dayOfMonth 天，没有就取月末」。
  */
 export function occurrences(rule: RecurringRuleShape, through: string): string[] {
   
-  // ★ endsOn 在这里再兜一次，即使调用方忘了把 through 收敛到 endsOn 也不会越过它。
+  // endsOn 在这里再兜一次，即使调用方忘了把 through 收敛到 endsOn 也不会越过它。
   //
   // 现在 planFor 与 nextOccurrenceAfter 都自己取了 min(through, endsOn)，
-  // 所以这一行看起来是多余的。留着是因为它挡的是一种**静默**的错：
+  // 所以这一行看起来是多余的。留着是因为它挡的是一种静默的错：
   // 漏了它的调用方会正常返回、正常写库，只是账目落在用户明确说了「不要了」
   // 的那段时间里。而那个调用方可能是几个月后写的另一个功能。
   const limit = rule.endsOn != null && rule.endsOn < through ? rule.endsOn : through
@@ -178,7 +178,7 @@ export function occurrences(rule: RecurringRuleShape, through: string): string[]
 
     case 'yearly': {
       const month = Number(rule.startsOn.slice(5, 7))
-      // ★ 用 startsOn 的「日」，**忽略** dayOfMonth。
+      // 用 startsOn 的「日」，忽略 dayOfMonth。
       //
       // 年度重复的锚点就是 startsOn 本身，额外的一个 dayOfMonth 只会
       // 让它与界面上显示的「开始日期」对不上：用户填 2 月 15 日，
@@ -200,31 +200,31 @@ export function occurrences(rule: RecurringRuleShape, through: string): string[]
   return out
 }
 
-// ---------------------------------------------------------------------------
+// 
 // 计划
-// ---------------------------------------------------------------------------
+// 
 
 export interface CatchUpPlan {
   rule: RecurringRuleShape
   /** 本次要写入的日期（已按本次请求的剩余额度切过） */
   dates: string[]
   /**
-   * 这条规则**一共**还欠多少笔，不受本次额度影响。
+   * 这条规则一共还欠多少笔，不受本次额度影响。
    *
-   * 与 `dates.length` 分开才能判断「本次是不是被截断了」——
-   * 只看 `dates.length` 无法区分「刚好写完了」与「被砍到一个都不剩」。
+   * 与 dates.length 分开才能判断「本次是不是被截断了」——
+   * 只看 dates.length 无法区分「刚好写完了」与「被砍到一个都不剩」。
    */
   total: number
   /** 处理完之后水位线应该推到哪里 */
   watermark: string
-  /** 这条规则的 `endsOn` 已经过完，应当停用 */
+  /** 这条规则的 endsOn 已经过完，应当停用 */
   finished: boolean
 }
 
 /**
  * 把一条规则算成「要写哪几天、水位线推到哪、要不要停用」。
  *
- * `capacity` 是本次请求还剩下多少行的额度。返回 null 表示这条规则
+ * capacity 是本次请求还剩下多少行的额度。返回 null 表示这条规则
  * 今天已经处理过了（水位线已经到顶），跳过。
  */
 export function planFor(rule: RecurringRuleShape, today: string, capacity = MAX_ROWS_PER_RUN): CatchUpPlan | null {
@@ -238,8 +238,8 @@ export function planFor(rule: RecurringRuleShape, today: string, capacity = MAX_
   const fresh = rule.lastGeneratedOn != null ? all.filter((d) => d > rule.lastGeneratedOn!) : all
   const dates = capacity > 0 ? fresh.slice(0, capacity) : []
 
-  // 没写任何东西时水位线**不动**。
-  // 写 `dates[dates.length - 1]!` 在额度为 0 时会得到一个 undefined 水位，
+  // 没写任何东西时水位线不动。
+  // 写 dates[dates.length - 1]! 在额度为 0 时会得到一个 undefined 水位，
   // 而它会被写进数据库（变成 null = 「从来没生成过」）。
   // 现在 runCatchUp 在额度耗尽时会提前 break，所以碰不到这条路 ——
   // 但不该留一个能返回不合法水位线的函数。
@@ -256,14 +256,14 @@ export function planFor(rule: RecurringRuleShape, today: string, capacity = MAX_
     finished: rule.endsOn != null && rule.endsOn <= today && complete,
   }
 }
-// ---------------------------------------------------------------------------
+// 
 // 执行
-// ---------------------------------------------------------------------------
+// 
 
 /**
  * 「今天」是否还有规则要处理。
  *
- * ⚠ 目前没有调用方。保留它是因为它的语义（服务端精确判断有没有活要干）
+ * 目前没有调用方。保留它是因为它的语义（服务端精确判断有没有活要干）
  * 比客户端的 localStorage 闸门更准 —— 闸门只能回答「这台设备今天问过没有」，
  * 而这个能回答「现在到底有没有事」。将来如果补生成的代价变得值得
  * 为它多付一次往返，接进 session 响应即可。
@@ -313,7 +313,7 @@ async function loadActiveRules(): Promise<RecurringRuleShape[]> {
 export interface CatchUpResult {
   /** 本轮处理了几条规则 */
   rules: number
-  /** 本**轮**新建了几笔流水 */
+  /** 本轮新建了几笔流水 */
   created: number
   /**
    * 还有没补完的（被本轮的额度截断，或者后面还有规则没轮到）。
@@ -329,7 +329,7 @@ export interface CatchUpResult {
  * 把今天之前（含今天）所有该发生的账补出来。
  *
  * 两次数据库往返封顶：一次读规则，一次原子提交。
- * 提交用 `db.batch` 而不是逐条 await —— neon-http 驱动不支持 `db.transaction()`，
+ * 提交用 db.batch 而不是逐条 await —— neon-http 驱动不支持 db.transaction()，
  * 而 batch 在单次 HTTP 请求内原子执行：要么全部写入，要么一条都不写。
  * 这一点是必需的：如果流水写进去了而水位线没推进，下次会重复写；
  * 反过来水位线推进了而流水没写进去，那些账就永久丢了。
@@ -342,7 +342,7 @@ export async function runCatchUp(today: string): Promise<CatchUpResult> {
   let visited = 0
 
   for (const rule of rules) {
-    // ★ 额度用尽就停，不再往下看。
+    // 额度用尽就停，不再往下看。
     //   停在这里而不是「继续算出计划但不写」是因为：计划本身也要读流水、算日期，
     //   而真正会撞超时的是语句数。既然写不完，就不要把时间花在算上面。
     if (capacity <= 0) break
@@ -385,7 +385,7 @@ export async function runCatchUp(today: string): Promise<CatchUpResult> {
       created += 1
     }
 
-    // ★ 水位线必须与流水在同一个 batch 里。分开写就会出现「账写了但水位线没动」
+    // 水位线必须与流水在同一个 batch 里。分开写就会出现「账写了但水位线没动」
     //   的窗口，而那个窗口里每次打开应用都会重跑一遍。
     statements.push(
       db()
@@ -408,7 +408,7 @@ export async function runCatchUp(today: string): Promise<CatchUpResult> {
 /**
  * 下一次会在哪一天发生。返回 null 表示不会再有下一次。
  *
- * 在服务端算而不是让前端算：日期推算的规则只有 `occurrences()` 这一份。
+ * 在服务端算而不是让前端算：日期推算的规则只有 occurrences() 这一份。
  * 前端再实现一遍的结果一定是两边慢慢长得不一样，
  * 而症状是「列表说下月 1 号，实际生成在 2 号」这种极难排查的不一致。
  */

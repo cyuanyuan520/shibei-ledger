@@ -8,7 +8,7 @@
  *     前端 JS 读不到它，XSS 也偷不走。
  *   - 数据库凭据只存在于服务端环境变量，永不下发到浏览器。
  *
- * 本模块只负责「校验」——哈希的生成由 `npm run secrets` 完成。
+ * 本模块只负责「校验」——哈希的生成由 npm run secrets 完成。
  * 两者的唯一契约是下面这个自描述格式，参数写在字符串里，
  * 所以校验端永远不需要知道生成端用的是哪组参数，也就不可能产生参数漂移。
  */
@@ -42,19 +42,19 @@ export const SESSION_COOKIE = 'sb_session'
 /**
  * APP_ACCESS_KEY_HASH 的格式。
  *
- * 为什么用 `:` 而不是 PHC 惯例的 `$`：
+ * 为什么用 : 而不是 PHC 惯例的 $：
  * 这个值要经过 shell export、.env + dotenv、Docker --env-file、Vercel 面板、
- * k8s Secret……其中 dotenv 家族会把 `$VAR` 当成变量展开。用 `$` 分隔时，
- * `scrypt$16384$8$1$<salt>$<hash>` 会被展开成 `scrypt$16384$8$1` ——
+ * k8s Secret……其中 dotenv 家族会把 $VAR 当成变量展开。用 $ 分隔时，
+ * scrypt$16384$8$1$<salt>$<hash> 会被展开成 scrypt$16384$8$1 ——
  * 一百多字符的哈希静默剩下十几字符，而报错只会说「格式不正确」。
- * `:` 在上述所有机制里都是字面量，这个格式永远不会被谁吃掉。
+ * : 在上述所有机制里都是字面量，这个格式永远不会被谁吃掉。
  */
 const KEY_HASH_FORMAT = 'scrypt:N:r:p:<salt-base64url>:<hash-base64url>'
 
 /**
  * 允许 scrypt 占用的内存上限（字节）。
  *
- * 用途是**拒绝**，不是迁就：128·N·r 就是 scrypt 的实际内存开销。
+ * 用途是拒绝，不是迁就：128·N·r 就是 scrypt 的实际内存开销。
  * 如果放开这个上限，一个损坏的配置（例如 N=2^20、r=64）会让每次登录尝试
  * 都去申请 8.6GB 内存 —— 那不是「配置错误」，而是一个未认证的拒绝服务入口。
  * 生成端写死 16384/8/1（=16MiB），所以 128MiB 的额度绰绰有余。
@@ -191,9 +191,9 @@ export interface Session {
 /**
  * 是否应带上 Secure 标记。
  *
- * 由**部署信号**决定，而不是由请求头决定：
+ * 由部署信号决定，而不是由请求头决定：
  * 请求头（x-forwarded-proto）可以被中间层伪造或透传，若据此降级，
- * 攻击者可用 `X-Forwarded-Proto: http` 诱导签发一个不带 Secure 的 Cookie。
+ * 攻击者可用 X-Forwarded-Proto: http 诱导签发一个不带 Secure 的 Cookie。
  * 反过来，本地 http 开发必须降级 —— 否则浏览器直接丢弃这个 Cookie，没法联调。
  */
 function isSecureDeployment(req: ApiRequest): boolean {

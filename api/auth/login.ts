@@ -7,7 +7,7 @@
  *   2. 频率限制（抬高在线猜测成本）
  *   3. scrypt 派生（每次尝试约 50–150ms，在线爆破从「每秒几千次」降到「每秒个位数」）
  *
- * `auth: false` 是必需的：登录接口本身就是要建立会话，不能要求已有会话。
+ * auth: false 是必需的：登录接口本身就是要建立会话，不能要求已有会话。
  */
 import { z } from 'zod'
 import { issueSessionToken, setSessionCookie, verifyAccessKey } from '../_lib/auth.ts'

@@ -5,10 +5,10 @@
  * 放在 http.ts 里会与 auth.ts 形成循环引用。
  *
  * 「安全默认」是这里的核心设计：
- *   - `auth` 默认为 **true**。Phase 2 会有十几个数据接口，忘记写鉴权是最容易犯
+ *   - auth 默认为 true。Phase 2 会有十几个数据接口，忘记写鉴权是最容易犯
  *     也最致命的错误。默认开启后，忘记鉴权得到的是本地立刻可见的 401，
- *     而不是线上静默的数据裸奔。要放行必须显式写 `{ auth: false }`。
- *   - `sameOrigin` 默认为 true。对没有 Origin 头的请求（GET、非浏览器客户端）
+ *     而不是线上静默的数据裸奔。要放行必须显式写 { auth: false }。
+ *   - sameOrigin 默认为 true。对没有 Origin 头的请求（GET、非浏览器客户端）
  *     自动放行，所以不会妨碍正常使用。
  */
 import { isCheckViolation, isReferenceViolation, isUniqueViolation, pgErrorCode } from './db.ts'
@@ -101,7 +101,7 @@ interface MappedError {
  *
  * 唯一约束没法按语义细分（不同表的冲突含义不同），所以给出通用但准确的说法；
  * 其余映射都依赖方法，因为同一个 SQLSTATE 在不同动作下含义相反 ——
- * `23503` 在 DELETE 时是「还被引用着」（409），在 POST/PATCH 时是
+ * 23503 在 DELETE 时是「还被引用着」（409），在 POST/PATCH 时是
  * 「指定的关联行不存在」（400），不能一概而论。
  */
 function mapDatabaseError(err: unknown, method: HttpMethod): MappedError | null {

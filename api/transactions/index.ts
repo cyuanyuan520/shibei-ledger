@@ -16,7 +16,7 @@ import { transactionCreateSchema, transactionQuerySchema } from '../_lib/validat
 /**
  * 把流水按日折叠成账簿的日结结构。
  *
- * `hasMore` 用来标记**最后一个日结是不完整的**：limit 按日期倒序截断，
+ * hasMore 用来标记最后一个日结是不完整的：limit 按日期倒序截断，
  * 被砍掉的一定是窗口里最早那一天的一部分，也就是最后那个分组。
  * 前端据此不画日计的双横线 —— 把半天写成「已结清」是让纸说谎。
  */
