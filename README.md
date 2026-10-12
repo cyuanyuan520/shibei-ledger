@@ -118,6 +118,19 @@ npm run typecheck      # 三遍 tsc（前端 / 服务端 / 测试）
 APP_ACCESS_KEY="你的口令" npm run test:e2e
 ```
 
+**不需要空的数据库，但会动到当月的数据。** 测试只删自己造的东西，
+但有两类不可避免的干扰：
+
+- 它对「当月总预算」做的是 upsert（预算的身份是月份 + 分类，不是 id），
+  所以会命中你已有的那一条，跑完再删掉
+- 它会在当月留下几笔测试流水（后置钩子会清理，但中途失败就不会）
+
+自带演示数据的话，跑完重灌一次即可：
+
+```bash
+npm run seed:demo -- --force
+```
+
 > 服务端代码跑在 Vite 的 dev server 里（`tools/dev-api.ts` 把 `api/**.ts`
 > 挂成中间件），所以本地开发不需要第二个进程，也不需要 serverless 模拟器。
 > 同一份 handler 在 Vite、Vercel、以及普通 `node` 下运行的结果是一样的 ——
@@ -131,7 +144,8 @@ APP_ACCESS_KEY="你的口令" npm run test:e2e
 | `npm run build` | 类型检查 + 生产构建 |
 | `npm test` / `test:watch` | 单元测试 |
 | `npm run test:e2e` | 端到端（需 dev server + `APP_ACCESS_KEY`） |
-| `npm run db:setup` | 迁移 + 预置数据 |
+| `npm run db:setup` | 迁移 + 预置数据（96 个分类与 5 个账户） |
+| `npm run seed:demo` | 灌入演示数据（约 350 笔 / 6 个月），有数据时需 `-- --force` |
 | `npm run db:generate` | 改完 `db/schema.ts` 后生成迁移 |
 | `npm run db:migrate` | 执行迁移 |
 | `npm run secrets` | 生成访问口令哈希与会话密钥 |

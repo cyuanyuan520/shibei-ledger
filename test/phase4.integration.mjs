@@ -318,44 +318,39 @@ describe('预算', () => {
     assert.equal(res.status, 200)
     created.budgets.push(res.body.budget.id)
 
-    const total = res.body.budget.spentCents
-    const budgets = (await get(`/api/budgets?month=${serverMonth}`)).body
-    const categoryBudget = budgets.categories.find((b) => b.categoryId === foodParentId)
-
-    // ★ 不去断言「差额恰好是 700」。
-    //
-    //   那个断言假设当月只有本用例造的这一笔未分类支出 —— 而它是**假的**：
-    //   真实使用下本来就会有别的未分类流水（截图用的种子数据里就有），
-    //   于是这条测试会因为「数据库里还有别的数据」而变红，
-    //   而它想钉住的东西其实完全正常。
-    //   （这个坑真的踩过一次，我差点去查服务端的聚合 SQL。）
-    //
-    //   要钉的是**不变量**：总预算的已花 − 分类预算的已花 == 未分类支出合计。
-    //   期望值从统计接口取，而不是从「我以为数据库里有什么」取。
     const stats = await get(`/api/stats?month=${serverMonth}`)
+    const categorized = stats.body.expenseByCategory.filter((item) => item.categoryId !== null)
     const uncategorized = stats.body.expenseByCategory.find((item) => item.categoryId === null)
-    const expectedUncategorized = uncategorized?.amountCents ?? 0
 
-    assert.ok(expectedUncategorized >= 700, '本用例刚造的那 700 分应当计入未分类')
+    const categorizedTotal = categorized.reduce((acc, item) => acc + item.amountCents, 0)
+    const uncategorizedTotal = uncategorized?.amountCents ?? 0
 
-    // 分类预算只加总「有一级分类」的那些，所以差额正好是未分类支出
-    const categorizedTotal = (await get(`/api/stats?month=${serverMonth}`)).body.expenseByCategory
-      .filter((item) => item.categoryId !== null)
-      .reduce((acc, item) => acc + item.amountCents, 0)
+    assert.ok(uncategorizedTotal >= 700, '本用例刚造的那 700 分应当计入未分类')
 
+    // ★ 要钉的是「总预算的已花 = 有分类的 + 未分类的」，而不是别的。
+    //
+    //   我上一版写的是「总预算已花 − 餐饮预算已花 == 未分类支出」——
+    //   那个表达式的真实含义是「除餐饮以外的全部支出」（其它分类 + 未分类），
+    //   只有在「餐饮是当月唯一有分类的支出」时才碰巧等于未分类。
+    //   它在干净库上一直是绿的，直到我在有数据的库上跑了一次。
+    //
+    //   一个只在干净库上成立的断言，测的从来不是它声称的那件事。
     assert.equal(
-      total,
-      categorizedTotal + expectedUncategorized,
+      res.body.budget.spentCents,
+      categorizedTotal + uncategorizedTotal,
       '总预算的已花 = 有分类的支出 + 未分类的支出',
     )
-    assert.equal(
-      total - categoryBudget.spentCents,
-      expectedUncategorized,
-      '总预算比分类预算多出的部分正是未分类支出',
+
+    // 分类预算只覆盖自己那一支，所以它必然小于总额（只要还有别的支出）
+    const categoryBudget = (await get(`/api/budgets?month=${serverMonth}`)).body.categories.find(
+      (b) => b.categoryId === foodParentId,
     )
-    // 分类预算只覆盖它自己那一级（含子级），所以它一定小于总额
-    assert.ok(categoryBudget.spentCents < total, '分类预算不该把未分类的钱也算进去')
+    assert.ok(
+      categoryBudget.spentCents <= res.body.budget.spentCents,
+      '分类预算的已花不该超过总预算的已花',
+    )
   })
+
 
   test('给收入分类设预算会被拒', async () => {
     if (skip) return
