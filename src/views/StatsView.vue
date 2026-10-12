@@ -293,8 +293,7 @@ function signedPercent(value: number): string {
             </div>
           </template>
           <p v-if="!expenseComparison && !incomeComparison" class="machine leading-relaxed">
-            上月没有任何记录，环比无从比较<br />
-            （不是「与 0 相比」）
+            上月没有记录，无从比较
           </p>
         </div>
       </ReceiptPaper>
@@ -352,8 +351,7 @@ function signedPercent(value: number): string {
             <span class="num text-[0.875rem] text-ink">{{ formatYuan(sideTotal) }}</span>
           </div>
           <p class="machine pt-3 leading-relaxed">
-            满幅 = 各项之和，所以各条百分比加起来是 100%<br />
-            「未分类」是没选分类的流水，不是漏掉的钱
+            满幅 = 各项之和（含「未分类」）
           </p>
         </template>
       </ReceiptPaper>
@@ -409,9 +407,7 @@ function signedPercent(value: number): string {
         </div>
 
         <p class="machine pt-3 leading-relaxed">
-          满幅 = {{ formatYuan(trendPeak) }}（近几个月最高的那个月）<br />
-          与上面的占比不是同一把尺：<br />
-          占比的满幅是各项之和，这里是最高的一个月
+          满幅 = {{ formatYuan(trendPeak) }}（最高那个月，与上图不同尺）
         </p>
       </ReceiptPaper>
 

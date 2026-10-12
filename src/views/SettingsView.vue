@@ -239,7 +239,7 @@ async function logout(): Promise<void> {
 
         <div class="px-5 pt-2 pb-4">
           <p class="text-[0.75rem] leading-relaxed text-ink-faint">
-            账户余额由流水推导，不需要手工维护。
+            余额由流水推导，不需要手工维护。
             <template v-if="ledger.netWorthCents !== 0">
               当前净资产
               <span class="num text-ink-soft">{{ formatYuanWithSymbol(ledger.netWorthCents) }}</span

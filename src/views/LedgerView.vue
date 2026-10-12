@@ -548,7 +548,7 @@ function showMore(): void {
           显示更多（当前上限 {{ current.list.limit }} 笔）
         </Button>
         <p v-else class="machine leading-relaxed">
-          单月最多显示 {{ MAX_LIMIT }} 笔。要看更早的记录请切换到上一个月。
+          单月最多 {{ MAX_LIMIT }} 笔，更早的请切到上一个月
         </p>
       </div>
     </template>
