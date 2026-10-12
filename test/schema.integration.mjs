@@ -9,7 +9,7 @@
  *
  * 所有用例都在自清理的前提下执行，且只写临时数据。
  *
- * 日期一律用 2099 —— 不是随手写的：`npm run test:e2e` 会同时跑
+ * 日期一律用 2099 —— 不是随手写的：npm run test:e2e 会同时跑
  * data.integration.mjs（打当月），如果两个文件撞在同一个月份里，
  * 直连数据库插入的临时流水会污染数据层的月度合计，症状是
  * 「汇总与列表的合计不一致」这种看起来像业务 bug 的假警报。
@@ -186,7 +186,7 @@ describe('引用完整性', { skip }, () => {
 
 describe('周期记账的幂等保证', { skip }, () => {
   test('「每月」但没说几号的规则存不进去', async () => {
-    // 少了这条约束，补生成时 `dayOfMonth ?? startsOn 的日` 会静默地
+    // 少了这条约束，补生成时 dayOfMonth ?? startsOn 的日 会静默地
     // 把规则理解成「每月 startsOn 那天」—— 用户以为自己没选日期，
     // 界面上却出现了一个日期。
     assert.equal(
@@ -221,7 +221,7 @@ describe('周期记账的幂等保证', { skip }, () => {
   })
 
   test('同一条规则同一天不可能生成两笔', async () => {
-    // ★ day_of_month 是必需的：recurring_schedule_complete 这条 CHECK
+    // day_of_month 是必需的：recurring_schedule_complete 这条 CHECK
     //   要求「每月重复」必须说明是几号。
     const [rule] = await sql`
       insert into recurring_rules (kind, amount_cents, frequency, day_of_month, starts_on)

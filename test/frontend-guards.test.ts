@@ -1,10 +1,10 @@
 // @vitest-environment node
 //
-// ★ 显式声明 node 环境。
+// 显式声明 node 环境。
 //   这个文件只用 node: 内建模块（fs / path / assert），没有 DOM 需求，
 //   而 vitest.config.ts 的全局 environment 是 happy-dom。
 //   现在的 vitest 版本在 happy-dom 下仍然解析 node: 内建模块，所以不加也能过 ——
-//   但那是**依赖一个没被承诺的行为**：一次小版本升级就可能让这四个文件在 import 阶段报
+//   但那是依赖一个没被承诺的行为：一次小版本升级就可能让这四个文件在 import 阶段报
 //   「No such built-in module: node:」，而症状是测试数量悄悄变少而不是变红。
 //   一行 pragma 换掉这个不确定性。
 
@@ -16,25 +16,25 @@
  * ── 为什么需要这样一条测试 ──
  *
  * 本项目有 58 项打到真实 HTTP + 真实 Neon 的端到端测试，它们对服务端很严格；
- * 但**前端一行都没有覆盖**。而这个缺口刚刚以最坏的形式暴露过一次：
+ * 但前端一行都没有覆盖。而这个缺口刚刚以最坏的形式暴露过一次：
  *
- *   DayReceipt.vue 里写着 `const dayExpense = props.group.expenseCents`。
+ *   DayReceipt.vue 里写着 const dayExpense = props.group.expenseCents。
  *
- * 父组件用 `v-for` + `:key="group.date"` 渲染它，所以同一天的分组实例是
- * **被复用而不是重建**的。props 解构成常量之后，那个常量停在首次渲染的值上 ——
+ * 父组件用 v-for + :key="group.date" 渲染它，所以同一天的分组实例是
+ * 被复用而不是重建的。props 解构成常量之后，那个常量停在首次渲染的值上 ——
  * 界面不报错、不空白、不闪烁，只是安静地显示一个旧数字。
  *
  * 后果：用户今天先记 ¥50 再记 ¥20，列表两行加起来 70，日计写 50，
  * 而页头的月结算写 70。同一屏上两个都「看起来对」的数字。它不会自愈 ——
  * 重新拉数据也不行，只有换月份或换路由才恢复。
  *
- * 这类 bug 的形态很固定：**它只在「组件被复用」时才出现**，
+ * 这类 bug 的形态很固定：它只在「组件被复用」时才出现，
  * 所以写组件的人只要在干净的一次性环境里手点一遍，永远看不到它。
  * 端到端测试同理 —— 它们看不到前端内部的响应式契约。
  *
  * ── 这条守卫的定位 ──
  *
- * 它是一条**针对特定模式的静态检查**，不是通用的正确性保证。
+ * 它是一条针对特定模式的静态检查，不是通用的正确性保证。
  * 它抓的是「在 script setup 顶层把 props 解构成常量」这一种写法 ——
  * 本仓里出现过一次的那种。它不会抓响应式问题的其它形态。
  *
@@ -50,10 +50,10 @@ import { test } from 'vitest'
 /**
  * 项目根目录。
  *
- * 不能用 `import.meta.url` / `import.meta.dirname`：vitest 会转换模块，
- * 到时 `import.meta.url` 不再是 file: 协议，`fileURLToPath` 会抛
+ * 不能用 import.meta.url / import.meta.dirname：vitest 会转换模块，
+ * 到时 import.meta.url 不再是 file: 协议，fileURLToPath 会抛
  * 「The URL must be of scheme file」。vitest 默认把 cwd 设为配置所在目录，
- * 而 `npm test` 也总是从项目根跑，所以 cwd 是稳的。
+ * 而 npm test 也总是从项目根跑，所以 cwd 是稳的。
  */
 const SRC = path.resolve(process.cwd(), 'src')
 
@@ -85,7 +85,7 @@ function walk(dir: string): string[] {
  *   const a = props['x']         下标       ← 曾经漏掉
  *   const { x } = props          解构       ← 曾经漏掉，且是最常被写出来的形式
  *
- * ★ 前三版只匹了 `^const \w+ = props\.[\w.]+$`，于是它对**自己的名字**撒谎：
+ * 前三版只匹了 ^const \w+ = props\.[\w.]+$，于是它对自己的名字撒谎：
  *   文件头写着「它抓的是把 props 解构成常量这一种写法」，而解构恰好逃得掉。
  *   用探针组件验过：
  *
@@ -94,14 +94,14 @@ function walk(dir: string): string[] {
  *     const dayIncome = props.group?.expenseCents ← 不报
  *     const viaBracket = props['group']           ← 不报
  *
- *   而可选链正是 DayReceipt 那次 P0 的**同期变体**。
+ *   而可选链正是 DayReceipt 那次 P0 的同期变体。
  *
  * ── 判定要点 ──
  *
- *   - 必须**在顶层**（行首不缩进）。写在 `watch` / `computed` 回调体内的
- *     `const x = props.y` 是安全的，那是每次重新执行时重新取值。
- *   - 右边必须以 `props` 开头。`const x = computed(() => props.y)` 不匹配。
- *   - 先剥掉注释：**一段引用同一段代码的注释会被当成代码** ——
+ *   - 必须在顶层（行首不缩进）。写在 watch / computed 回调体内的
+ *     const x = props.y 是安全的，那是每次重新执行时重新取值。
+ *   - 右边必须以 props 开头。const x = computed(() => props.y) 不匹配。
+ *   - 先剥掉注释：一段引用同一段代码的注释会被当成代码 ——
  *     这个坑在这个仓库里踩过两次（朴素的字符串替换、以及首屏色值守卫）。
  */
 interface SnapshotPattern {
@@ -187,7 +187,7 @@ test('守卫本身有效：空样本通过，典型样本报错', () => {
   // 一条静态检查最怕的是「它其实什么也没检查」—— 比如正则写错导致永远不匹配，
   // 于是永远绿灯。这里用正反样本把这条守卫钉住。
   //
-  // ★ 这组样本里前四个曾经全都是「应当报但没报」的 —— 见函数注释。
+  // 这组样本里前四个曾经全都是「应当报但没报」的 —— 见函数注释。
   assert.deepEqual(findPropSnapshots('const a = computed(() => props.x)\n'), [])
   assert.deepEqual(findPropSnapshots('  const a = props.x\n'), [], '缩进的不该报（在回调体内是安全的）')
 
@@ -229,13 +229,13 @@ test('守卫扫到了真实的文件（防止目录推导错导致空转）', ()
 })
 
 /**
- * ★ 反白块只能表达一个意思。
+ * 反白块只能表达一个意思。
  *
- * `ReceiptTotal` 里原先写着「整个应用里只有一处用它」—— 那句是**错的**：
+ * ReceiptTotal 里原先写着「整个应用里只有一处用它」—— 那句是错的：
  * 它出现在两张小票上（概览的月结、统计的月度合计）。
  * 而那是对的：同一件事的两个视图，不是两个重点。
  *
- * 所以真正要守的不是「用了几次」，而是**只用它说一件事**：反白 = 结余。
+ * 所以真正要守的不是「用了几次」，而是只用它说一件事：反白 = 结余。
  * 拿它去标「超支」或者「预算用尽」，反白就贬值为一个普通的强调色 ——
  * 而强调色用满之后就没有重点了。
  */
@@ -253,7 +253,7 @@ test('反白块（variant="reverse"）只能用来标结余', () => {
        * 属性可能恰好不在同一行（格式化之后会分多行），所以上下各看 6 行。
        *
        * 不能只看同一行：那样会在排版变了一下之后安静地少扫到一次，
-       * 而「少扫到」在这类守卫里的表现就是**永远绿** ——
+       * 而「少扫到」在这类守卫里的表现就是永远绿 ——
        * 这个项目已经在同一个形状上踩过四次（色彩守卫、readBoot、
        * 重命名、以及本轮的 safe-area 断言）。
        * 所以下面还有一条 uses > 0，防它空转。

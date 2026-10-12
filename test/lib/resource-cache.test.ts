@@ -1,9 +1,9 @@
 /**
  * 资源缓存。
  *
- * 这个模块的绝大部分代码在「**出错时怎么办**」上，而不是在「怎么存」上 ——
+ * 这个模块的绝大部分代码在「出错时怎么办」上，而不是在「怎么存」上 ——
  * 因为缓存是那种「正常路径三行、异常路径三十行」的东西，
- * 而它的异常路径全都通向同一句话：**当作没有缓存**。
+ * 而它的异常路径全都通向同一句话：当作没有缓存。
  *
  * 一个记账应用因为读不了缓存而打不开，比慢三秒严重得多。
  */
@@ -106,11 +106,11 @@ describe('配额与上限', () => {
 
   test('配额满时先淘汰再重试，而重试真的把值写进去了', () => {
     /*
-     * ★ 必须拿实例去 spy。
+     * 必须拿实例去 spy。
      *
-     * 第一版写的是 `vi.spyOn(Storage.prototype, 'setItem')` —— 而 happy-dom 的
-     * `window.localStorage` 不是 `Storage` 的实例，所以那层就根本没被 mock 到。
-     * 而那三条用例只断言「不抛错」，于是它们在**根本没走那条路径**时也是绿的。
+     * 第一版写的是 vi.spyOn(Storage.prototype, 'setItem') —— 而 happy-dom 的
+     * window.localStorage 不是 Storage 的实例，所以那层就根本没被 mock 到。
+     * 而那三条用例只断言「不抛错」，于是它们在根本没走那条路径时也是绿的。
      *
      * 所以这里除了「不抛错」还断言「值真的写进去了」—— 后者才能证明重试发生了。
      */
@@ -118,10 +118,10 @@ describe('配额与上限', () => {
     let writes = 0
     const spy = vi.spyOn(window.localStorage, 'setItem').mockImplementation((k, v) => {
       /*
-       * ★ 只对**我们的键**报配额错误。
+       * 只对我们的键报配额错误。
        *
-       * 第一版对所有键都报，于是 `storage()` 里的可用性探测
-       * （它自己也调一次 setItem）先招了，`writeCache` 直接当作
+       * 第一版对所有键都报，于是 storage() 里的可用性探测
+       * （它自己也调一次 setItem）先招了，writeCache 直接当作
        * 「localStorage 不可用」返回 —— 重试路径根本没走到，而 calls 恰好是 1，
        * 让「应当至少两次」这个断言红了。**这次是测试对，代码也是对的，
        * 红的是我的 mock 打得不是地方。**
@@ -167,7 +167,7 @@ describe('配额与上限', () => {
 
 describe('localStorage 不可用', () => {
   test('被禁用时读给 null、写不抛错 —— 应用照常能跑', () => {
-    // 拿**实例**去 mock。`Storage.prototype` 在 happy-dom 下拦不到它。
+    // 拿实例去 mock。Storage.prototype 在 happy-dom 下拦不到它。
     const spy = vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => {
       throw new DOMException('denied', 'SecurityError')
     })

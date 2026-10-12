@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 //
-// ★ 显式声明 DOM 环境。
+// 显式声明 DOM 环境。
 //   这是唯一一个真正挂载组件的测试（其余都是纯逻辑）。
 //   写出来之后，整个测试套件对环境的依赖就全部是显式的 ——
 //   不管全局默认是什么、命令行有没有传 --environment，结果都一样。
@@ -12,15 +12,15 @@
  *
  * 它存在的直接原因是 Gate 3 抓到的一个 P0：
  *
- *   DayReceipt 里写着 `const dayExpense = props.group.expenseCents`。
+ *   DayReceipt 里写着 const dayExpense = props.group.expenseCents。
  *
- * 父组件用 `v-for` + `:key="group.date"` 渲染它，所以同一天的分组实例是
- * **被复用而不是重建**的，那个常量于是停在首次渲染的值上。
+ * 父组件用 v-for + :key="group.date" 渲染它，所以同一天的分组实例是
+ * 被复用而不是重建的，那个常量于是停在首次渲染的值上。
  *
  * 界面不报错、不空白、不闪烁，只是安静地显示一个旧数字：用户今天先记 ¥50
  * 再记 ¥20，列表两行加起来 70，日计写 50，而页头的月结算写 70。
  *
- * 它活过了整个 Phase 3 与 58 项端到端测试，因为**那 58 项打的是 HTTP**，
+ * 它活过了整个 Phase 3 与 58 项端到端测试，因为那 58 项打的是 HTTP，
  * 结构上看不到前端内部的响应式契约。修好之后，这个文件就是它不再回来的保证。
  *
  * 下面第一条用例（props 变化必须反映到 DOM）是那条回归；
@@ -57,7 +57,7 @@ function txn(id: string, amountCents: number, kind: TransactionDto['kind'] = 'ex
 /**
  * 造一个日结。
  *
- * `expenseCents` / `incomeCents` 由传入的金额**算出来**，而不是手写 ——
+ * expenseCents / incomeCents 由传入的金额算出来，而不是手写 ——
  * 手写的话测试自己就可能造出一个服务端永远不会返回的不自洽数据，
  * 于是它验的就不是真实契约了。
  */
@@ -84,12 +84,12 @@ const textOf = (wrapper: ReturnType<typeof mount>): string => wrapper.text()
  * 刻意从渲染结果读而不是读 props：这些测试要验的正是
  * 「props 里的数字有没有真的走到屏幕上」。
  *
- * 日计那一格用 `data-slot="day-total"` 定位，而不是猜「最后一个 .num」——
+ * 日计那一格用 data-slot="day-total" 定位，而不是猜「最后一个 .num」——
  * 靠顺序猜会让测试在版面一变时就静默读错数字，而它是用来当保证的，
  * 不能自己先变得不可靠。
  *
  * 支出金额用的是 U+2212 减号（见 src/lib/money.ts），不是 ASCII 连字符。
- * 转账行刻意**不带**符号，所以下面用「带减号的行」来识别支出，
+ * 转账行刻意不带符号，所以下面用「带减号的行」来识别支出，
  * 而不是「所有行」—— 否则转账会被算进日计，而日计本来就不含它。
  */
 function readRendered(wrapper: ReturnType<typeof mount>): {
@@ -129,8 +129,8 @@ describe('DayReceipt 的响应式契约', () => {
     expect(wrapper.find('[data-slot="day-total"]').text().trim()).toBe('\u221250.00')
 
     // 这一天又多了一笔 ¥20。父组件的 v-for :key 用的是 date，
-    // 所以这份 group 换掉之后，DayReceipt 实例是**被复用**的。
-    // 如果日计被写成了 `const dayExpense = props.group.expenseCents`，
+    // 所以这份 group 换掉之后，DayReceipt 实例是被复用的。
+    // 如果日计被写成了 const dayExpense = props.group.expenseCents，
     // 这一句就会停在 −50.00 上 —— 而它不会报错、不会空白，只是显示一个旧数字。
     await wrapper.setProps({ group: makeGroup([5000, 2000]) })
 
