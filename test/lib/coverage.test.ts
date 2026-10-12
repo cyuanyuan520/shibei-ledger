@@ -12,7 +12,7 @@
  */
 import { describe, expect, test } from 'vitest'
 
-import { buildCoverage, flattenToWeeks, leadingBlanks } from '../../src/lib/coverage'
+import { buildCoverage, flattenToWeeks, leadingBlanks, rollMetaText } from '../../src/lib/coverage'
 
 const dates = (list: string[]) => list
 
@@ -155,5 +155,40 @@ describe('flattenToWeeks', () => {
     const cells = flattenToWeeks(buildCoverage('2026-06', [], '2026-10-12'))
     expect(cells.length).toBe(35)
     expect(cells.slice(30)).toEqual([null, null, null, null, null])
+  })
+})
+
+/**
+ * 卷头条那一句话。
+ *
+ * ★ 截断时必须改口。
+ *
+ * 这句话连同下面的覆盖细条，是用来回答「**我漏记了哪几天**」的。
+ * 而 `limit` 按日期倒序截断，所以窗口外的日子会被画成「没记」。
+ *
+ * 一个月超过 1000 笔才会遇到，所以几乎没人能碰到；
+ * 而碰到的人正好是把账记得最勤的那个 —— 他看到「2 天有记录」
+ * 会以为自己漏了 29 天。
+ */
+describe('rollMetaText', () => {
+  test('没有流水时不给句子', () => {
+    expect(rollMetaText({ dayCount: 0, totalCount: 0, hasMore: false, limit: 1000 })).toBeNull()
+  })
+
+  test('全部取回时说的是当月的事实', () => {
+    expect(rollMetaText({ dayCount: 10, totalCount: 31, hasMore: false, limit: 1000 })).toBe(
+      '10 天有记录 · 共 31 笔',
+    )
+  })
+
+  test('截断时不说「N 天有记录」，改说「已加载 N 天」', () => {
+    const text = rollMetaText({ dayCount: 2, totalCount: 1200, hasMore: true, limit: 1000 })
+    expect(text).toBe('已加载 2 天 · 共 1200 笔 · 当前显示最近 1000 笔')
+    expect(text).not.toContain('天有记录')
+  })
+
+  test('截断时也仍然给出当月总笔数 —— 那个数不受 limit 影响', () => {
+    const text = rollMetaText({ dayCount: 2, totalCount: 1200, hasMore: true, limit: 1000 })!
+    expect(text).toContain('1200')
   })
 })

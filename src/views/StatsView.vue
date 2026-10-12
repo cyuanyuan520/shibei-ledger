@@ -36,7 +36,7 @@ import type { StatsResponse, TrendPointDto } from '@shared/contracts'
 import { useResource } from '@/composables/useResource'
 import { useLedgerStore } from '@/stores/ledger'
 import { formatYuan } from '@/lib/money'
-import { monthPeriodLabel, monthShortName, toMonthKey } from '@/lib/date'
+import { monthPeriodLabel, monthShortName, receiptCode, toMonthKey } from '@/lib/date'
 import { queries } from '@/lib/queries'
 import MonthSwitcher from '@/components/MonthSwitcher.vue'
 import InkBar from '@/components/receipt/InkBar.vue'
@@ -79,7 +79,7 @@ const stats = computed<StatsResponse | null>(() =>
   page.data.value !== null && page.data.value.month === month.value ? page.data.value.stats : null,
 )
 
-const code = computed(() => month.value.replace('-', ''))
+const code = computed(() => receiptCode(month.value))
 const isEmpty = computed(() => stats.value !== null && stats.value.totals.count === 0)
 
 const shares = computed(() =>

@@ -43,10 +43,22 @@ export function monthPeriodLabel(month: string): string {
   return `${year} 年 ${monthName(Number(part))}`
 }
 
+/**
+ * 票脚上的编号：`2026-10` → `202610`。
+ *
+ * ★ 抽出来之前，这一句 `month.replace('-', '')` 在 5 个文件里各写了一遍。
+ *
+ * 重复两次的事不值一提，重复五次就是一个概念没有名字 —— 而票编号是有
+ * 格式约定的东西（去横杠、不补前导零），改一次就得记得改五处。
+ * 而漏改的后果很安静：同一叠纸里有两张编号格式不一样。
+ */
+export function receiptCode(month: string): string {
+  return month.replace('-', '')
+}
+
 /** 'YYYY-MM' → '十月'。用于趋势这种连续月份，年份在标题里已经说过了。 */
 export function monthShortName(month: string): string {
-  return monthName(Number(month.slice(5, 7)))
-}
+  return monthName(Number(month.slice(5, 7)))}
 
 /** 2026-08-14 → "八月" */
 export function monthNameOf(date: Date): string {

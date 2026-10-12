@@ -33,7 +33,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { openTxnSheetForEdit } from '@/composables/useTxnSheet'
 import { useResource } from '@/composables/useResource'
-import { toMonthKey } from '@/lib/date'
+import { receiptCode, toMonthKey } from '@/lib/date'
 import { formatYuan, formatYuanWithSymbol } from '@/lib/money'
 import { queries } from '@/lib/queries'
 import { useLedgerStore } from '@/stores/ledger'
@@ -84,7 +84,7 @@ const subtitle = computed(() => `${year.value} 年 ${monthNumber.value} 月`)
  * 把「月结单」三个字并进这一行，而不是让它在副标题里再写一次：
  * `2026 年 10 月 月结单` 里会出现两个「月」，读起来像打错了。
  */
-const code = computed(() => `月结单 NO.${month.value.replace('-', '')}`)
+const code = computed(() => `月结单 NO.${receiptCode(month.value)}`)
 
 const averageLabel = computed(() => {
   const cents = summary.value?.averageDailyExpenseCents
@@ -214,14 +214,14 @@ watch(() => ledger.revision, reload)
       </template>
 
       <div class="pt-4">
-        <ReceiptFoot :code="month.replace('-', '')" :lines="footLines" />
+        <ReceiptFoot :code="receiptCode(month)" :lines="footLines" />
       </div>
     </ReceiptPaper>
 
     <!-- 净资产放在票外：它是所有账户加总，不属于某一个月的账单。
          塞进月结票里会让「这张票覆盖哪段时间」变得含糊。 -->
     <!-- 预算进度。只在设过预算时出现（见组件头部的说明） -->
-    <BudgetReceipt :month="month" :code="month.replace('-', '')" />
+    <BudgetReceipt :month="month" :code="receiptCode(month)" />
 
     <div v-if="ledger.netWorthCents !== 0" class="mt-3 flex items-baseline justify-between px-2">
       <span class="machine">全部账户净资产</span>

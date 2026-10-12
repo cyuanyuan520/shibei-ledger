@@ -78,3 +78,43 @@ export function flattenToWeeks(days: readonly CoverageDay[]): Array<CoverageDay 
   while (cells.length % 7 !== 0) cells.push(null)
   return cells
 }
+
+/** 卷头条右侧那一句。只需要这几个字段，所以不依赖 DTO 类型。 */
+export interface RollSummaryInput {
+  /** 已加载到的天数 */
+  dayCount: number
+  /** 当月总笔数（服务端给的，不受 limit 影响） */
+  totalCount: number
+  /** 是否还有没取回来的流水 */
+  hasMore: boolean
+  /** 本次取回的上限 */
+  limit: number
+}
+
+/**
+ * 卷头条右侧：「10 天有记录 · 共 31 笔」。
+ *
+ * ★ 截断时必须改口。
+ *
+ * `limit` 按日期倒序截断，所以「已加载到的天数」只是当月的一部分。
+ * 而这句话连同下面的覆盖细条，都是用来回答**「我漏记了哪几天」**的 ——
+ * 截断时它们会把窗口外的日子画成「没记」。
+ *
+ * 那是个很坏的谎：一个月超过 1000 笔才会遇到，所以几乎没人能碰到；
+ * 而碰到的人正好是把账记得最勤的那个人 ——
+ * 他看到「2 天有记录」会以为自己漏了 29 天。
+ *
+ * 所以截断时把「天数」改成「已加载」，并在细条边上加一句说明。
+ * 宁可读起来笨一点，也不能用一个不成立的数。
+ */
+export function rollMetaText(input: RollSummaryInput): string | null {
+  if (input.totalCount === 0) return null
+
+  const dayPart = input.hasMore
+    ? `已加载 ${input.dayCount} 天`
+    : `${input.dayCount} 天有记录`
+
+  const parts = [dayPart, `共 ${input.totalCount} 笔`]
+  if (input.hasMore) parts.push(`当前显示最近 ${input.limit} 笔`)
+  return parts.join(' · ')
+}

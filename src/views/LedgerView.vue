@@ -35,11 +35,11 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { openTxnSheetForEdit } from '@/composables/useTxnSheet'
 import { useResource } from '@/composables/useResource'
-import { monthPeriodLabel, monthShortName, toDateKey, toMonthKey } from '@/lib/date'
+import { monthPeriodLabel, monthShortName, receiptCode, toDateKey, toMonthKey } from '@/lib/date'
 import { computeStreaks } from '@/lib/streak'
 import { queries } from '@/lib/queries'
 import { useLedgerStore } from '@/stores/ledger'
-import { flattenToWeeks, buildCoverage, type CoverageDay } from '@/lib/coverage'
+import { flattenToWeeks, buildCoverage, rollMetaText, type CoverageDay } from '@/lib/coverage'
 
 const ledger = useLedgerStore()
 
@@ -80,12 +80,17 @@ const periodLabel = computed(() => monthPeriodLabel(month.value))
  */
 const rollMeta = computed(() => {
   const list = current.value?.list
-  if (!list || list.totalCount === 0) return null
-
-  const parts = [`${list.days.length} 天有记录`, `共 ${list.totalCount} 笔`]
-  if (list.hasMore) parts.push(`当前显示最近 ${list.limit} 笔`)
-  return parts.join(' · ')
+  if (!list) return null
+  return rollMetaText({
+    dayCount: list.days.length,
+    totalCount: list.totalCount,
+    hasMore: list.hasMore,
+    limit: list.limit,
+  })
 })
+
+/** 截断时细条与天数只覆盖已加载的部分，得说出来 */
+const truncated = computed(() => current.value?.list.hasMore === true)
 
 /** 当月的日历格与铺平。算法在 src/lib/coverage.ts —— 抽出去是为了能被测试钉住。 */
 
@@ -175,7 +180,7 @@ function toggleCalendar(): void {
 function scrollToDay(date: string): void {
   document.getElementById(`day-${date}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
-const code = computed(() => month.value.replace('-', ''))
+const code = computed(() => receiptCode(month.value))
 
 function reload(): void {
   void page.load()
@@ -318,6 +323,19 @@ function showMore(): void {
             <span class="machine">{{ coverage.length }} 日</span>
           </div>
 
+          <!--
+            截断时说清楚。
+
+            limit 按日期倒序截断，所以细条与「N 天有记录」都只覆盖已加载的那一段，
+            而窗口外的日子会被画成「没记」。
+
+            这是个很坏的谎：一个月超过 1000 笔才会遇到，所以几乎没人能碰到；
+            而碰到的人正好是把账记得最勤的那个 —— 他看到「2 天有记录」
+            会以为自己漏了 29 天。
+          -->
+          <p v-if="truncated" class="machine pt-1.5 leading-relaxed text-ink-soft">
+            未全部显示 · 细条与天数只反映已加载的部分
+          </p>
         </template>
       </section>
 
