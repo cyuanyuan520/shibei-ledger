@@ -17,7 +17,7 @@
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="拾贝" />
     <meta name="format-detection" content="telephone=no" />
   </head>
@@ -78,15 +78,7 @@
       */
       .boot {
         min-height: 100dvh;
-        /*
-         * padding-top 里的 `env(safe-area-inset-top)` 与 AppShell 上的
-         * `pt-[env(safe-area-inset-top)]` 是同一个数。
-         *
-         * 少了它，standalone 下首屏的纸从 16px 开始、挂载后的应用从 63px 开始
-         * —— **首屏到内容之间会往下跳 47px**，恰好发生在用户盯着它看的那一秒。
-         * （普通 Safari 标签页与桌面端它是 0，两边都不受影响。）
-         */
-        padding: calc(1rem + env(safe-area-inset-top)) 0.75rem 1rem;
+        padding: 1rem 0.75rem;
         /* 禁用橡皮筋回弹，与应用主体一致 */
         overscroll-behavior-y: none;
       }
