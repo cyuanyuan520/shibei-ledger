@@ -319,12 +319,42 @@ describe('预算', () => {
     created.budgets.push(res.body.budget.id)
 
     const total = res.body.budget.spentCents
-    const categoryBudget = (await get(`/api/budgets?month=${serverMonth}`)).body.categories.find(
-      (b) => b.categoryId === foodParentId,
-    )
+    const budgets = (await get(`/api/budgets?month=${serverMonth}`)).body
+    const categoryBudget = budgets.categories.find((b) => b.categoryId === foodParentId)
 
-    // 差额就是那笔未分类的 700 分
-    assert.equal(total - categoryBudget.spentCents, 700, '总预算比分类预算多出的部分正是未分类支出')
+    // ★ 不去断言「差额恰好是 700」。
+    //
+    //   那个断言假设当月只有本用例造的这一笔未分类支出 —— 而它是**假的**：
+    //   真实使用下本来就会有别的未分类流水（截图用的种子数据里就有），
+    //   于是这条测试会因为「数据库里还有别的数据」而变红，
+    //   而它想钉住的东西其实完全正常。
+    //   （这个坑真的踩过一次，我差点去查服务端的聚合 SQL。）
+    //
+    //   要钉的是**不变量**：总预算的已花 − 分类预算的已花 == 未分类支出合计。
+    //   期望值从统计接口取，而不是从「我以为数据库里有什么」取。
+    const stats = await get(`/api/stats?month=${serverMonth}`)
+    const uncategorized = stats.body.expenseByCategory.find((item) => item.categoryId === null)
+    const expectedUncategorized = uncategorized?.amountCents ?? 0
+
+    assert.ok(expectedUncategorized >= 700, '本用例刚造的那 700 分应当计入未分类')
+
+    // 分类预算只加总「有一级分类」的那些，所以差额正好是未分类支出
+    const categorizedTotal = (await get(`/api/stats?month=${serverMonth}`)).body.expenseByCategory
+      .filter((item) => item.categoryId !== null)
+      .reduce((acc, item) => acc + item.amountCents, 0)
+
+    assert.equal(
+      total,
+      categorizedTotal + expectedUncategorized,
+      '总预算的已花 = 有分类的支出 + 未分类的支出',
+    )
+    assert.equal(
+      total - categoryBudget.spentCents,
+      expectedUncategorized,
+      '总预算比分类预算多出的部分正是未分类支出',
+    )
+    // 分类预算只覆盖它自己那一级（含子级），所以它一定小于总额
+    assert.ok(categoryBudget.spentCents < total, '分类预算不该把未分类的钱也算进去')
   })
 
   test('给收入分类设预算会被拒', async () => {

@@ -27,6 +27,7 @@
  */
 import { computed, ref, watch } from 'vue'
 import DayReceipt from '@/components/DayReceipt.vue'
+import { ChevronDown } from '@lucide/vue'
 import MonthSwitcher from '@/components/MonthSwitcher.vue'
 import ReceiptPaper from '@/components/receipt/ReceiptPaper.vue'
 import ReceiptRule from '@/components/receipt/ReceiptRule.vue'
@@ -353,49 +354,68 @@ function showMore(): void {
               <ReceiptRule variant="perf" />
             </div>
 
-            <button
-              type="button"
-              class="mt-4 block w-full cursor-pointer text-left"
-              :aria-expanded="calendarOpen"
-              :aria-label="`当月共 ${streaks.recorded} 天有记账，${calendarOpen ? '收起' : '点开'}日历`"
-              @click="toggleCalendar"
-            >
-              <div class="flex items-end gap-[3px]" aria-hidden="true">
-                <div
-                  v-for="day in coverage"
-                  :key="day.date"
-                  class="h-4 flex-1"
-                  :class="
-                    day.filled
-                      ? day.isToday
-                        ? 'bg-ink ring-1 ring-ink ring-offset-1 ring-offset-paper'
-                        : 'bg-ink'
-                      : day.isFuture
-                        ? 'bg-rule-soft'
-                        : 'border border-rule'
-                  "
-                />
-              </div>
+            <!--
+              细条本身**不是**控件。
 
-              <div class="flex items-baseline justify-between pt-1.5">
-                <span class="machine">1 日</span>
-                <span
-                  class="machine"
-                  :class="calendarOpen ? '' : 'underline decoration-rule decoration-1 underline-offset-2'"
-                >
-                  {{ calendarOpen ? '收起' : '点开看日历' }}
-                </span>
-                <span class="machine">{{ coverage.length }} 日</span>
-              </div>
-            </button>
+              ★ 它原先整条可点，而可点区域没有任何视觉线索 —— 用户只能靠猜。
+                改成下拉按钮之后，「这里能展开」变成了一件看得见的事，
+                而细条回到它本来的身份：一张图。
+
+              ★ 今天不再单独加一圈边框。
+                那个 ring 是新制的细条上唯一一个异形元素，而细条的整价值
+                恰恰在于**齐整的一排**：加了它就变成「一排小条 + 一个不一样的东西」，
+                眼睛会先去看那个不一样的东西。今天的标记留给日历 —— 那里每一格
+                都有日期，本来就知道今天是几号，标记反而多余。
+            -->
+            <div class="flex items-end gap-[3px] pt-4" aria-hidden="true">
+              <div
+                v-for="day in coverage"
+                :key="day.date"
+                class="h-4 flex-1"
+                :class="
+                  day.filled ? 'bg-ink' : day.isFuture ? 'bg-rule-soft' : 'border border-rule'
+                "
+              />
+            </div>
+
+            <div class="flex items-center justify-between pt-1.5">
+              <span class="machine">1 日</span>
+
+              <button
+                type="button"
+                class="my-1 flex h-8 w-8 items-center justify-center text-ink-soft"
+                :aria-expanded="calendarOpen"
+                :aria-label="`当月共 ${streaks.recorded} 天有记账，${calendarOpen ? '收起' : '展开'}日历`"
+                @click="toggleCalendar"
+              >
+                <ChevronDown
+                  :size="16"
+                  :stroke-width="2"
+                  aria-hidden="true"
+                  class="transition-transform"
+                  :class="calendarOpen ? 'rotate-180' : ''"
+                />
+              </button>
+
+              <span class="machine">{{ coverage.length }} 日</span>
+            </div>
 
             <!-- 日历：每格约 42×30，可以放心做成可点的 -->
             <div v-if="calendarOpen" class="pt-4">
-              <div class="grid grid-cols-7 gap-x-1 gap-y-1">
+              <!--
+                正方形小格，居中。
+
+                ★ 不用 aspect-[7/5] + w-full。
+                  那会让每格跟着票宽长成 48×34 的长方形 —— 一方面「太大了」，
+                  另一方面宽度随屏宽变化时，同一张日历在不同手机上疏密不同。
+                  固定 2rem（32px）+ gap-1.5，整块 260px 居中：
+                  形状稳定，而且在 390px 宽的小票上两侧留白，不显得拥挤。
+              -->
+              <div class="mx-auto grid w-fit grid-cols-7 gap-1.5">
                 <span
                   v-for="label in WEEKDAY_HEAD"
                   :key="label"
-                  class="machine pb-1 text-center"
+                  class="machine w-8 pb-1 text-center"
                   aria-hidden="true"
                 >
                   {{ label }}
@@ -405,11 +425,11 @@ function showMore(): void {
                   v-for="(cell, index) in calendarCells"
                   :key="cell?.date ?? `pad-${index}`"
                 >
-                  <span v-if="cell === null" />
+                  <span v-if="cell === null" class="h-8 w-8" />
                   <button
                     v-else
                     type="button"
-                    class="num aspect-[7/5] w-full border text-[0.8125rem] transition-colors"
+                    class="num h-8 w-8 border text-[0.75rem] transition-colors"
                     :class="
                       cell.filled
                         ? 'border-ink bg-ink text-paper'
