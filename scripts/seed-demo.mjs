@@ -232,11 +232,23 @@ async function main() {
   }
 
   if (before.totalCount > 0) {
-    console.log(`\n  清空既有数据（${before.totalCount} 笔）…`)
-    // 分类有 on delete restrict，所以必须先把流水删干净再删分类
-    const existing = await api('/api/transactions?limit=1000')
-    for (const day of existing.days) {
-      for (const item of day.items) await api(`/api/transactions/${item.id}`, { method: 'DELETE' })
+    console.log(`\n  清空既有数据…`)
+
+    /*
+     * ★ 必须带一个覆盖全史的区间。
+     *
+     * `GET /api/transactions` 不给 from/to 时**默认只返回当月** ——
+     * 于是第一版只删掉了当月，前几个月的全部留下，再灌一次就变成累积
+     * （跑两次得到约两倍的数据），而输出里「累计 349 笔」看起来完全正常。
+     *
+     * 接口一次最多 1000 条，所以循环删到空为止。
+     */
+    for (let round = 0; round < 60; round += 1) {
+      const page = await api('/api/transactions?from=1970-01-01&to=2999-12-31&limit=1000')
+      if (page.days.length === 0) break
+      for (const day of page.days) {
+        for (const item of day.items) await api(`/api/transactions/${item.id}`, { method: 'DELETE' })
+      }
     }
     for (const budget of (await api(`/api/budgets?month=${monthKey(0)}`)).categories) {
       await api(`/api/budgets/${budget.id}`, { method: 'DELETE' })
