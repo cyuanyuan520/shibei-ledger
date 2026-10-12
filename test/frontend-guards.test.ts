@@ -346,3 +346,37 @@ test('读 ledger 数据的视图必须自己调用 ensure()', () => {
     `这些文件读了 ledger 的数据却没调用 ensure()，数据会停在初值：${offenders.join(', ')}`,
   )
 })
+
+test('记一笔的提示行不能随输入开关', () => {
+  /**
+   * 提示行出现与消失会让面板高度变化，而这件事恰好发生在键盘弹起、
+   * 正在输入金额的那一刻：实测输入第一位数字时整个面板连同数字键盘
+   * 一起跳 30px（sheetH 539 → 509，padTop 486 → 516）。
+   *
+   * 所以 blockedReason 只能承载「按钮灰掉」说不出口的原因，例如
+   * 转出与转入是同一个账户。金额为空、分类未选都不算 ——
+   * 两处都在屏幕上，保存键是灰的，一眼可见。
+   */
+  const src = readFileSync(path.join(SRC, 'components/TxnSheet.vue'), 'utf8')
+  const code = src
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/^\s*\/\/.*$/gm, '')
+
+  assert.ok(code.includes('blockedReason'), 'TxnSheet 没读对，这条守卫在空转')
+
+  // 按行取到闭合的 }) 为止。用固定长度切片会越过这个 computed 本身，
+  // 把后面别处对 amountCents 的正常引用也算进来。
+  const lines = code.split('\n')
+  const from = lines.findIndex((l) => l.includes('const blockedReason'))
+  assert.ok(from >= 0, '没找到 blockedReason 的定义')
+  const to = lines.findIndex((l, i) => i > from && l.trim() === '})')
+  assert.ok(to > from, '没找到 blockedReason 的结尾')
+  const body = lines.slice(from, to + 1).join('\n')
+  for (const field of ['amountCents', 'categoryPath']) {
+    assert.ok(
+      !body.includes(field),
+      `blockedReason 又去看 ${field} 了 —— 提示行会随输入开关，面板会跳`,
+    )
+  }
+})

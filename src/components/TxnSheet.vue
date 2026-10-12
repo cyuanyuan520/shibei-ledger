@@ -264,15 +264,18 @@ const canSave = computed(() => {
   return categoryId.value !== null
 })
 
-/** 记不了的原因要说出来。一个灰掉的按钮不解释自己为什么灰。 */
+/**
+ * 只在按钮灰掉这件事说不出口的时候才提示。
+ *
+ * 金额为空、分类未选都不在此列：两处都在屏幕上，「记下这笔」是灰的，
+ * 一眼就能看出来。而给出提示会让这一行随输入出现与消失，面板高度跟着变 ——
+ * 恰好发生在键盘弹起、正在输入金额的那一刻。
+ */
 const blockedReason = computed(() => {
-  if (amountCents.value <= 0) return '输入金额后才能保存。'
   if (kind.value === 'transfer') {
     if (!toAccountName.value) return '转账需要选择转入账户。'
     if (accountId.value === toAccountId.value) return '转出与转入不能是同一个账户。'
-    return null
   }
-  if (!categoryPath.value) return '选择分类后才能保存。'
   return null
 })
 
