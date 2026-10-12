@@ -84,15 +84,36 @@ const rollMeta = computed(() => {
   return parts.join(' · ')
 })
 
+/** 当月的日历格：每一天一格，带星期对齐。 */
+interface CoverageDay {
+  day: number
+  date: string
+  filled: boolean
+  isToday: boolean
+  isFuture: boolean
+  /** 这一天之前要空几格才能让第 1 天落在正确的星期上（周一为一周之首） */
+  leading: number
+}
+
 /**
- * 记账覆盖条：当月每一天一个小方格，有记录的是实心。
+ * 记账覆盖：当月每一天一格。
  *
  * 它与统计页的「每日分布」不是同一件事，而这正是它值得存在的理由：
  * 那个是**柱状图**（高度 = 金额，回答「钱在哪天花掉的」），
- * 这个是**二值方格**（有或没有，回答「哪几天我忘了记」）。
+ * 这个是**二值格**（有或没有，回答「哪几天我忘了记」）。
  * 信息不重叠，形状也一眼分得开。
+ *
+ * ── 为什么默认是细条、点开才变日历 ──
+ *
+ * 细条给出了「这个月的形状」—— 有没有断、断得早还是断得晚，
+ * 一眼就能看出来，代价是十几个像素高。而它的代价是**读不出具体是哪天**：
+ * 缺口在第 7 格还是第 8 格，眼睛数不过来。
+ *
+ * 所以两者并存：细条是概览（常驻、不占地方），日历是细节（点开、能定位）。
+ * 不做成「默认就展开」是因为日记账本来就高的月份，再多一块日历会把
+ * 真正的内容推到屏幕外 —— 而这里的第一职责是看流水。
  */
-const coverage = computed(() => {
+const coverage = computed<CoverageDay[]>(() => {
   const list = current.value?.list
   if (!list) return []
 
@@ -100,6 +121,10 @@ const coverage = computed(() => {
   const [yearPart, monthPart] = month.value.split('-').map(Number) as [number, number]
   const dayCount = new Date(Date.UTC(yearPart, monthPart, 0)).getUTCDate()
   const today = toDateKey(new Date())
+
+  // 周一为一周之首：把 JS 的 0=周日 换算成 0=周一
+  const firstWeekday = new Date(Date.UTC(yearPart, monthPart - 1, 1)).getUTCDay()
+  const leading = (firstWeekday + 6) % 7
 
   return Array.from({ length: dayCount }, (_, index) => {
     const day = index + 1
@@ -111,9 +136,102 @@ const coverage = computed(() => {
       isToday: date === today,
       // 未来的日子用最淡的格：它们既没被漏记，也还没到
       isFuture: date > today,
+      leading: index === 0 ? leading : 0,
     }
   })
 })
+
+/** 日历表头。周一排第一，与上面的 leading 算法配套。 */
+const WEEKDAY_HEAD = ['一', '二', '三', '四', '五', '六', '日']
+
+/**
+ * 铺平成 7 列的格子数组：第 1 天之前的位置用 null 占位。
+ *
+ * 不靠 CSS 的 grid-column span 去偏移首行 —— 用 v-for 插一个跨列的元素会让
+ * 「每格都是一个按钮」这件事变得不整齐，而下一行的第 1 格又要重新对齐。
+ * 在数据里补 null 是一次性的，模板里只管渲染。
+ */
+const calendarCells = computed<Array<CoverageDay | null>>(() => {
+  const days = coverage.value
+  if (days.length === 0) return []
+  const cells: Array<CoverageDay | null> = Array.from({ length: days[0]!.leading }, () => null)
+  for (const day of days) cells.push(day)
+  while (cells.length % 7 !== 0) cells.push(null)
+  return cells
+})
+
+/**
+ * 连续记录的天数。
+ *
+ * 「打卡」这个心智的核心不是「这个月记了几笔」，而是**有没有断**。
+ * 所以给两个数：
+ *   · 最长连续 —— 这个月最好的状态，用来回顾
+ *   · 当前连续 —— 从最近一天往回数的连击，数到断为止
+ *
+ * 都只在**当月之内**统计。跨月的连续需要向前多读一个月的数据，
+ * 而那个成本换来的信息（「我从上月 28 号开始连着记了 15 天」）
+ * 在月初那几天才有意义 —— 不值得为它让每次打开流水页都多读一个月。
+ * 界面上写的是「本月最长连续」，说清楚它的边界在哪。
+ */
+const streaks = computed(() => {
+  const days = coverage.value
+  let longest = 0
+  let run = 0
+
+  for (const day of days) {
+    if (day.filled) {
+      run += 1
+      longest = Math.max(longest, run)
+    } else if (!day.isFuture) {
+      run = 0
+    }
+    // 未来的日子既不算连击，也不算断 —— 还没到
+  }
+
+  // 当前连击：从最后一个「已经发生」的日子往回数。
+  // 今天还没记不算断（一天还没过完），所以从今天或昨天起算。
+  let current = 0
+  for (let i = days.length - 1; i >= 0; i -= 1) {
+    const day = days[i]!
+    if (day.isFuture) continue
+    if (day.filled) current += 1
+    else if (day.isToday) continue
+    else break
+  }
+
+  return { longest, current, recorded: days.filter((d) => d.filled).length }
+})
+
+/**
+ * 日历展开状态。
+ *
+ * 存进 localStorage：这是「我更喜欢哪种看法」的偏好，
+ * 而不是某个页面的一次性状态。每次进来都要重新点开一次，
+ * 用户就会干脆不用它。
+ */
+const calendarOpen = ref(readCalendarPreference())
+
+function readCalendarPreference(): boolean {
+  try {
+    return localStorage.getItem('shibei.ledger.calendar') === '1'
+  } catch {
+    return false
+  }
+}
+
+function toggleCalendar(): void {
+  calendarOpen.value = !calendarOpen.value
+  try {
+    localStorage.setItem('shibei.ledger.calendar', calendarOpen.value ? '1' : '0')
+  } catch {
+    // 存不进去只是下次回到默认状态，不是错误
+  }
+}
+
+/** 点日历上的某一天 → 滚到那天的小票。这是「定位」这件事本身。 */
+function scrollToDay(date: string): void {
+  document.getElementById(`day-${date}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 const code = computed(() => month.value.replace('-', ''))
 
 function reload(): void {
@@ -218,45 +336,123 @@ function showMore(): void {
         </template>
 
         <!--
-          记账覆盖条：当月每一天一道细墨，有记录的是实心。
+          <!--
+            记账覆盖：一条紧凑的细墨，点开变成日历。
 
-          刻意**不做成可点的**：31 道墨条每道只有约 9px 宽，做成交互元素就会
-          低于 24×24 的触摸目标门槛 —— 而一个点不准的按钮比一个不能点的图形
-          更让人恼火。它要回答的问题（哪几天断了）看形状就够了。
-        -->
-        <template v-else>
-          <div class="pt-4">
-            <ReceiptRule variant="perf" />
-          </div>
+            两种形态分工明确：
+              细条 —— 「这个月的形状」。有没有断、断得早还是断得晚，一眼可见，
+                      代价是十几个像素高。
+              日历 —— 「具体是哪一天」。缺口在第 7 格还是第 8 格，细条上数不出来；
+                      而日历每一格都印着日期，还能点进去。
 
-          <div
-            class="flex items-end gap-[3px] pt-4"
-            role="img"
-            :aria-label="`${periodLabel}当月共 ${current.list.days.length} 天有记账`"
-          >
-            <div
-              v-for="day in coverage"
-              :key="day.date"
-              class="h-4 flex-1"
-              :class="
-                day.filled ? 'bg-ink' : day.isFuture ? 'bg-rule-soft' : 'border border-rule'
-              "
-              :title="`${day.day} 日${day.filled ? ' 有记录' : ''}`"
-            />
-          </div>
+            细条整个是一条横贯票面的可点区域：高约 22px、宽约 330px，
+            远在 24×24 的触摸门槛之上。而日历格子约 42×30，同样够大。
+          -->
+          <template v-else>
+            <div class="pt-4">
+              <ReceiptRule variant="perf" />
+            </div>
 
-          <div class="flex items-baseline justify-between pt-1.5">
-            <span class="machine">1 日</span>
-            <!--
-              中间不再放计数。
-              抬头已经写了「N 天有记录」，这里再写一遍「N / 31 天」是同一件事
-              说两遍 —— 而重复的信息不仅占地方，还会让人以为两个数字可能不同，
-              于是多看一瞳去校对它们。
-              两端的「1 日 / 31 日」已经给出了尺度参照。
-            -->
-            <span class="machine">{{ coverage.length }} 日</span>
-          </div>
-        </template>
+            <button
+              type="button"
+              class="mt-4 block w-full cursor-pointer text-left"
+              :aria-expanded="calendarOpen"
+              :aria-label="`当月共 ${streaks.recorded} 天有记账，${calendarOpen ? '收起' : '点开'}日历`"
+              @click="toggleCalendar"
+            >
+              <div class="flex items-end gap-[3px]" aria-hidden="true">
+                <div
+                  v-for="day in coverage"
+                  :key="day.date"
+                  class="h-4 flex-1"
+                  :class="
+                    day.filled
+                      ? day.isToday
+                        ? 'bg-ink ring-1 ring-ink ring-offset-1 ring-offset-paper'
+                        : 'bg-ink'
+                      : day.isFuture
+                        ? 'bg-rule-soft'
+                        : 'border border-rule'
+                  "
+                />
+              </div>
+
+              <div class="flex items-baseline justify-between pt-1.5">
+                <span class="machine">1 日</span>
+                <span
+                  class="machine"
+                  :class="calendarOpen ? '' : 'underline decoration-rule decoration-1 underline-offset-2'"
+                >
+                  {{ calendarOpen ? '收起' : '点开看日历' }}
+                </span>
+                <span class="machine">{{ coverage.length }} 日</span>
+              </div>
+            </button>
+
+            <!-- 日历：每格约 42×30，可以放心做成可点的 -->
+            <div v-if="calendarOpen" class="pt-4">
+              <div class="grid grid-cols-7 gap-x-1 gap-y-1">
+                <span
+                  v-for="label in WEEKDAY_HEAD"
+                  :key="label"
+                  class="machine pb-1 text-center"
+                  aria-hidden="true"
+                >
+                  {{ label }}
+                </span>
+
+                <template
+                  v-for="(cell, index) in calendarCells"
+                  :key="cell?.date ?? `pad-${index}`"
+                >
+                  <span v-if="cell === null" />
+                  <button
+                    v-else
+                    type="button"
+                    class="num aspect-[7/5] w-full border text-[0.8125rem] transition-colors"
+                    :class="
+                      cell.filled
+                        ? 'border-ink bg-ink text-paper'
+                        : cell.isFuture
+                          ? 'border-transparent bg-rule-soft/60 text-ink-faint'
+                          : 'border-rule text-ink-faint active:bg-paper-sunk'
+                    "
+                    :disabled="!cell.filled"
+                    :aria-label="
+                      `${cell.day} 日${cell.filled ? '，有记账，点开查看' : cell.isFuture ? '，还没到' : '，没有记账'}`
+                    "
+                    @click="scrollToDay(cell.date)"
+                  >
+                    {{ cell.day }}
+                  </button>
+                </template>
+              </div>
+
+              <div class="pt-3">
+                <ReceiptRule variant="solid" />
+              </div>
+
+              <div class="space-y-1.5 pt-3 text-[0.875rem]">
+                <div class="flex justify-between gap-3">
+                  <span class="text-ink-soft">记了几天</span>
+                  <span class="num text-ink">{{ streaks.recorded }} / {{ coverage.length }}</span>
+                </div>
+                <div class="flex justify-between gap-3">
+                  <span class="text-ink-soft">当前连着</span>
+                  <span class="num text-ink">{{ streaks.current }} 天</span>
+                </div>
+                <div class="flex justify-between gap-3">
+                  <span class="text-ink-soft">本月最长连着</span>
+                  <span class="num text-ink">{{ streaks.longest }} 天</span>
+                </div>
+              </div>
+
+              <p class="machine pt-3 leading-relaxed">
+                实心 = 那天有账，点一下跳到那天的票<br />
+                连续只在当月内统计，不跨月
+              </p>
+            </div>
+          </template>
       </ReceiptPaper>
 
       <!-- 一天一张票。票与票之间的间距必须大于两侧齿高之和（2×5px），
@@ -265,6 +461,7 @@ function showMore(): void {
         <DayReceipt
           v-for="group in current.list.days"
           :key="group.date"
+          :id="`day-${group.date}`"
           :group="group"
           @pick="openTxnSheetForEdit"
         />

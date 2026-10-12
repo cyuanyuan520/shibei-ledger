@@ -338,14 +338,27 @@
 
     background-color: var(--counter);
     background-image:
-      /* 点阵：1px 的点，格距 20px */
-      radial-gradient(circle, rgb(10 10 10 / 9.5%) 1px, transparent 1.4px),
-      /* 上方微光：从顶部向下衰减 */
-      linear-gradient(180deg, rgb(255 255 255 / 60%) 0%, rgb(255 255 255 / 0%) 30%),
-      /* 顶部中央再亮一点，让中间那块「被照亮」 */
-      radial-gradient(ellipse 130% 80% at 50% -10%, rgb(255 255 255 / 50%) 0%, transparent 52%);
+      /* ① 粗网格上的「定位点」：每 5 格一个稍重的点，
+             让平面有两级尺度 —— 这就是层次感的来源 */
+      radial-gradient(circle, rgb(10 10 10 / 13%) 1.4px, transparent 1.9px),
+      /* ② 细点阵：材质本身 */
+      radial-gradient(circle, rgb(10 10 10 / 8%) 1px, transparent 1.4px),
+      /* ③ 颗粒：让平面看起来是「一种材料」而不是一块颜色 */
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.42'/%3E%3C/svg%3E"),
+      /* ④ 主光：从左上打过来，向右下衰减。
+             偏上偏左而不是居中，因为居中的光看起来像「背景有个光斑」，
+             而偏心的光看起来像「有东西在照着它」。 */
+      linear-gradient(152deg, rgb(255 255 255 / 62%) 0%, rgb(255 255 255 / 0%) 46%),
+      /* ⑤ 落射光：围着顶部中央的柔和亮区，给镜头一个「对焦点」 */
+      radial-gradient(ellipse 120% 70% at 42% -8%, rgb(255 255 255 / 46%) 0%, transparent 58%),
+      /* ⑥ 四周压暗：中心亮、边缘沉 —— 这是「呼吸感」真正的来源。
+             没有它，内容四周的空白是无边界的，眼睛不知道哪里是「外面」。 */
+      radial-gradient(ellipse 130% 110% at 50% 40%, rgb(10 10 10 / 0%) 42%, rgb(10 10 10 / 5.5%) 100%);
     background-size:
+      100px 100px,
       20px 20px,
+      140px 140px,
+      100% 100%,
       100% 100%,
       100% 100%;
   }
