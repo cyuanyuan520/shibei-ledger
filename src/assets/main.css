@@ -292,7 +292,28 @@
 
   body {
     margin: 0;
-    background-color: var(--counter);
+    /*
+     * ★ 台面色**不写在这里**，只写在 `body::before` 上。
+     *
+     * 写在这里会静默地盖掉整个环境层 —— 而我刚刚就付了一次学费。
+     *
+     * 按 CSS 的绘制顺序，同一层叠上下文里：
+     *
+     *   ① 根元素的背景（html）
+     *   ② **负 z-index 的子层** ←（body::before 在这里）
+     *   ③ 普通流内元素自己的背景 ←（body 在这里）
+     *   ④ 内容
+     *
+     * 所以 `body` 自己的背景画在 `::before` **之后** —— 后者被整片盖住。
+     *
+     * 以前之所以没暴露，是因为 `html` 没有背景、于是 `body` 的背景**传播到了
+     * canvas**，`body` 自己不画东西。而我为了修 iPhone 底部那条带给 `html`
+     * 设了颜色，传播链一断，`body` 立刻开始自己画 —— 点阵、颗粒、暗角
+     * 全部消失，而**控制台没有任何提示，计算样式也全是对的**。
+     *
+     * 现在：canvas 由 html 给（墨色，服务于底部那条带），
+     * 台面与环境层全由 `body::before`（position: fixed; inset: 0）铺满视口。
+     */
     color: var(--ink);
     font-family: var(--font-sans);
     /* 这是应用而不是网页：禁用橡皮筋回弹，避免整页跟着手指位移 */
