@@ -440,7 +440,12 @@ function signedPercent(value: number): string {
         </div>
 
         <div class="mt-1.5 flex justify-between gap-3">
-          <span class="machine">1 日 — {{ stats.daily.length }} 日</span>
+          <!--
+            两端各一个。写成一整串「1 日 — 31 日」的时候它是靠左排的，
+            于是「31 日」落在图表中间，和它下面那根柱子对不上。
+          -->
+          <span class="machine">1 日</span>
+          <span class="machine">{{ stats.daily.length }} 日</span>
         </div>
 
         <div class="mt-4">
