@@ -1,10 +1,4 @@
-/**
- * /api/accounts/[id] —— 修改与删除。
- *
- * 删除的语义被刻意收紧：有流水引用的账户不能删，只能归档。
- * 允许删除会让历史流水的 account_id 悬空（外键 restrict 会拦，但拦下来的
- * 报错对用户毫无意义），而归档既保住了历史，也让账户从日常视图里消失。
- */
+/** 修改与删除账户；被流水引用的账户仅可归档。 */
 import { eq } from 'drizzle-orm'
 import { accounts } from '../../db/schema.ts'
 import { db, isReferenceViolation } from '../_lib/db.ts'
@@ -39,13 +33,7 @@ export default route({
 
     await db().update(accounts).set(patch).where(eq(accounts.id, id))
 
-    // 回读整个资源而不是回一句 { ok: true }。
-    // 客户端据此直接更新本地列表，而不需要为一个改名再拉一次全量列表 ——
-    // 更重要的是：只有回读才能让「服务端实际存下来的是什么」成为客户端的真相。
-    //
-    // 回读为 null 只在并发删除下发生（上面刚校验过存在）。它不可达 ≠ 它可以返回
-    // 协议外的形状：客户端声明的类型是非空的，今天恰好没人读这个返回值，
-    // 明天有人读了就是一次 TypeError。
+    // 回读完整资源；并发删除时返回不存在，避免违反非空响应契约。
     const updated = await loadAccount(id)
     if (!updated) throw new ApiError(404, '这个账户在写入之后被删除了', 'account_not_found')
 

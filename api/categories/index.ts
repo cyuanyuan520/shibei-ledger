@@ -1,10 +1,4 @@
-/**
- * /api/categories —— 两级分类树与新建。
- *
- * 只允许两层。三级分类在个人记账里几乎总是过度设计：它让选择变慢、
- * 统计变难解释，而收益极小。需要更细的时候，正确做法是加一个「分类 + 备注」，
- * 而不是再挖一层。
- */
+/** 两级分类树与分类新建。 */
 import type { CategoriesResponse, CategoryDto, CategoryNodeDto } from '../../shared/contracts.ts'
 import type { CategoryKind } from '../../shared/domain.ts'
 import { and, eq, isNull } from 'drizzle-orm'
@@ -26,14 +20,7 @@ export async function loadAllCategories(): Promise<CategoryDto[]> {
   return rows.map(categoryDtoFrom)
 }
 
-/**
- * 把平铺列表拼成两级树。
- *
- * 子目不是「只往上看一层」，而是一直上溯到一级：数据库层只有
- * 「不能自引用」这一条 CHECK，没有东西拦得住直接 SQL 写进一个三级分类。
- * 只看一层的话，孙分类会从树上静静消失 —— 而静默丢数据比报错更糟。
- * 上溯到底至少能让它出现在正确的位置上。
- */
+/** 沿父级关系归入一级分类，兼容直接写库产生的额外层级。 */
 export function buildTree(all: CategoryDto[]): { expense: CategoryNodeDto[]; income: CategoryNodeDto[] } {
   const byId = new Map(all.map((c) => [c.id, c]))
 
@@ -116,11 +103,7 @@ export default route({
       throw new ApiError(409, `同一层级下已经有「${input.name}」了`, 'duplicate_category')
     }
 
-    // 与账户一致：排在最后，而不是默认 0 冒到列表最前面。
-    // 调用方显式传了 sortOrder 就用它的（拖拽排序的场景）。
-    //
-    // 两个分支分开写而不是拼一段条件 SQL：neon 的标签模板返回的是 query，
-    // 不是可嵌入的 SQL 片段，嵌套不上。
+    // 未指定排序时追加到末尾；Neon 查询模板不支持嵌套，分支分别执行。
     let sortOrder = input.sortOrder
     if (sortOrder === 0) {
       const rows = (parentId === null
@@ -149,17 +132,14 @@ export default route({
       })
       .returning({ id: categories.id })
       .catch((err: unknown) => {
-        // 预检之后仍可能撞车（并发），唯一索引是最后一道。
-        // 用数据库的错误码而不是应用层的先查后写，才能真正无竞态。
+        // 唯一索引处理预检后的并发重名。
         if (isUniqueViolation(err)) {
           throw new ApiError(409, `同一层级下已经有「${input.name}」了`, 'duplicate_category')
         }
         throw err
       })
 
-    // 与账户、流水一致：所有写操作都返回被改动的那个资源。
-    // 这里曾经只返回 { id }，而前端把返回类型声明成了 { category: CategoryDto } ——
-    // 类型断言是编译期的，拦不住这种「声明与实现不一致」，只在运行时表现为 undefined。
+    // 回读完整分类，保持写操作响应契约一致。
     json(res, 201, { category: created ? await loadCategory(created.id) : null })
   },
 })

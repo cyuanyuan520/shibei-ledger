@@ -1,23 +1,4 @@
-/**
- * 幂等的预置数据写入。
- *
- *   npm run db:seed        （通常不需要单独跑，npm run db:setup 会带上它）
- *
- * 幂等的含义是「跑第二遍不产生变化」，而不是「跑第二遍不报错」。
- * 实现上先读一次现状，再只写真正缺失或真正不同的行 ——
- * 重复执行的代价是 4 次查询 + 0 次写入，而不是 100 次 upsert。
- *
- * ── 匹配靠 seedKey，不靠 name
- * 这是本文件最重要的一条。按名字匹配时，用户把「餐饮」改名为「吃饭」会让 seed
- * 认为「餐饮」缺失，于是重新创建它，连同 10 个子目一起 —— 用户平白多出 11 条幽灵数据。
- * 用稳定的 seedKey 匹配后，改名只是一次普通的名字变更，seed 完全不受影响。
- *
- * ── seed 只做两件事
- *   1. 补齐缺失的预置项
- *   2. 对齐图标与排序
- * 它绝不碰 name、archived_at、initial_balance_cents —— 那些是用户的领地。
- * 换句话说：seed 只负责「东西齐不齐、整不整齐」，不负责「把用户的选择改回去」。
- */
+/** 按 seedKey 补齐预置项并同步图标、排序，不覆盖名称、归档状态或初始余额。 */
 import { existsSync } from 'node:fs'
 import { eq, isNotNull } from 'drizzle-orm'
 import { db, sql } from '../api/_lib/db.ts'
@@ -30,8 +11,7 @@ import {
 } from './seed-data.ts'
 import { accounts, categories } from './schema.ts'
 
-// ESM 会先求值完所有 import，但下面的数据库访问都是延迟的（env 在真正读到时才取），
-// 所以放在这里仍然赶在第一次查询之前。npm run db:seed 的 cwd 就是项目根目录。
+// 配置在首次延迟数据库读取前载入。
 if (!process.env.DATABASE_URL && existsSync('.env.local')) {
   process.loadEnvFile('.env.local')
 }
@@ -74,8 +54,7 @@ async function seedAccounts(): Promise<Counters> {
       continue
     }
 
-    // 图标与排序由 seed 维护；名称与初始余额属于用户，绝不覆写。
-    // 归档状态也不动 —— 用户归档了它，说明他不想在日常视图里看到它。
+    // 仅同步图标与排序，保留用户字段和归档状态。
     if (current.icon !== seed.icon || current.sortOrder !== sortOrder) {
       await db()
         .update(accounts)
@@ -176,13 +155,7 @@ async function seedCategories(): Promise<Counters> {
 
 // 
 
-/**
- * 让优化器知道真实的行数分布。
- *
- * 不是可有可无的收尾：seed 之后没人 ANALYZE 的话，accounts 表的行数估计
- * 会停留在默认值上，而我们的余额推导 SQL 又依赖它选计划。
- * 纯统计信息，不碰任何业务数据。
- */
+/** 刷新查询优化器统计信息，不修改业务数据。 */
 async function analyze(): Promise<void> {
   await sql()`analyze accounts, categories, transactions, recurring_rules, budgets`
 }

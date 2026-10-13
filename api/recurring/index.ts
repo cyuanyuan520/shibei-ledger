@@ -1,15 +1,4 @@
-/**
- * /api/recurring —— 周期记账规则。
- *
- * 规则只是一个模板，它本身不是账。真正的账在补生成时才写进 transactions，
- * 并带上 recurring_rule_id 作为来源标记。这样做的直接后果是：
- * 删掉一条规则不会删掉它已经生成的历史账目（外键是 on delete set null）——
- * 那些是真实发生过的钱，规则下个月不适用了不代表上个月的房租没交。
- *
- * 界面上因此必须把「停用」与「删除」分开：
- *   停用 = 以后不再自动生成，历史保留（绝大多数情况想要的是这个）
- *   删除 = 连模板一起不要了，历史仍然保留
- */
+/** 周期规则仅定义生成方式，停用或删除规则均保留已有账目。 */
 import type { RecurringRuleDto, RecurringRulesResponse } from '../../shared/contracts.ts'
 import { desc, eq, sql as raw } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
@@ -82,8 +71,7 @@ function toDto(row: RuleRow, today: string): RecurringRuleDto {
     categoryIcon: row.categoryIcon,
     accountName: row.accountName,
     toAccountName: row.toAccountName,
-    // 在服务端算，而不是让前端再实现一遍日期推算 ——
-    // 两份实现迟早会不一致，而症状是「列表说下月 1 号，实际生成在 2 号」。
+    // 下一次日期由服务端统一计算。
     nextOccurrence: nextOccurrenceAfter(shape, today),
     generatedCount: Number(row.generatedCount ?? 0),
   }
@@ -110,8 +98,7 @@ export default route({
   POST: async (req, res) => {
     const input = parseBody(req, recurringCreateSchema)
 
-    // 与流水共享同一套形态校验（见 validators.ts 的 applyTxnShapeRules），
-    // 所以这里直接落库；数据库的 CHECK 与复合外键是最后一道。
+    // 与流水共享输入校验，数据库约束提供最终保护。
     const [created] = await db()
       .insert(recurringRules)
       .values({

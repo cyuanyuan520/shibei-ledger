@@ -1,16 +1,4 @@
-/**
- * 数据库客户端。
- *
- * 用 @neondatabase/serverless 的 HTTP 驱动：Serverless 环境下无需连接池、
- * 无 TCP 握手开销。因此运行时用的 DATABASE_URL 必须指向 pooler 主机名。
- *
- * 延迟创建：导入本模块不应因为缺少环境变量而崩掉，配置问题要变成可读的响应。
- *
- * 不支持 db.transaction() —— neon-http 驱动会直接抛
- * "No transactions support in neon-http driver"。多语句写入一律用
- * db.batch([...])：它在单次 HTTP 请求内原子执行，足够覆盖转账、
- * 周期记账补生成、账户重算这些场景，且不必引入连接生命周期管理。
- */
+/** 延迟创建 Neon HTTP 客户端；运行时使用 pooler 地址，多语句原子写入使用 batch。 */
 import { neon } from '@neondatabase/serverless'
 import { drizzle, type NeonHttpDatabase } from 'drizzle-orm/neon-http'
 import { schema } from '../../db/schema.ts'
@@ -40,13 +28,7 @@ export function resetDbClients(): void {
   cachedDb = undefined
 }
 
-/**
- * 从异常里取出 Postgres 的 SQLSTATE 错误码。
- *
- * 必须沿着 cause 链找：Drizzle 把驱动抛出的原始错误包在 DrizzleQueryError 里，
- * 所以 err.code 永远是 undefined，真正的码在 err.cause.code 上。
- * 不这样做的直接后果是「外键约束明明拦下了删除，却返回 500 而不是 409」。
- */
+/** 沿 cause 链读取 SQLSTATE，兼容 Drizzle 包装的驱动错误。 */
 export function pgErrorCode(err: unknown): string | undefined {
   let current: unknown = err
 
@@ -54,9 +36,7 @@ export function pgErrorCode(err: unknown): string | undefined {
     if (typeof current !== 'object') return undefined
 
     const code = (current as { code?: unknown }).code
-    // SQLSTATE 的精确形状：两位数字 + 三位大写字母/数字。
-    // 不能写成宽松的 /^[0-9A-Z]{5}$/ —— Node 的 errno 码（EPERM / EBUSY / EFBIG）
-    // 恰好也是五位，会被误当成数据库凭错误码。
+    // SQLSTATE 前两位须为数字，避免误识别 Node errno。
     if (typeof code === 'string' && /^[0-9]{2}[0-9A-Z]{3}$/.test(code)) return code
 
     current = (current as { cause?: unknown }).cause
@@ -65,15 +45,7 @@ export function pgErrorCode(err: unknown): string | undefined {
   return undefined
 }
 
-/**
- * 「想删的东西还在被引用」。
- *
- * 必须同时认两个 SQLSTATE：23001（restrict_violation）与 23503
- * （foreign_key_violation）。这不是保险，而是必需 ——
- * 声明为 ON DELETE RESTRICT 的约束抛的是 23001，只有 NO ACTION 才抛 23503。
- * 只认后者的话，约束确实拦下了删除，对外却是 500。
- *（实测发现：只有打真实数据库的集成测试会暴露这个差别。）
- */
+/** 同时识别 RESTRICT 与 NO ACTION 的引用约束错误。 */
 export function isReferenceViolation(err: unknown): boolean {
   const code = pgErrorCode(err)
   return code === '23001' || code === '23503'

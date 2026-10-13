@@ -1,10 +1,4 @@
-/**
- * /api/transactions —— 流水列表（按日分组）与新建。
- *
- * 分组在服务端做，因为「日结」是账簿的结构而不是展示细节：
- * 界面上每天末尾要画一道双横线并写当日合计，那是账页的组成部分。
- * 让每个客户端各自分组，等于把一条业务规则复制到所有客户端。
- */
+/** 流水列表与新建，由服务端统一计算按日分组与合计。 */
 import type { DayGroupDto, TransactionDto, TransactionListResponse } from '../../shared/contracts.ts'
 import { transactions } from '../../db/schema.ts'
 import { db } from '../_lib/db.ts'
@@ -13,13 +7,7 @@ import { loadTransaction, loadTransactions, type TransactionFilter } from '../_l
 import { ApiError, json, parseBody, parseQuery, route } from '../_lib/route.ts'
 import { transactionCreateSchema, transactionQuerySchema } from '../_lib/validators.ts'
 
-/**
- * 把流水按日折叠成账簿的日结结构。
- *
- * hasMore 用来标记最后一个日结是不完整的：limit 按日期倒序截断，
- * 被砍掉的一定是窗口里最早那一天的一部分，也就是最后那个分组。
- * 前端据此不画日计的双横线 —— 把半天写成「已结清」是让纸说谎。
- */
+/** 按日分组；倒序分页未完整加载的最早日期标记为 partial。 */
 export function groupByDay(items: TransactionDto[], hasMore: boolean): DayGroupDto[] {
   const days: DayGroupDto[] = []
   let current: DayGroupDto | undefined
@@ -86,8 +74,7 @@ export default route({
       limit: query.limit,
       hasMore,
       totalCount,
-      // 刻意不是区间全量：它只覆盖本次返回的窗口，与 totalCount 一起交给前端，
-      // 让界面能诚实地说明「这是前 500 笔的合计」。区间全量在 /api/summary。
+      // 合计仅覆盖返回记录，区间全量合计由 summary 提供。
       totals: {
         expenseCents,
         incomeCents,
@@ -119,8 +106,7 @@ export default route({
 
     if (!created) throw new ApiError(500, '账目写入失败', 'insert_failed')
 
-    // 回读完整 DTO：让前端能直接把这笔插进列表，不必再多一次往返。
-    // 在 Neon 冷启动可能 >3s 的前提下，省一次往返是实打实的。
+    // 回读完整 DTO，供客户端直接使用。
     const dto = await loadTransaction(created.id)
     json(res, 201, { transaction: dto })
   },

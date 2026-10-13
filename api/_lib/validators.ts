@@ -1,9 +1,4 @@
-/**
- * 请求校验。
- *
- * 全部金额走「整数分」，且上限与前端输入侧一致（9 位整数，约 ¥999,999,999.99）。
- * 校验放在服务端而不是只靠前端：前端是 UX，服务端才是契约。
- */
+/** 服务端请求校验，金额使用整数分且上限与前端一致。 */
 import { z } from 'zod'
 import {
   ACCOUNT_KINDS,
@@ -47,15 +42,7 @@ const monthKey = z
 
 // 
 
-/**
- * 字段定义抽出来复用，但新建与更新两个 schema 各自显式书写。
- *
- * 不能写成 createSchema.partial()：Zod v4 的 .partial() 只在外层套一个 optional，
- * 字段缺席时内层 .default() 仍会求值并注入值。而处理函数用的是
- * 「非 undefined 即写入」的写法，于是 PATCH { name: '现金2' } 会静默把
- * 初始余额清成 0、图标复位成 'Wallet' —— 用户只是改个名，账本却开始说谎，
- * 而且响应是 { ok: true }，完全看不出来。
- */
+/** 更新 schema 不复用带默认值的字段，防止缺失字段被默认值覆盖。 */
 const accountName = name(40, '账户名')
 const accountKind = z.enum(ACCOUNT_KINDS)
 const accountIcon = name(40, '图标名')
@@ -105,11 +92,7 @@ export const categoryUpdateSchema = z.object({
 
 // 
 
-/**
- * 流水。三种形态互斥，这里只做形状校验；「转账必须两个账户且互不相同」
- * 由数据库的 CHECK 约束兜底 —— 应用层校验给的是可读报错，
- * 数据库约束给的是「无论如何都不可能写进去」。
- */
+/** 校验收支与转账形态，数据库 CHECK 约束提供最终保护。 */
 export const transactionCreateSchema = z
   .object({
     kind: z.enum(TRANSACTION_KINDS),
@@ -133,11 +116,7 @@ export const transactionCreateSchema = z
     path: ['accountId'],
   })
 
-/**
- * 更新：note 必须用不带 default 的版本。
- * 写 note.optional()（而 note 自带 default('')）会让「只改金额」的请求
- * 顺手把备注抹成空串 —— 响应还是 200，用户下次看到时已经在别的地方了。
- */
+/** 更新备注不设置默认值，未传入时保留原内容。 */
 export const transactionUpdateSchema = z.object({
   amountCents: amountCents.optional(),
   occurredOn: dateKey.optional(),
@@ -174,14 +153,7 @@ export const summaryQuerySchema = z.object({
 
 export const statsQuerySchema = z.object({
   month: monthKey.optional(),
-  /** 趋势窗口：以 month 结尾的最近几个月 */
-  /**
-   * 趋势窗口：以 month 结尾的最近几个月。
-   *
-   * 上限 12 而不是 24：统计接口把整个窗口的数据一次读回来再在 JS 里聚合
-   * （为的是让同一屏上的数字来自同一个快照，见 api/stats.ts），
-   * 所以窗口越大，一次响应的行数越多。12 个月已覆盖「看一年走势」这个真实需求。
-   */
+  /** 趋势范围最多 12 个月，限制单次聚合的数据量。 */
   months: z.coerce.number().int().min(2).max(12).default(6),
 })
 
@@ -202,12 +174,7 @@ export const budgetQuerySchema = z.object({ month: monthKey.optional() })
 // 周期记账
 // 
 
-/**
- * 规则与流水共享一套形态约束（转账不能有分类、必须两个不同账户）。
- * 抽成函数而不是复制一份：这三条规则两处必须完全一致，
- * 否则就会出现「流水拦得住、规则拦不住」——而规则会在未来的某一天
- * 静默生成一批数据库拒收的账，整批回滚，那条规则就永久生成不出来。
- */
+/** 流水与周期规则共享转账、分类及账户约束。 */
 function applyTxnShapeRules<T extends z.ZodTypeAny>(schema: T): T {
   return schema
     .refine((v: any) => v.kind === 'transfer' || v.toAccountId == null, {
@@ -228,11 +195,7 @@ const frequency = z.enum(RECURRENCE_FREQUENCIES)
 const dayOfMonth = z.number().int().min(1).max(31)
 const dayOfWeek = z.number().int().min(0).max(6)
 
-/**
- * 「每月需要几号」「每周需要星期几」在应用层就要报出来。
- * 数据库上有等价的 CHECK 约束兜底，但那里的报错是一句 SQLSTATE，
- * 用户看不懂，也没法知道该改哪个字段。
- */
+/** 月度须指定几号，周度须指定星期，提前给出字段错误。 */
 const scheduleRefine = [
   (v: { frequency?: string; dayOfMonth?: number | null }, ctx: z.RefinementCtx) => {
     if (v.frequency === 'monthly' && v.dayOfMonth == null) {
@@ -272,25 +235,7 @@ export const recurringCreateSchema = applyTxnShapeRules(
     }),
 )
 
-/**
- * 更新时 frequency 可以单独改，所以「每月要几号」不能只依赖输入里的 frequency ——
- * 库里已有的频率也算数。
- * 与其在这里做半套校验（半套比没有更糟：它会给出「已通过」的错觉），
- * 不如只校验输入自身能判定的那部分，剩下的交给数据库 CHECK 兜底。
- */
-/**
- * 更新时不能复用那一组形态校验。
- *
- * 那三条规则都以 kind 为条件（「只有转账才能指定转入账户」），
- * 而 kind 不在更新的字段里 —— 更新一条已有的转账规则时 v.kind 是 undefined，
- * undefined === 'transfer' 为 false，于是「不得指定转入账户」这条会被当成不满足，
- * 一个只是想改金额的请求会报 400 说「只有转账才能指定转入账户」。
- *
- * 而把 kind 加进可更新字段也解决不了：改 kind 必须同时改分类与账户，
- * 那是「重新建一条规则」而不是「改一条」。所以这里只校验输入自身能判定的部分，
- * 合并后的形态交给数据库的 CHECK 与复合外键兜底，
- * 并把它们的报错翻成可读的 400（见 [id].ts）。
- */
+/** 更新只校验请求可独立判定的字段，合并后的形态由数据库约束验证。 */
 export const recurringUpdateSchema = z
   .object({
     amountCents: amountCents.optional(),
@@ -323,8 +268,7 @@ export const exportQuerySchema = z
     from: dateKey.optional(),
     to: dateKey.optional(),
   })
-  // from > to 时静默返回 0 行是个很难发现的错：用户看到「导出成功」
-  // 与一个只有表头的文件，而原因是一个他以为无关的顺序问题。
+  // 拒绝反向日期范围，避免误导性的空导出。
   .refine((v) => v.from === undefined || v.to === undefined || v.from <= v.to, {
     message: '开始日期不能晚于结束日期',
     path: ['from'],
@@ -349,11 +293,7 @@ export type ExportQueryInput = z.infer<typeof exportQuerySchema>
 export { amountCents, dateKey, monthKey, uuid }
 export { RECURRENCE_FREQUENCIES }
 
-/**
- * 从路径参数里取出并校验 ID。
- * 优先读 req.params（运行时单独注入），只有缺失时才回退到 query ——
- * 否则 ?id= 能顶掉路径里的 id，而两家运行时的优先级并不一致。
- */
+/** 优先读取路径参数，防止查询参数覆盖 ID。 */
 export function pathId(req: {
   params?: Record<string, string | undefined>
   query?: Record<string, string | string[] | undefined>

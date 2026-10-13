@@ -1,16 +1,4 @@
-/**
- * 数据层端到端测试：打真实 HTTP + 真实 Neon。
- *
- *   npm run dev                    （另一个终端）
- *   APP_ACCESS_KEY=<密钥> npm run test:e2e
- *
- * 为什么这层必须有集成测试：只有打真实数据库才会暴露的问题，恰恰是这一层
- * 最容易踩的几类 —— bigint 经由驱动返回的是字符串、CHECK 约束的实际行为、
- * 外键 restrict 在删除时的表现、以及「余额是不是真的由流水推出来的」。
- * 单测用假对象永远测不到这些。
- *
- * 测试会自己创建并清理数据，重复跑不会留下残余。
- */
+/** 真实 HTTP 与数据库的数据契约测试，需开发服务与 APP_ACCESS_KEY。 */
 import assert from 'node:assert/strict'
 import { after, before, describe, test } from 'node:test'
 
@@ -80,8 +68,7 @@ before(async () => {
 
 after(async () => {
   if (skip) return
-  // 先删流水再删分类（分类有引用时删不掉）；单个失败不阻断后续，
-  // 否则一次意外就会在库里留下满地残骸，污染下一次断言。
+  // 先清理流水再清理分类，单次失败不阻断后续清理。
   for (const id of [...created.transactions].reverse()) {
     try {
       await del(`/api/transactions/${id}`)
@@ -372,9 +359,7 @@ describe('修改与删除', { skip }, () => {
   })
 
   test('回归：PATCH 账户不会动初始余额、图标与净资产标记', async () => {
-    // 这条断言针对一个真实的静默数据损坏：Zod v4 的 .partial() 不会吞掉字段内部
-    // 的 .default()，于是「只改个名字」会把初始余额清成 0、图标复位、把
-    // 不计入净资产的账户翻回 true —— 响应还是 200，用户完全看不出来。
+    // 仅改名时不得写入 schema 内其他字段的默认值。
     const created0 = await post('/api/accounts', {
       name: `回归-${MARK}`,
       kind: 'cash',
@@ -531,43 +516,13 @@ describe('鉴权默认', { skip }, () => {
   })
 })
 
-// 
-// Gate 2 复审指出的三个证据缺口。
-//
-// 它们有一个共同点：都是「已经实现、手工验过、但没有任何断言」的行为。
-// 手工验证过的东西最危险 —— 它在下次重构时没有任何东西拦着它坏掉，
-// 而所有人都会以为它已经被覆盖了。
+// 数据引用、响应形状与预置数据约束。
 
-/**
- * 用一个远离现实的月份做隔离。
- *
- * 不能用 TODAY 所在的那个月：同一文件里别的用例会往那里写数据，
- * 于是「本月有几笔」这个前提会随着用例顺序变化 —— 那类测试会偶尔变红，
- * 而偶尔变红的测试最后总是被忽略。
- * 选 2097 是因为约束测试用的是 2099，两个文件共享同一个数据库。
- */
+/** 使用独立月份，避免与其他测试共享数据范围。 */
 const ISOLATED_MONTH = '2097-03'
 const ISOLATED_DAY = '2097-03-15'
 
-// 
-// 写操作的响应形状。
-//
-// 这条不变量曾经是破的，而且破了很久没人发现：
-//   POST  /api/transactions → { transaction: {...完整 DTO} }
-//   POST  /api/categories   → { id: "..." }          ← 不一致
-//   PATCH /api/categories   → { ok: true }           ← 不一致
-//   PATCH /api/accounts     → { ok: true }           ← 不一致
-//
-// 而前端把它们的返回类型都声明成了 { category: CategoryDto } / { account: AccountDto }。
-//
-// 这类错误编译器拦不住：响应体的类型是运行时才有的，
-// 客户端那句泛型参数只是一句断言。唯一能拦住它的，
-// 是一个真的去看响应体的测试。
-//
-// 要求「返回资源」而不是「返回 { ok: true }」的理由是具体的：
-// 客户端据此可以直接更新本地状态，而不必为了确认一次改名是否正确
-// 再拉一遍全量列表（那在冷启动的 Neon 上是好几秒）。
-// 
+// 创建与修改须返回完整资源。
 
 describe('写操作都返回受影响的资源', { skip }, () => {
   test('新建与修改的响应体带有命名后的完整资源', async () => {
@@ -682,7 +637,7 @@ describe('分页截断', { skip }, () => {
     assert.equal(cut.body.days.flatMap((d) => d.items).length, 2)
     assert.ok(
       cut.body.days.some((d) => d.partial),
-      '被截断的那一天必须标 partial：它的日计不是全天合计，画成结算双横线等于让纸说谎',
+      '未完整加载的日期须标记 partial，不得显示全天合计',
     )
 
     // 不截断时不该有 partial —— 否则这个信号没有信息量
@@ -710,10 +665,7 @@ describe('分类筛选包含子目', { skip }, () => {
       kind: 'expense',
       parentId: root.id,
     })
-    // 先把 id 记进清理列表再断言。
-    // 反过来的话，只要断言挂了，这条刚建出来的数据就永远没人清 ——
-    // 而残留的分类会让下一次跑「分类总数 96」那条用例莫名其妙地变红，
-    // 排查半天才会发现根因在上一次失败的运行里。
+    // 先登记清理 ID，避免断言失败后遗留数据。
     assert.equal(created_.status, 201)
     const child = created_.body.category
     assert.ok(
@@ -774,16 +726,7 @@ describe('分类筛选包含子目', { skip }, () => {
   })
 })
 
-// 
-// 预置数据的幂等性。
-//
-// 这条曾经只是「手工验过」：改名之后重跑 seed 会不会把它复活成两条？
-// 归档之后重跑会不会又冒出来？
-//
-// 手工验证在这里特别不可靠 —— 第一次跑 seed 会引入 seed_key，
-// 而第二次跑之后数据已经变了，靠肉眼比对 96 行根本看不出多了哪一行。
-// 所以这个用例真的去跑一次 npm run db:seed，然后断言。
-// 
+// 重复预置写入不得覆盖改名、归档或创建重复项。
 
 describe('预置数据重跑不复活已改动的项', { skip }, () => {
   test('改名 + 归档的子目不被 seed 复活；一级分类的图标仍然被同步', async () => {
@@ -818,25 +761,17 @@ describe('预置数据重跑不复活已改动的项', { skip }, () => {
     )
 
     try {
-      // 真跑一次 seed。
-      //
-      // 用异步版本而不是 execFileSync：同步版会把测试进程的整个事件循环
-      // 整整堵住十几秒。期间 HTTP 的 keep-alive 套接字会被服务端回收，
-      // 而下一个复用它的 fetch 就会拿到 ECONNRESET —— 一个看起来像网络故障、
-      // 实际上是测试自己造成的失败。
+      // 异步执行 seed，避免阻塞事件循环导致 HTTP 连接失效。
       await run('node', ['db/seed.ts'], { cwd: root })
 
       const after = (await get('/api/categories')).body.all
 
-      // 列表接口只返回未归档的分类，所以我归档的那一条会从 103 变成 102。
-      // 真正要断言的不是总数，而是「它没有被当成缺失而重建」：
-      // 一旦 seed 退回按名字匹配，这里会多出一条叫「早餐」的新分类，
-      // 而总数反而会变回 103 —— 那样看起来「数字对了」，实际多了一行幽灵数据。
+      // 归档项不出现在列表中，重复 seed 不得重新创建同名项。
       const resurrection = after.find((c) => c.name === '早餐')
       assert.equal(
         resurrection,
         undefined,
-        'seed 把用户改过名的分类当成缺失，重新创建了一条同名的 —— 这就是「改一个名字换来一行幽灵数据」',
+        'seed 不得为已改名的分类创建重复记录',
       )
       assert.equal(
         after.length,
@@ -844,10 +779,7 @@ describe('预置数据重跑不复活已改动的项', { skip }, () => {
         `归档的那一条应当从列表里消失（${totalBefore} → ${after.length}，期望 ${totalBefore - 1}）`,
       )
 
-      // 列表接口只返回未归档的分类，所以刚归档的那一条此刻不在 after 里。
-      // 于是这里先取消归档再查一次 —— 顺序不能反：
-      // 「总数少了一」正是「seed 没有把它重新插一遍」的证据，
-      // 而先取消归档就正好把这条证据抹掉了。
+      // 先验证归档项未重建，再恢复归档状态检查唯一性。
       assert.equal(
         (await patch(`/api/categories/${systemChild.id}`, { archived: false })).status,
         200,
@@ -858,9 +790,7 @@ describe('预置数据重跑不复活已改动的项', { skip }, () => {
       assert.ok(stillThere, '原分类不见了：seed 没有按 seed_key 匹配，而是按名字重新插了一条')
       assert.equal(stillThere.name, customName, 'seed 把用户改的名字覆盖回去了')
 
-      // 取消归档之后应当只多出这一条，而不是「这一条 + 一条新的『早餐』」。
-      // filtered 的那个断言看起来多余，但它说的是另一件事：
-      // 总数对上有很多种可能，「没有第二条同名的」只有一种。
+      // 恢复后只增加原记录，不得出现第二条同名分类。
       assert.equal(revived.length, totalBefore)
       assert.equal(
         revived.filter((c) => c.name === '早餐').length,

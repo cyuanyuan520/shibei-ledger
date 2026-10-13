@@ -1,22 +1,10 @@
-/**
- * 统计、预算、周期记账与导出的端到端测试。
- *
- *   npm run dev                    （另一个终端）
- *   APP_ACCESS_KEY=<密钥> npm run test:e2e
- *
- * 这些用例必须打在真实数据库上，单测覆盖不到它们：水位线有没有真的写进库
- * （batch 里少一条 update 也照样「成功」）、唯一索引有没有真的挡住第二次
- * 补生成（并发安全的保证在数据库里）、金额经过 neon-http 驱动往返之后还是
- * 不是整数（bigint 回来的是字符串）、CHECK 约束会不会让停用失败。
- *
- * 测试自己创建并清理数据，重复跑不留残余。
- */
+/** 统计、预算、周期记账与导出集成测试，需开发服务及真实测试数据库。 */
 import assert from 'node:assert/strict'
 import { after, before, describe, test } from 'node:test'
 
 const BASE = process.env.BASE_URL ?? 'http://127.0.0.1:5173'
 const ACCESS_KEY = process.env.APP_ACCESS_KEY ?? ''
-const skip = ACCESS_KEY === '' ? '未设置 APP_ACCESS_KEY，跳过 Phase 4 集成测试' : false
+const skip = ACCESS_KEY === '' ? '未设置 APP_ACCESS_KEY，跳过 功能集成测试' : false
 
 const MARK = `p4${Date.now().toString(36)}`
 
@@ -76,8 +64,7 @@ before(async () => {
   assert.equal(login.status, 200, '登录失败，请检查 APP_ACCESS_KEY')
   cookie = (login.headers.getSetCookie()[0] ?? '').split(';')[0]
 
-  // 用服务端自己认为的「当前月份」，而不是测试进程的本地时间 ——
-  // 两者可能因为时区配置差一天，而所有周期规则都基于服务端的今天。
+  // 使用服务端应用时区的日期，与周期生成保持一致。
   const summary = await get('/api/summary')
   assert.equal(summary.status, 200)
   serverMonth = summary.body.month
@@ -204,9 +191,7 @@ describe('周期记账 —— 补生成', () => {
     const run = await post('/api/recurring/run', {})
     assert.equal(run.status, 200)
 
-    // 必须显式给区间。GET /api/transactions 不给 from/to 时默认只返回当月，
-    // 而这条规则的账目在三个月前：忘了区间会拿到 0 条，断言「条数不变」
-    // 也会因为两边都是 0 而假绿。区间要盖住 m3 到 m2。
+    // 明确覆盖历史发生日期，避免默认当月返回空数据。
     const txns = await get(`/api/transactions?from=${m3()}-01&to=${m2()}-${daysInMonth(m2())}&limit=1000`)
     const mine = txns.body.days.flatMap((d) => d.items).filter((t) => t.note === MARK)
     assert.equal(mine.length, 2, `启用不会把已经生成过的日期再补一遍（实际拿到 ${mine.length} 条）`)
@@ -320,14 +305,7 @@ describe('预算', () => {
 
     assert.ok(uncategorizedTotal >= 700, '本用例刚造的那 700 分应当计入未分类')
 
-    // 要钉的是「总预算的已花 = 有分类的 + 未分类的」，而不是别的。
-    //
-    //   我上一版写的是「总预算已花 − 餐饮预算已花 == 未分类支出」——
-    //   那个表达式的真实含义是「除餐饮以外的全部支出」（其它分类 + 未分类），
-    //   只有在「餐饮是当月唯一有分类的支出」时才碰巧等于未分类。
-    //   它在干净库上一直是绿的，直到我在有数据的库上跑了一次。
-    //
-    //   一个只在干净库上成立的断言，测的从来不是它声称的那件事。
+    // 全月总支出包含所有分类与未分类支出。
     assert.equal(
       res.body.budget.spentCents,
       categorizedTotal + uncategorizedTotal,
@@ -496,10 +474,7 @@ describe('导出', () => {
     const text = await csv.text()
     const dataLines = text.trimEnd().split('\r\n').length - 1 // 减去表头
 
-    // 拿 JSON 导出来对比，而不是拿 /api/transactions 的 totalCount。
-    //   后者不给 from/to 时默认只算当月，而导出是全部历史 ——
-    //   两个不同的口径比出来的差值毫无意义（第一版就是这么写错的：6 ≠ 4）。
-    //   顺带这也钉住了一件事：两种导出格式给出的条数必须一致。
+    // CSV 与 JSON 均导出全部历史，对比二者记录数。
     const json = await get('/api/export?format=json')
     const total = json.body.transactions.length
 
@@ -655,20 +630,16 @@ describe('写操作都返回被改动的资源', () => {
 // money 助手在断言失败时用来打印可读金额
 void money
 
-//
-// 回归测试。每一条对应一种静默的错法：界面上看得到数字、
-// 数字看起来也合理，只是错的。不加断言就会在重构时原样长回来。
-//
+// 统计与周期日期边界测试。
 
-describe('Gate 4 回归', () => {
+describe('统计与周期边界', () => {
   test('两页的「日均支出」必须是同一个数', async () => {
     if (skip) return
 
     const summary = await get(`/api/summary?month=${serverMonth}`)
     const stats = await get(`/api/stats?month=${serverMonth}`)
 
-    // 两页的分母只能有一份实现。各算一套的结果是同一个月的同一天，
-    // 两页给出相差数倍的日均支出，而两边都没写口径。
+    // 两页使用相同的日均分母。
     assert.equal(
       stats.body.averageDailyExpenseCents,
       summary.body.averageDailyExpenseCents,
@@ -712,9 +683,7 @@ describe('Gate 4 回归', () => {
       amountCents: 5000,
     })
 
-    // 子分类的预算必须拒绝：接受它会返回 spentCents: 0，
-    // 造成「这个月没花钱」的假象，而同一笔支出在父预算里是算进去的，
-    // 两行还并排显示在设置页。
+    // 子分类预算不支持独立汇总，接口须拒绝。
     assert.equal(res.status, 400)
     assert.equal(res.body.code, 'invalid_category_level')
   })
@@ -759,8 +728,7 @@ describe('Gate 4 回归', () => {
       amountCents: 100,
       note: MARK,
       frequency: 'yearly',
-      // 界面不会产生这个组合，但 API 能到达 ——
-      // 而它会让「开始日期 2/15」的规则实际发生在每年 2/28。
+      // 年度规则忽略月度字段，仍按开始日期的月日生成。
       dayOfMonth: 31,
       startsOn: '2026-02-15',
     })

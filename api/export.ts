@@ -1,27 +1,4 @@
-/**
- * GET /api/export?format=json|csv —— 数据导出。
- *
- * ── 两种格式的分工
- *
- *   JSON  机器可读的完整转储，字段名与单位在 _meta 里自解释。
- *         这是「把账本带走」的格式，也是将来做导入时要读的格式。
- *   CSV   给人看的流水表，Excel / Numbers 直接打得开。
- *
- * 两者刻意不做成同一份数据的两种写法：CSV 里金额是带符号的元（人可以读），
- * JSON 里金额是整数分（不会因为浮点而丢精度）。混着来只会两边都做不好。
- *
- * ── CSV 上必须处理的两个坑
- *
- * 1. UTF-8 BOM。没有 BOM 时 Excel（尤其中文版）会按 GBK 解读这个文件，
- *    于是「午餐」变成「åˆé¤」。这不是「有些浏览器的问题」——
- *    是所有 Windows 上的 Excel 都这样。
- *
- * 2. 公式注入。备注是用户自己输入的，而以 = + - @ 开头的单元格
- *    会被 Excel 当作公式求值。=HYPERLINK(...) 之类已经是被用滥的攻击手法。
- *    所以文本字段里这些开头的字符要加一个前置单引号。
- *    只能对文本字段做 —— 金额字段本来就可能以 - 开头，
- *    给它加引号会让 Excel 把数字当字符串，整列求和变成 0。
- */
+/** JSON 导出全部数据，金额为整数分；CSV 导出流水，金额为元，文本字段防止公式注入。 */
 import type { ExportQueryInput } from './_lib/validators.ts'
 import { sql } from './_lib/db.ts'
 import { toCents } from './_lib/money.ts'
@@ -31,16 +8,7 @@ import { exportQuerySchema } from './_lib/validators.ts'
 
 const EXPORT_VERSION = 1
 
-/**
- * 一次导出最多多少笔。
- *
- * Vercel 函数的响应体有上限（量级 4.5 MB），而 JSON 里一笔流水约 250 B ——
- * 约 1.8 万笔就会撞顶。撞顶的表现是浏览器里的下载失败，不是静默损坏，
- * 但对一个语义为「把账本带走」的动作来说，「点了之后什么都没有」同样是坑。
- *
- * 所以在生成之前先数一下，超了就给一句能照做的提示
- * （缩小日期区间，或改用 CSV —— CSV 每行约 100 B，能装得多得多）。
- */
+/** 限制单次导出笔数，避免超过平台响应大小限制。 */
 const MAX_ROWS = 20_000
 
 interface RawRow {
@@ -62,13 +30,12 @@ export default route({
     const query = parseQuery(req, exportQuerySchema)
     const range = resolveRange(query)
 
-    // 先数一遍再决定要不要接着做。多一次往返是可以接受的 ——
-    // 导出不是个热路径，而它比「下载到一半失败」便宜得多。
+    // 生成文件前检查条数，超限时返回可操作的提示。
     const exceeded = await countOverLimit(range)
     if (exceeded) {
       throw new ApiError(
         413,
-        `这个区间有 ${exceeded} 笔，一次最多导出 ${MAX_ROWS} 笔。请缩小日期范围，或者改用 CSV —— CSV 每行小得多。`,
+        `共 ${exceeded} 笔，单次最多导出 ${MAX_ROWS} 笔。请通过 from、to 参数缩小日期范围。`,
         'export_too_large',
       )
     }
@@ -97,12 +64,11 @@ export default route({
             version: EXPORT_VERSION,
             exportedAt: stamp,
             range,
-            // 单位必须写进文件本身。少这一句，一个月后打开这个文件的人
-            // （包括自己）看到 1820 无法判断它是 ¥1820 还是 ¥18.20。
+            // 文件内注明金额单位，避免元与分混淆。
             amountUnit: 'cent',
-            amountUnitNote: '所有金额字段的单位是「分」，整数。1820 表示 ¥18.20。',
+            amountUnitNote: '金额单位为分，1820 表示 ¥18.20。',
             dateFormat: 'YYYY-MM-DD',
-            note: 'transactions 按日期倒序。budgets 的 period_day 已归一为当月 1 号。',
+            note: '流水按日期倒序；预算的 period_month 为当月 1 号。',
           },
           accounts,
           categories,
@@ -131,13 +97,7 @@ export default route({
   },
 })
 
-/**
- * 默认导出全部历史。
- *
- * 不默认「最近一年」之类的窗口：导出这个动作的语义就是「把账本拿走」，
- * 而一个悄悄截断的默认值会让用户在几年后才发现少了东西 ——
- * 那时原始数据已经没了。
- */
+/** 未指定日期范围时导出全部历史记录。 */
 function resolveRange(query: ExportQueryInput): { from: string | null; to: string | null } {
   return { from: query.from ?? null, to: query.to ?? null }
 }
@@ -193,17 +153,7 @@ function cell(value: string | null | undefined): string {
   return /[",]/.test(guarded) || guarded.startsWith("'") ? `"${guarded.replaceAll('"', '""')}"` : guarded
 }
 
-/**
- * CSV 里的金额。
- *
- * 支出为负、收入为正 —— 于是「求和」在表格里直接等于结余。
- *
- * 转账不带符号。
- *   单式记账下的一笔转账既不是支出也不是收入：钱从 A 到 B，总额没变。
- *   给它加负号会与「−18.20 表示支出」这条规则矛盾（类型列写「转账」
- *   而金额是负数），而求和时它会被当成一笔支出，与概览小票上的数字对不上。
- *   不带符号至少是诚实的：这是个「金额」，不是「收支」。
- */
+/** CSV 支出金额为负，收入与转账金额为正；汇总收支须排除转账。 */
 function signedYuan(kind: string, amountCents: number): string {
   const yuan = (amountCents / 100).toFixed(2)
   if (kind === 'income') return yuan
@@ -248,8 +198,7 @@ function sendFile(
 
   res.statusCode = 200
   res.setHeader('content-type', contentType)
-  // 文件名保持纯 ASCII：带中文的名字要用 RFC 5987 的 filename* 才能过，
-  // 而各浏览器对这个扩展的支持历史很不一致。
+  // 使用 ASCII 文件名，兼容浏览器下载。
   res.setHeader('content-disposition', `attachment; filename="${filename}"`)
   res.setHeader('cache-control', 'no-store, max-age=0')
   res.setHeader('content-length', Buffer.byteLength(body, 'utf8'))

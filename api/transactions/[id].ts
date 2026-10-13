@@ -1,10 +1,4 @@
-/**
- * /api/transactions/[id] —— 修改与删除。
- *
- * 刻意不支持「改类型」：把一笔支出改成转账，涉及分类清空、转入账户补齐、
- * 两个账户的余额同时变动，改到一半失败就会留下一个自相矛盾的账目。
- * 真要改类型，删掉重记更快也更不容易出错。
- */
+/** 修改与删除账目，不支持更改类型。 */
 import { eq } from 'drizzle-orm'
 import { transactions } from '../../db/schema.ts'
 import { db } from '../_lib/db.ts'

@@ -1,24 +1,4 @@
-/**
- * 数据模型。
- *
- * 三条贯穿全表的硬约束，都由数据库而不是应用层保证：
- *
- *   1. 金额一律整数分（bigint）。浮点数存钱是记账软件最经典的自伤：
- *      0.1 + 0.2 !== 0.3，到了月末汇总就会莫名少一分，而用户完全无从解释。
- *      用 bigint 而不是 integer：输入侧允许 9 位整数（约 ¥999,999,999.99），
- *      而 int4 上限 2,147,483,647 分只到 ¥21,474,836.47，差 46 倍 ——
- *      一笔大额录入就会在线上变成 500。
- *
- *   2. 日期一律 date 而不是 timestamptz。记账日是「人所在时区的那一天」，
- *      不是某个时间点。用 timestamptz 的话，UTC+8 的晚间记账会整体错一天，
- *      月末分组的边界也会漂。
- *
- *   3. 账户余额由流水推导，不冗余存储。任何缓存字段迟早会和流水对不上，
- *      而对不上的账本比没有账本更糟。
- *
- * 周期记账的幂等性同理交给数据库：txn_recurring_unique 让「同一个规则在同一天
- * 生成两笔」在物理上不可能发生，而不是靠应用层「记得先查一下」。
- */
+/** 金额为 bigint 整数分，记账日为 date，余额由流水推导，周期账目由唯一索引防重。 */
 import { sql, type SQL } from 'drizzle-orm'
 import {
   bigint,
@@ -38,8 +18,7 @@ import {
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core'
 
-// 枚举与类型定义在 shared/domain.ts —— 服务端与前端共用同一份词汇表，
-// 避免两边各写一遍然后悄悄漂移。
+// 业务枚举由 shared/domain 统一定义。
 import {
   ACCOUNT_KINDS,
   CATEGORY_KINDS,
@@ -57,21 +36,7 @@ export type { AccountKind, CategoryKind, RecurrenceFrequency, TransactionKind }
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 const updatedAt = () => timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 
-/**
- * 把常量数组变成 SQL 的 IN 列表。
- *
- * 必须内联成字面量，不能用 sql.join 的参数化形式 ——
- * 那会生成 in ($1, $2, $3)，而 Postgres 的 DDL（CREATE TABLE / CHECK）
- * 不接受参数占位符，迁移会以一句很难看懂的解析错误失败。
- *
- * 这里不存在注入面：值全部来自 shared/domain.ts 的编译期常量，
- * 不经过任何用户输入。转义单引号只是形式上的稳妥。
- *
- * 为什么需要它：列类型是 text 而非 pg enum（加值不需要 ALTER TYPE，迁移更轻），
- * 代价就是必须自己补 CHECK —— 否则 kind = 'foo' 能写进去，
- * 而聚合里的 case when kind='expense' 会把它当成 0：用户会看到
- * 「本月 12 笔，合计 ¥0」这种无法解释的界面。
- */
+/** DDL 不支持参数占位符，CHECK 列表仅使用已转义的编译期枚举常量。 */
 function inList(values: readonly string[]): SQL {
   return sql.raw(values.map((value) => `'${value.replace(/'/g, "''")}'`).join(', '))
 }
@@ -88,15 +53,9 @@ export const accounts = pgTable(
     kind: text('kind').notNull().$type<AccountKind>(),
     /** lucide 图标名 */
     icon: text('icon').notNull().default('Wallet'),
-    /**
-     * seed 的稳定身份，与 categories.seed_key 同理。
-     * 账户名是用户领地（「储蓄卡」可以改成「工行卡」），seed 不该因此又变出一张「储蓄卡」。
-     */
+    /** 预置账户的稳定标识，不随用户改名变化。 */
     seedKey: text('seed_key'),
-    /**
-     * 启用这本账簿时该账户已有的余额。
-     * 信用卡欠款用负数表示 —— 这正是「资产」与「负债」在同一列里能共存的原因。
-     */
+    /** 初始余额，信用卡欠款为负数。 */
     initialBalanceCents: bigint('initial_balance_cents', { mode: 'number' }).notNull().default(0),
     /** 是否计入净资产（例如「投资」账户的钱并未消失，但你可能不想混进日常余额） */
     includeInNetWorth: boolean('include_in_net_worth').notNull().default(true),
@@ -132,17 +91,7 @@ export const categories = pgTable(
     }),
     kind: text('kind').notNull().$type<CategoryKind>(),
     name: text('name').notNull(),
-    /**
-     * seed 的稳定身份。
-     *
-     * 为什么不能按 name 匹配：用户把「餐饮」改名为「吃饭」后，seed 在
-     * name 表里找不到「餐饮」，就会重新创建一个「餐饮」，而且它的 10 个子目
-     * 也会按新父 id 全部重建 —— 改一个名字换来 11 行幽灵数据，用户无从解释。
-     *
-     * 职责划分：seed_key 是 seed 的唯一身份，name 是用户的展示字段。
-     * 预置分类可以改名、可以归档，seed 只负责补齐缺失项与对齐图标/排序，
-     * 绝不把用户的选择改回去。
-     */
+    /** 预置分类的稳定标识，用于补齐缺失项，不覆盖名称与归档状态。 */
     seedKey: text('seed_key'),
     /** 只有一级分类带图标。详见 db/seed-data.ts 的说明。 */
     icon: text('icon'),
@@ -157,20 +106,9 @@ export const categories = pgTable(
     check('categories_kind_valid', sql`${t.kind} in (${inList(CATEGORY_KINDS)})`),
     check('categories_not_own_parent', sql`${t.parentId} is null or ${t.id} <> ${t.parentId}`),
     index('categories_parent_idx').on(t.parentId, t.sortOrder),
-    /**
-     * 作为复合外键的目标，让「子目与父级同属支出或收入」成为数据库事实。
-     *
-     * 必须用 unique()（表内 UNIQUE 约束）而不是 uniqueIndex()。
-     * 后者会被 drizzle-kit 排到所有 ALTER TABLE ... ADD CONSTRAINT ... FOREIGN KEY
-     * 之后执行，而那时外键已经要求被引用列唯一了 —— 迁移会以
-     * 「there is no unique constraint matching given keys」失败。
-     */
+    /** 外键引用目标须为表内 UNIQUE，确保在外键创建前生效。 */
     unique('categories_id_kind_unique').on(t.id, t.kind),
-    /**
-     * 父子 kind 必须一致。
-     * MATCH SIMPLE 的语义正好是我们想要的：parent_id is null 时至少一列为 NULL，
-     * 约束自动跳过，所以一级分类不受影响。
-     */
+    /** 父子分类类型一致；parentId 为空时 MATCH SIMPLE 自动跳过。 */
     foreignKey({
       columns: [t.parentId, t.kind],
       foreignColumns: [t.id, t.kind],
@@ -229,16 +167,7 @@ export const recurringRules = pgTable(
     check('recurring_ends_after_starts', sql`${t.endsOn} is null or ${t.endsOn} >= ${t.startsOn}`),
     check('recurring_day_of_month_range', sql`${t.dayOfMonth} is null or ${t.dayOfMonth} between 1 and 31`),
     check('recurring_day_of_week_range', sql`${t.dayOfWeek} is null or ${t.dayOfWeek} between 0 and 6`),
-    /**
-     * 周期所需的「哪一天」必须给全。
-     *
-     * 缺了它，一条「每月，但没说几号」的规则可以存进库，
-     * 而补生成时 dayOfMonth ?? startsOn 的日 会静默地把规则理解成
-     * 「每月 startsOn 那天」—— 于是用户看到的是「我明明没选日期，它却自己定了」。
-     * 宁可在写入时拒掉。
-     *
-     * daily 与 yearly 不需要：它们的锚点就是 startsOn 本身。
-     */
+    /** 每月须指定几号，每周须指定星期；每日与每年按开始日期计算。 */
     check(
       'recurring_schedule_complete',
       sql`(${t.frequency} <> 'monthly' or ${t.dayOfMonth} is not null)
@@ -248,9 +177,7 @@ export const recurringRules = pgTable(
       'recurring_transfer_shape',
       sql`(${t.kind} <> 'transfer') or (${t.categoryId} is null and ${t.toAccountId} is not null)`,
     ),
-    // 这条必须与 transactions 上那条等价。少了它，一条「转账但没有转出账户」的规则
-    // 能存进库，而补生成时会被流水表的约束拒掉 —— 若补生成走原子 batch，
-    // 整批回滚，这条规则就永久生成不出来（毒丸）。
+    // 周期规则须满足与流水相同的转账约束，避免生成时整批回滚。
     check(
       'recurring_transfer_needs_two_accounts',
       sql`(${t.kind} <> 'transfer') or (${t.accountId} is not null and ${t.accountId} <> ${t.toAccountId})`,
@@ -310,32 +237,21 @@ export const transactions = pgTable(
       sql`(${t.kind} <> 'transfer') or (${t.accountId} is not null and ${t.accountId} <> ${t.toAccountId})`,
     ),
 
-    // 流水页永远按「日期倒序、同日按记录顺序倒序」读。
-    // 索引把三个排序键都含进去，才能省掉那次多余的 Sort。
+    // 索引顺序匹配流水页的日期与记录时间倒序查询。
     index('txn_occurred_idx').on(t.occurredOn.desc(), t.createdAt.desc(), t.id.desc()),
     index('txn_category_idx').on(t.categoryId, t.occurredOn),
     index('txn_account_idx').on(t.accountId, t.occurredOn),
-    // 转账的「进账侧」也需要索引：否则账户余额推导里的
-    // account_id = a.id or to_account_id = a.id 只能用 Join Filter，
-    // 退化成对整张流水表的物化重扫（BitmapOr 要求两侧都有索引）。
+    // 转入与转出两侧均建索引，支持余额查询的 BitmapOr。
     index('txn_to_account_idx').on(t.toAccountId, t.occurredOn),
 
-    /**
-     * 流水的 kind 必须与它的分类一致。
-     *
-     * 之前这是一个真实缺口：POST {kind:'expense', categoryId:<收入分类>} 会 201 成功，
-     * 而 Phase 4 按分类统计时会把它算进错误的口径 —— 数字看起来正常，只是错了。
-     * 用复合外键而不是在 handler 里多查一次：零额外往返，且 PATCH 与直接 SQL 同样拦得住。
-     * MATCH SIMPLE：category_id is null（含转账）自动跳过。
-     */
+    /** 流水与分类类型须一致；未分类或转账由 MATCH SIMPLE 跳过。 */
     foreignKey({
       columns: [t.categoryId, t.kind],
       foreignColumns: [categories.id, categories.kind],
       name: 'txn_category_kind_fk',
     }).onDelete('restrict'),
 
-    // 周期记账幂等的物理保证：同一规则同一天最多一笔。
-    // 有了它，补生成逻辑即使在并发下重复执行也不会产生重复账目。
+    // 同一规则在同一天最多生成一笔账目。
     uniqueIndex('txn_recurring_unique')
       .on(t.recurringRuleId, t.occurredOn)
       .where(sql`${t.recurringRuleId} is not null`),

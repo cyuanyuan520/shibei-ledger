@@ -1,27 +1,10 @@
-/**
- * 访问密钥与会话。
- *
- * 安全模型（用户已确认）：
- *   - 密钥本身不落盘。环境变量里只有 scrypt 哈希，环境变量泄露也无法还原密钥。
- *   - 比对用 timingSafeEqual，避免计时侧信道。
- *   - 通过后签发 HS256 JWT 放进 HttpOnly + Secure + SameSite=Lax Cookie。
- *     前端 JS 读不到它，XSS 也偷不走。
- *   - 数据库凭据只存在于服务端环境变量，永不下发到浏览器。
- *
- * 本模块只负责「校验」——哈希的生成由 npm run secrets 完成。
- * 两者的唯一契约是下面这个自描述格式，参数写在字符串里，
- * 所以校验端永远不需要知道生成端用的是哪组参数，也就不可能产生参数漂移。
- */
+/** 访问密钥使用 scrypt 校验，会话由 HttpOnly 签名 Cookie 保存。 */
 import { scrypt as scryptCallback, timingSafeEqual, type ScryptOptions } from 'node:crypto'
 import { SignJWT, jwtVerify } from 'jose'
 import { accessKeyHash, sessionSecret, sessionTtlDays } from './env.ts'
 import { ApiError, type ApiRequest, type ApiResponse } from './http.ts'
 
-/**
- * scrypt 的 Promise 包装。
- * 不用 util.promisify：它的类型签名只保留三参数重载，会把 scrypt 的
- * options（N / r / p）丢掉，而那几个参数正是这个实现的可配置点。
- */
+/** 包装 scrypt 异步调用，保留 N、r、p 参数类型。 */
 function scrypt(
   password: string,
   salt: Buffer,
@@ -39,26 +22,10 @@ function scrypt(
 /** Cookie 名。带前缀，便于与自部署者同域部署的其它应用区分。 */
 export const SESSION_COOKIE = 'sb_session'
 
-/**
- * APP_ACCESS_KEY_HASH 的格式。
- *
- * 为什么用 : 而不是 PHC 惯例的 $：
- * 这个值要经过 shell export、.env + dotenv、Docker --env-file、Vercel 面板、
- * k8s Secret……其中 dotenv 家族会把 $VAR 当成变量展开。用 $ 分隔时，
- * scrypt$16384$8$1$<salt>$<hash> 会被展开成 scrypt$16384$8$1 ——
- * 一百多字符的哈希静默剩下十几字符，而报错只会说「格式不正确」。
- * : 在上述所有机制里都是字面量，这个格式永远不会被谁吃掉。
- */
+/** 哈希使用冒号分隔，避免 dotenv 展开美元符号造成截断。 */
 const KEY_HASH_FORMAT = 'scrypt:N:r:p:<salt-base64url>:<hash-base64url>'
 
-/**
- * 允许 scrypt 占用的内存上限（字节）。
- *
- * 用途是拒绝，不是迁就：128·N·r 就是 scrypt 的实际内存开销。
- * 如果放开这个上限，一个损坏的配置（例如 N=2^20、r=64）会让每次登录尝试
- * 都去申请 8.6GB 内存 —— 那不是「配置错误」，而是一个未认证的拒绝服务入口。
- * 生成端写死 16384/8/1（=16MiB），所以 128MiB 的额度绰绰有余。
- */
+/** 限制 scrypt 内存开销，拒绝可能导致内存耗尽的配置。 */
 const SCRYPT_MEMORY_BUDGET = 128 * 1024 * 1024
 
 const JWT_ISSUER = 'shibei-ledger'
@@ -80,14 +47,9 @@ function badHashFormat(): ApiError {
   )
 }
 
-/**
- * 解析存储的哈希。
- * 顺带做参数合法性校验：损坏的配置应该得到一句可读的报错，
- * 而不是一次内存耗尽或一个语焉不详的崩溃。
- */
+/** 解析哈希并校验参数范围。 */
 function parseStoredHash(stored: string): StoredHash {
-  // 专门认一下这个坑。它太容易发生（任何一个 dotenv 系工具都会触发），
-  // 而且症状是「哈希莫名变短」，不特别说明的话根本查不出来。
+  // 兼容识别被环境变量展开损坏的旧哈希格式。
   if (stored.includes('$')) {
     throw new ApiError(
       500,
@@ -129,13 +91,7 @@ function parseStoredHash(stored: string): StoredHash {
   return { N, r, p, salt, hash }
 }
 
-/**
- * 校验提交的密钥。
- * 用与存储值相同的 salt 与参数重新派生，再常量时间比较。
- *
- * 归一化用 NFKC：中文输入法下很容易打出全角字符，
- * 归一化能避免「看起来一模一样却登不进去」这种最恼人的失败。
- */
+/** 密钥经 NFKC 归一化后按存储参数派生，使用常量时间比较。 */
 export async function verifyAccessKey(candidate: string): Promise<boolean> {
   const stored = parseStoredHash(accessKeyHash())
 
@@ -155,8 +111,7 @@ export async function verifyAccessKey(candidate: string): Promise<boolean> {
     )
   }
 
-  // 两侧长度由 keylen 参数构造保证相等，这里只是防御性的形状检查。
-  // 它不是计时侧信道：提前返回与否都会先花掉 scrypt 的计算时间。
+  // 比较前校验长度，双方已完成 scrypt 派生。
   if (derived.length !== stored.hash.length) return false
   return timingSafeEqual(derived, stored.hash)
 }
@@ -188,14 +143,7 @@ export interface Session {
   expiresAt: number
 }
 
-/**
- * 是否应带上 Secure 标记。
- *
- * 由部署信号决定，而不是由请求头决定：
- * 请求头（x-forwarded-proto）可以被中间层伪造或透传，若据此降级，
- * 攻击者可用 X-Forwarded-Proto: http 诱导签发一个不带 Secure 的 Cookie。
- * 反过来，本地 http 开发必须降级 —— 否则浏览器直接丢弃这个 Cookie，没法联调。
- */
+/** Secure 标记由部署配置决定，不信任可伪造的请求头；本地 HTTP 开发例外。 */
 function isSecureDeployment(req: ApiRequest): boolean {
   const host = req.headers.host ?? ''
   const hostname = Array.isArray(host) ? host[0] : host
@@ -274,16 +222,7 @@ export async function verifySessionToken(token: string): Promise<Session | null>
   }
 }
 
-/**
- * 滑动续期。
- *
- * 为什么必须有：浏览器把 Cookie 有效期硬夹在 400 天（Chrome 104+ 起），
- * 所以「长期记住」不可能靠把 TTL 调大来实现 —— 那样只是一个无效旋钮。
- * 真正的做法是：只要用户还在用，就在剩余寿命过半时用同一份声明重新签发，
- * 把 400 天的窗口往前推。用户于是永远不会被要求重新输入，除非真的半年没打开过。
- *
- * 只在剩余寿命不足一半时重签，避免每个请求都做一次签名运算。
- */
+/** 会话剩余有效期不足一半时重新签发，避免每次请求续期。 */
 async function renewIfStale(req: ApiRequest, res: ApiResponse, session: Session): Promise<void> {
   const ttlMs = sessionTtlDays() * 24 * 60 * 60 * 1000
   const remaining = session.expiresAt - Date.now()
@@ -317,13 +256,7 @@ export async function isAuthenticated(req: ApiRequest): Promise<boolean> {
   return (await readSession(req)) !== null
 }
 
-/**
- * 受保护接口的守卫。未登录抛 401，由 route() 的错误边界转成 JSON。
- * 用 401 而不是 403：前端据此判断「该让用户输密钥了」。
- *
- * 注意 token 里的 role/sub 只是装饰：本项目是单用户模型，
- * 唯一的权限判断就是「有没有有效会话」。不要拿它做更细的权限控制。
- */
+/** 有效会话是单用户权限依据，未登录返回 401；role 与 sub 不用于权限细分。 */
 export async function requireSession(req: ApiRequest, res: ApiResponse): Promise<void> {
   const session = await readSession(req, res)
   if (!session) {

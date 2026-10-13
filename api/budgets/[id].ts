@@ -1,11 +1,4 @@
-/**
- * /api/budgets/:id —— 删除预算。
- *
- * 没有 PATCH：预算上唯一能改的就是金额，而「改成多少」这件事走
- * POST /api/budgets 更自然（它的身份是月份 + 分类，不是 id）。
- * 提供一个只能改一个字段的 PATCH 只会让人以为它还能改分类和月份，
- * 而那两件事会碰到唯一索引。
- */
+/** 按 ID 删除预算，金额更新由预算 POST 接口处理。 */
 import { eq } from 'drizzle-orm'
 import { budgets } from '../../db/schema.ts'
 import { db } from '../_lib/db.ts'

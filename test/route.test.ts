@@ -1,22 +1,7 @@
 // @vitest-environment node
-//
-// 显式声明 node 环境。
-//   这个文件只用 node: 内建模块（fs / path / assert），没有 DOM 需求，
-//   而 vitest.config.ts 的全局 environment 是 happy-dom。
-//   现在的 vitest 版本在 happy-dom 下仍然解析 node: 内建模块，所以不加也能过 ——
-//   但那是依赖一个没被承诺的行为：一次小版本升级就可能让这四个文件在 import 阶段报
-//   「No such built-in module: node:」，而症状是测试数量悄悄变少而不是变红。
-//   一行 pragma 换掉这个不确定性。
+// HTTP 工具测试仅需 Node 环境。
 
-/**
- * route() 的行为契约测试。
- *
- * 这是全项目最该被钉死的一个抽象：它决定了「路由不存在时返回什么」、
- * 「忘记写鉴权时会发生什么」、「跨站请求能不能进来」。Phase 2 会往它上面
- * 挂十几个数据接口，所以这些断言就是那些接口的安全网。
- *
- * 跑法：npm test（Node 原生类型剥离，无需任何测试框架或构建步骤）
- */
+/** 验证路由方法、鉴权、同源保护与错误响应契约。 */
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 import { ApiError, json, route, type ApiRequest, type ApiResponse } from '../api/_lib/route.ts'
@@ -90,8 +75,7 @@ test('未声明的方法返回 405，并带上 Allow 头', async () => {
 })
 
 test('鉴权默认为开启：没有会话时返回 401', async () => {
-  // 这条断言是防「忘记写鉴权」的护栏。它失败意味着有人把默认值改成了放行，
-  // 那会让 Phase 2 所有忘记标注的数据接口变成公开接口。
+  // 未显式放行的接口须要求有效会话。
   const handler = route({ GET: () => {} })
   const res = fakeRes()
 

@@ -1,17 +1,4 @@
-/**
- * 登录尝试的频率限制。
- *
- * 诚实说明其局限：Serverless 实例是无状态且随时重建的，这份内存计数只在
- * 单个热实例内生效，不能当作强防护。它真正的作用是抬高在线暴力破解的成本；
- * 主力防线是 scrypt 的算力开销（每次尝试 50–150ms）加足够长的随机密钥。
- * 自部署者若需要更强保证，可在前置层（Vercel WAF / Cloudflare / nginx）再加规则。
- *
- * 这里必须守住两条硬边界，否则它会从「防护」变成「漏洞」：
- *   1. 客户端 IP 的取值来源必须显式选择（见 trustForwardedFor）。若无条件信任
- *      x-forwarded-for，攻击者每次换个头的值就是一个新身份 —— 限流完全失效。
- *   2. 桶的容量必须有硬上限。只清理过期项是不够的：伪造 IP 会持续注入新键，
- *      于是这个 Map 变成一个未认证的内存增长入口，比不限流更糟。
- */
+/** 单实例内存限流，不替代部署层防护；IP 来源须可信，计数桶须有容量上限。 */
 import { ApiError, type ApiRequest } from './http.ts'
 
 const WINDOW_MS = 10 * 60 * 1000
@@ -28,14 +15,7 @@ interface Bucket {
 
 const buckets = new Map<string, Bucket>()
 
-/**
- * 是否信任 x-forwarded-for。
- *
- * 默认只在 Vercel 上信任 —— 平台会覆写这个头，客户端无法伪造。
- * 其它宿主（docker、裸 Node、自建反代）必须由部署者显式声明，
- * 因为「反代是否覆写该头」是部署者才知道的事实。
- * 猜错的代价是限流形同虚设，所以默认取更保守的一侧。
- */
+/** Vercel 默认信任转发 IP，其他部署须显式配置可信代理。 */
 function trustForwardedFor(): boolean {
   const raw = process.env.TRUST_FORWARDED_FOR
   if (raw === undefined || raw === '') return process.env.VERCEL === '1'

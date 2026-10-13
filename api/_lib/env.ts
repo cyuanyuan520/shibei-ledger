@@ -1,9 +1,4 @@
-/**
- * 服务端环境变量读取。
- *
- * 延迟读取（而不是模块加载时读取）：这样缺少变量时抛出的是可读的 500 JSON，
- * 而不是让整个函数在 import 阶段崩掉 —— 自部署者最需要的是一句能看懂的报错。
- */
+/** 延迟读取服务端配置，使缺失变量可通过接口报告。 */
 import { ApiError } from './http.ts'
 
 function read(name: string): string {
@@ -41,12 +36,7 @@ export function sessionSecret(): string {
   return secret
 }
 
-/** 会话有效期（天）。
- *
- * 上限刻意夹在 400 天：Chrome 104+ 起浏览器会把 Cookie 的 Max-Age 硬夹到
- * 400 天，设更大只是一个无效旋钮。真正实现「长期记住」的是
- * api/_lib/auth.ts 里的滑动续期，不是把这个值调大。
- */
+/** 会话有效期最多 400 天，长期登录由滑动续期实现。 */
 export function sessionTtlDays(): number {
   const raw = process.env.SESSION_TTL_DAYS
   if (!raw) return 400

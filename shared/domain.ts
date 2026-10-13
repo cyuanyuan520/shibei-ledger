@@ -1,11 +1,4 @@
-/**
- * 领域词汇表 —— 服务端与前端的唯一来源。
- *
- * 放在 shared/ 而不是各自定义两遍：`'expense' | 'income' | 'transfer'` 这种联合
- * 类型只要有两份，迟早会有一边加上新值而另一边不知道，然后就是运行时的
- * 「未知类型」分支。用 text 列而不是 pg enum 也是同一个考虑 ——
- * 加一个值只需要改这里和一次 CHECK 约束，不需要 ALTER TYPE。
- */
+/** 前后端共用的业务类型与枚举，数据库使用 text 与 CHECK 约束。 */
 
 export const ACCOUNT_KINDS = ['cash', 'debit', 'credit', 'ewallet', 'investment', 'other'] as const
 export type AccountKind = (typeof ACCOUNT_KINDS)[number]

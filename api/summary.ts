@@ -1,12 +1,4 @@
-/**
- * GET /api/summary —— 月度结算。
- *
- * 概览页要的东西：本期支出、收入、结余，日均支出，以及最近几笔。
- *
- * 聚合用一条 SQL 而不是把流水拉回来在 JS 里加：
- * 一来省带宽，二来避免「前端算的和对不上」这类无解的争议 ——
- * 合计只有服务端算的那一个版本。
- */
+/** 月度收支、结余、日均与最近账目，收支合计由服务端查询计算。 */
 import type { SummaryResponse } from '../shared/contracts.ts'
 import { sql } from './_lib/db.ts'
 import { toCents } from './_lib/money.ts'
@@ -42,11 +34,7 @@ export default route({
     const incomeCents = toCents(raw?.income_cents)
     const count = Number(raw?.txn_count ?? 0)
 
-    // 日均按「这个月已经过了几天」算，而不是按整月天数 ——
-    // 8 月 3 号那天看到「日均 12 元」是没有意义的，看到「日均 340 元」才有用。
-    //
-    // 分母的计算在 period.ts 里，与 /api/stats 共用同一个函数：
-    // 两处各算一套的结果是同一个「日均支出」在两个页面上差好几倍。
+    // 日均分母与 stats 共用，本月按已过天数，历史月按整月天数。
     const daysElapsed = elapsedDaysInMonth(month, today)
     const averageDailyExpenseCents =
       daysElapsed > 0 ? Math.round(expenseCents / daysElapsed) : 0
