@@ -7,10 +7,18 @@ const DB_PING_TTL_MS = 12_000
 
 let cachedPing: { at: number; ok: boolean } | undefined
 
+/** 访问密钥明文与旧版哈希二者其一即可，缺失才算未配置。 */
 function missingEnvVars(): string[] {
-  return ['DATABASE_URL', 'APP_ACCESS_KEY_HASH', 'SESSION_SECRET'].filter(
-    (name) => !process.env[name]?.trim(),
-  )
+  const missing: string[] = []
+  if (!process.env.DATABASE_URL?.trim()) missing.push('DATABASE_URL')
+  if (!process.env.SESSION_SECRET?.trim()) missing.push('SESSION_SECRET')
+  if (
+    !process.env.APP_ACCESS_KEY?.trim() &&
+    !process.env.APP_ACCESS_KEY_HASH?.trim()
+  ) {
+    missing.push('APP_ACCESS_KEY')
+  }
+  return missing
 }
 
 async function pingDatabase(): Promise<boolean> {
@@ -44,7 +52,7 @@ export default route(
         ready,
         database,
         missingEnvVars: missing,
-        accessConfigured: !missing.includes('APP_ACCESS_KEY_HASH'),
+        accessConfigured: !missing.includes('APP_ACCESS_KEY'),
         authenticated: await isAuthenticated(req),
       })
     },

@@ -179,8 +179,17 @@ function resolveIn(root: string, segments: string[]): Resolved | null {
   return null
 }
 
-/** 缺失任一变量，服务端就只能返回 500 —— 早点在终端里说出来比让用户看白屏好 */
-const REQUIRED_SERVER_ENV = ['DATABASE_URL', 'APP_ACCESS_KEY_HASH', 'SESSION_SECRET'] as const
+/** 缺失配置会让接口返回 500 —— 早点在终端里说出来比让用户看白屏好 */
+const REQUIRED_SERVER_ENV = ['DATABASE_URL', 'SESSION_SECRET'] as const
+
+/** 访问密钥明文与旧版哈希二者其一即可。 */
+function missingServerEnv(): string[] {
+  const missing: string[] = REQUIRED_SERVER_ENV.filter((name) => !process.env[name]?.trim())
+  if (!process.env.APP_ACCESS_KEY?.trim() && !process.env.APP_ACCESS_KEY_HASH?.trim()) {
+    missing.push('APP_ACCESS_KEY')
+  }
+  return missing
+}
 
 export function devApi(): Plugin {
   let root = process.cwd()
@@ -198,12 +207,12 @@ export function devApi(): Plugin {
         if (process.env[name] === undefined) process.env[name] = value
       }
 
-      const missing = REQUIRED_SERVER_ENV.filter((name) => !process.env[name]?.trim())
+      const missing = missingServerEnv()
       config.logger.warn(
         missing.length > 0
           ? `[拾贝] 缺少服务端环境变量：${missing.join('、')}。` +
               `\n         本地开发请复制 .env.example 为 .env.local 并填好，` +
-              `\n         或直接运行 npm run secrets 生成密钥。`
+              `\n         APP_ACCESS_KEY 直接填访问密钥；也可以运行 npm run secrets 生成随机值。`
           : `[拾贝] 服务端环境变量已就绪，/api 处理函数将在本进程内运行。`,
       )
     },

@@ -12,12 +12,9 @@ if (!KEY) {
     `缺少 APP_ACCESS_KEY。
 
 ` +
-      `  .env.local 里存的是口令的**哈希**（APP_ACCESS_KEY_HASH），
+      `  .env.local 里存的是明文访问密钥（APP_ACCESS_KEY），
 ` +
-      `  而这里需要明文 —— 哈希反推不回口令，这是它存在的意义。
-
-` +
-      `  显式传进来：
+      `  这里需要单独传入：
 ` +
       `    APP_ACCESS_KEY="你的口令" npm run seed:demo
 `,

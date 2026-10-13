@@ -52,6 +52,8 @@ beforeEach(() => {
   vi.mocked(queries.budgets).mockReset()
   vi.mocked(queries.stats).mockImplementation(async (month, months) => makeStats(month, months))
   vi.mocked(queries.budgets).mockImplementation(async (month) => ({ month, overall: null, categories: [] }))
+  process.env.APP_ACCESS_KEY = 'a'.repeat(24)
+  process.env.SESSION_SECRET = 'b'.repeat(48)
 })
 
 afterEach(() => {

@@ -1,7 +1,12 @@
-/** 访问密钥使用 scrypt 校验，会话由 HttpOnly 签名 Cookie 保存。 */
-import { scrypt as scryptCallback, timingSafeEqual, type ScryptOptions } from 'node:crypto'
+/** 访问密钥默认按明文配置校验，兼容旧版 scrypt 哈希；会话由 HttpOnly 签名 Cookie 保存。 */
+import {
+  createHash,
+  scrypt as scryptCallback,
+  timingSafeEqual,
+  type ScryptOptions,
+} from 'node:crypto'
 import { SignJWT, jwtVerify } from 'jose'
-import { accessKeyHash, sessionSecret, sessionTtlDays } from './env.ts'
+import { accessKey, accessKeyHash, sessionSecret, sessionTtlDays } from './env.ts'
 import { ApiError, type ApiRequest, type ApiResponse } from './http.ts'
 
 /** 包装 scrypt 异步调用，保留 N、r、p 参数类型。 */
@@ -22,7 +27,7 @@ function scrypt(
 /** Cookie 名。带前缀，便于与自部署者同域部署的其它应用区分。 */
 export const SESSION_COOKIE = 'sb_session'
 
-/** 哈希使用冒号分隔，避免 dotenv 展开美元符号造成截断。 */
+/** 旧哈希使用冒号分隔，避免 dotenv 展开美元符号造成截断。 */
 const KEY_HASH_FORMAT = 'scrypt:N:r:p:<salt-base64url>:<hash-base64url>'
 
 /** 限制 scrypt 内存开销，拒绝可能导致内存耗尽的配置。 */
@@ -42,7 +47,8 @@ interface StoredHash {
 function badHashFormat(): ApiError {
   return new ApiError(
     500,
-    `APP_ACCESS_KEY_HASH 格式不正确，应为 ${KEY_HASH_FORMAT}。请运行 npm run secrets 重新生成。`,
+    `APP_ACCESS_KEY_HASH 格式不正确，应为 ${KEY_HASH_FORMAT}。` +
+      '该变量仅用于旧部署升级，新部署请改用 APP_ACCESS_KEY。',
     'bad_key_hash',
   )
 }
@@ -55,7 +61,7 @@ function parseStoredHash(stored: string): StoredHash {
       500,
       'APP_ACCESS_KEY_HASH 里出现了 $，它通常是被 dotenv 这类工具当作变量展开了' +
         '（例如 scrypt$16384$8$1$… 会被截成 scrypt$16384$8$1）。' +
-        '请改用不含 $ 的格式：运行 npm run secrets 重新生成。',
+        '请改用不含 $ 的格式重新生成，或直接改用 APP_ACCESS_KEY 填写明文密钥。',
       'bad_key_hash',
     )
   }
@@ -91,29 +97,56 @@ function parseStoredHash(stored: string): StoredHash {
   return { N, r, p, salt, hash }
 }
 
-/** 密钥经 NFKC 归一化后按存储参数派生，使用常量时间比较。 */
+/** 先做固定长度摘要，再常量时间比较，长度不泄漏也不需要等长配置。 */
+function digest(value: string): Buffer {
+  return createHash('sha256').update(value.normalize('NFKC'), 'utf8').digest()
+}
+
+/**
+ * 校验访问密钥。
+ *
+ * 明文配置优先：只要设置了 APP_ACCESS_KEY，旧哈希就不再参与判定，
+ * 避免误留着旧配置导致旧口令依然可用。
+ */
 export async function verifyAccessKey(candidate: string): Promise<boolean> {
-  const stored = parseStoredHash(accessKeyHash())
+  const plain = accessKey()
+  if (plain !== null) {
+    return timingSafeEqual(digest(candidate), digest(plain))
+  }
+
+  const stored = accessKeyHash()
+  if (stored === null) {
+    throw new ApiError(
+      500,
+      '缺少环境变量 APP_ACCESS_KEY。请参考 .env.example 完成配置。',
+      'missing_env',
+    )
+  }
+  return verifyHashedKey(candidate, stored)
+}
+
+/** 旧版 scrypt 哈希校验：按存储参数派生后常量时间比较。 */
+async function verifyHashedKey(candidate: string, stored: string): Promise<boolean> {
+  const parsed = parseStoredHash(stored)
 
   let derived: Buffer
   try {
-    derived = await scrypt(candidate.normalize('NFKC'), stored.salt, stored.hash.length, {
-      N: stored.N,
-      r: stored.r,
-      p: stored.p,
+    derived = await scrypt(candidate.normalize('NFKC'), parsed.salt, parsed.hash.length, {
+      N: parsed.N,
+      r: parsed.r,
+      p: parsed.p,
       maxmem: SCRYPT_MEMORY_BUDGET,
     })
   } catch {
     throw new ApiError(
       500,
-      '访问密钥校验失败：APP_ACCESS_KEY_HASH 的参数无法执行，请运行 npm run secrets 重新生成。',
+      '访问密钥校验失败：APP_ACCESS_KEY_HASH 的参数无法执行，请重新生成该变量。',
       'bad_key_hash',
     )
   }
 
-  // 比较前校验长度，双方已完成 scrypt 派生。
-  if (derived.length !== stored.hash.length) return false
-  return timingSafeEqual(derived, stored.hash)
+  if (derived.length !== parsed.hash.length) return false
+  return timingSafeEqual(derived, parsed.hash)
 }
 
 function secretKey(): Uint8Array {

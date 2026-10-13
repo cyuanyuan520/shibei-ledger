@@ -1,6 +1,10 @@
 /** 延迟读取服务端配置，使缺失变量可通过接口报告。 */
 import { ApiError } from './http.ts'
 
+/** 访问密钥长度范围，与登录请求体上限保持一致。 */
+const MIN_ACCESS_KEY_LENGTH = 16
+const MAX_ACCESS_KEY_LENGTH = 512
+
 function read(name: string): string {
   const value = process.env[name]
   if (typeof value !== 'string' || value.trim() === '') {
@@ -13,14 +17,44 @@ function read(name: string): string {
   return value.trim()
 }
 
+/** 可选配置：未设置时返回 null，由调用方决定默认行为。 */
+function readOptional(name: string): string | null {
+  const value = process.env[name]
+  if (typeof value !== 'string' || value.trim() === '') return null
+  return value.trim()
+}
+
 /** Neon 连接串（必须使用 pooler 主机名） */
 export function databaseUrl(): string {
   return read('DATABASE_URL')
 }
 
-/** 访问密钥的 scrypt 哈希，由 npm run secrets 生成 */
-export function accessKeyHash(): string {
-  return read('APP_ACCESS_KEY_HASH')
+/** 访问密钥明文，直接填写强密码；仅服务端读取，不进入客户端构建。 */
+export function accessKey(): string | null {
+  const value = readOptional('APP_ACCESS_KEY')
+  if (value === null) return null
+
+  if (value.length < MIN_ACCESS_KEY_LENGTH) {
+    throw new ApiError(
+      500,
+      `APP_ACCESS_KEY 过短，至少 ${MIN_ACCESS_KEY_LENGTH} 位，建议使用随机强密码。`,
+      'weak_access_key',
+    )
+  }
+  // 登录请求体上限为 512，更长的配置永远无法匹配。
+  if (value.length > MAX_ACCESS_KEY_LENGTH) {
+    throw new ApiError(
+      500,
+      `APP_ACCESS_KEY 过长，最多 ${MAX_ACCESS_KEY_LENGTH} 位。`,
+      'bad_access_key',
+    )
+  }
+  return value
+}
+
+/** 旧版 scrypt 哈希，仅用于平滑升级；设置 APP_ACCESS_KEY 后不再读取。 */
+export function accessKeyHash(): string | null {
+  return readOptional('APP_ACCESS_KEY_HASH')
 }
 
 /** 会话签名密钥，必须与访问密钥不同 */
@@ -29,7 +63,7 @@ export function sessionSecret(): string {
   if (secret.length < 32) {
     throw new ApiError(
       500,
-      'SESSION_SECRET 过短，请用 `npm run secrets` 生成一个随机值。',
+      'SESSION_SECRET 过短，至少 32 位，建议使用随机字符串。',
       'weak_session_secret',
     )
   }
