@@ -1,9 +1,7 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed } from 'vue'
 import type { StatsResponse } from '@shared/contracts'
-import { useResource } from '@/composables/useResource'
-import { useLedgerStore } from '@/stores/ledger'
-import { queries } from '@/lib/queries'
+import { useBudgets } from '@/composables/useBudgets'
 import { analyzeDays, budgetPace } from '@/lib/statistics'
 import { formatYuan, formatYuanWithSymbol } from '@/lib/money'
 import { monthPeriodLabel } from '@/lib/date'
@@ -14,16 +12,8 @@ import ReceiptRule from '@/components/receipt/ReceiptRule.vue'
 import { Button } from '@/components/ui/button'
 
 const props = defineProps<{ stats: StatsResponse }>()
-const ledger = useLedgerStore()
-
-const page = useResource(async () => {
-  const month = props.stats.month
-  return { month, budgets: await queries.budgets(month) }
-})
-
-const budgets = computed(() =>
-  page.data.value?.month === props.stats.month ? page.data.value.budgets : null,
-)
+const page = useBudgets(() => props.stats.month)
+const budgets = page.view
 const days = computed(() => analyzeDays(props.stats.daily, 'expense', props.stats.today))
 const isCurrentMonth = computed(() => props.stats.month === props.stats.today.slice(0, 7))
 const overall = computed(() => budgets.value?.overall ?? null)
@@ -44,7 +34,6 @@ const pace = computed(() => overall.value && isCurrentMonth.value ? budgetPace(
   days.value.observedDays, props.stats.daily.length,
 ) : null)
 
-watch([() => props.stats.month, () => ledger.revision], () => void page.load(), { immediate: true })
 </script>
 
 <template>

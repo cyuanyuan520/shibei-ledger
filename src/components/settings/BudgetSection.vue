@@ -1,46 +1,36 @@
 <script setup lang="ts">
 /** 预算设置列表，展示额度、已用金额与编辑入口。 */
-import { computed, ref, watch } from 'vue'
+import { ref } from 'vue'
 import { Plus } from '@lucide/vue'
 import BudgetSheet from '@/components/BudgetSheet.vue'
 import InkBar from '@/components/receipt/InkBar.vue'
 import { Button } from '@/components/ui/button'
-import { useResource } from '@/composables/useResource'
+import { useBudgets } from '@/composables/useBudgets'
 import { formatYuan } from '@/lib/money'
 import { monthPeriodLabel, toMonthKey } from '@/lib/date'
-import { queries } from '@/lib/queries'
-import { useLedgerStore } from '@/stores/ledger'
 import type { BudgetDto } from '@shared/contracts'
 
-const ledger = useLedgerStore()
 const month = ref(toMonthKey(new Date()))
 
-const page = useResource(async () => {
-  const requested = month.value
-  const result = await queries.budgets(requested)
-  return { month: requested, result }
-})
-
-const view = computed(() =>
-  page.data.value !== null && page.data.value.month === month.value ? page.data.value.result : null,
-)
+const page = useBudgets(month)
+const view = page.view
 
 const sheetOpen = ref(false)
 const editing = ref<BudgetDto | null>(null)
 
-watch(
-  () => ledger.revision,
-  () => void page.load(),
-)
-
-watch(month, () => void page.load(), { immediate: true })
 
 function open(budget: BudgetDto | null): void {
   editing.value = budget
   sheetOpen.value = true
 }
 
-function afterChange(): void {
+function afterSave(budget: BudgetDto): void {
+  page.upsert(budget)
+  void page.load()
+}
+
+function afterDelete(id: string): void {
+  page.remove(id)
   void page.load()
 }
 
@@ -79,7 +69,7 @@ function progress(budget: BudgetDto): number {
       <Button variant="outline" size="sm" class="mt-3" @click="page.load()">重试</Button>
     </div>
 
-    <p v-else-if="page.initial.value" class="px-5 py-4 text-[0.8125rem] text-ink-faint">
+    <p v-else-if="view === null" class="px-5 py-4 text-[0.8125rem] text-ink-faint">
       正在加载预算…
     </p>
 
@@ -133,8 +123,8 @@ function progress(budget: BudgetDto): number {
       v-model:open="sheetOpen"
       :month="month"
       :budget="editing"
-      @saved="afterChange"
-      @deleted="afterChange"
+      @saved="afterSave"
+      @deleted="afterDelete"
     />
   </div>
 </template>
