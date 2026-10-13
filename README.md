@@ -97,6 +97,8 @@ npm run build
 
 开发服务器默认位于 `http://127.0.0.1:5173`，同时提供前端和 API。真机预览可运行 `npm run dev:lan`；该模式会向局域网开放开发服务与源码，请仅在可信网络中使用。
 
+本地开发与 Vercel 共用 `api/index.ts`，现有 `/api/...` 地址不变。业务处理器与公共代码位于 `server/`，部署时只生成一个 Function，符合 Hobby 的数量限制。根 TypeScript 配置启用 Node 类型，`api/tsconfig.json` 同时负责将 `.ts` 相对导入重写为构建后的 `.js`。
+
 集成测试需要先启动开发服务器，再设置访问密钥：
 
 ```bash
