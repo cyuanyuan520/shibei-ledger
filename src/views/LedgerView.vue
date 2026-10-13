@@ -5,6 +5,7 @@ import DayReceipt from '@/components/DayReceipt.vue'
 import { ChevronDown } from '@lucide/vue'
 import MonthSwitcher from '@/components/MonthSwitcher.vue'
 import ReceiptPaper from '@/components/receipt/ReceiptPaper.vue'
+import DisclosurePanel from '@/components/DisclosurePanel.vue'
 import ReceiptRule from '@/components/receipt/ReceiptRule.vue'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -105,7 +106,8 @@ function toggleCalendar(): void {
 
 /** 点日历上的某一天 → 滚到那天的小票。这是「定位」这件事本身。 */
 function scrollToDay(date: string): void {
-  document.getElementById(`day-${date}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+  document.getElementById(`day-${date}`)?.scrollIntoView({ behavior, block: 'start' })
 }
 const code = computed(() => receiptCode(month.value))
 
@@ -173,10 +175,10 @@ function showMore(): void {
     </ReceiptPaper>
 
     <template v-else-if="current">
-      <section class="mb-6 px-2">
-        <div class="flex items-baseline justify-between gap-3">
-          <p class="num text-[1.0625rem] leading-none font-medium text-ink">{{ periodLabel }}</p>
-          <p v-if="rollMeta" class="machine leading-none">{{ rollMeta }}</p>
+      <section class="px-2">
+        <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-2">
+          <p class="num shrink-0 whitespace-nowrap text-[1.0625rem] leading-none font-medium text-ink">{{ periodLabel }}</p>
+          <p v-if="rollMeta" class="machine ml-auto whitespace-nowrap text-right leading-none">{{ rollMeta }}</p>
         </div>
 
         <template v-if="current.list.totalCount === 0">
@@ -189,12 +191,12 @@ function showMore(): void {
         </template>
 
         <template v-else>
-          <div class="flex items-end gap-[3px] pt-3.5" aria-hidden="true">
+          <div class="coverage-strip mt-3.5 flex items-end gap-[2px] py-1" aria-hidden="true">
             <div
               v-for="day in coverage"
               :key="day.date"
-              class="h-4 flex-1"
-              :class="day.filled ? 'bg-ink' : day.isFuture ? 'bg-ink/8' : 'bg-ink/20'"
+              class="h-3 min-w-0 flex-1 border"
+              :class="day.filled ? 'border-ink bg-ink' : day.isFuture ? 'border-dashed border-ink/25' : 'border-ink/45'"
             />
           </div>
 
@@ -221,98 +223,100 @@ function showMore(): void {
         </template>
       </section>
 
-      <ReceiptPaper v-if="calendarOpen" class="mt-6">
-        <div class="flex items-baseline justify-between gap-3">
-          <p class="num text-[0.75rem] leading-none font-medium tracking-[0.15em] text-ink">
-            记账日历
-          </p>
-          <p class="machine leading-none text-ink-faint">{{ monthShortName(month) }}</p>
-        </div>
-
-        <div class="pt-3">
-          <ReceiptRule variant="solid" />
-        </div>
-
-        <div class="flex items-center justify-center gap-10 pt-3.5">
-          <!-- 18px 日期格配 6px 间距，满足相邻触摸目标中心距 24px 的要求。 -->
-          <div class="grid shrink-0 grid-cols-7 gap-1.5">
-            <!-- 星期字号不低于点阵字体的 12px 设计尺寸。 -->
-            <span
-              v-for="label in WEEKDAY_HEAD"
-              :key="label"
-              class="machine w-[1.125rem] pb-1 text-center text-[0.75rem] leading-none"
-              aria-hidden="true"
-            >
-              {{ label }}
-            </span>
-
-            <template
-              v-for="(cell, index) in calendarCells"
-              :key="cell?.date ?? `pad-${index}`"
-            >
-              <span v-if="cell === null" class="h-[1.125rem] w-[1.125rem]" />
-              <button
-                v-else
-                type="button"
-                class="num h-[1.125rem] w-[1.125rem] border text-[0.625rem] leading-none transition-colors"
-                :class="[
-                  cell.filled
-                    ? 'border-ink bg-ink text-paper'
-                    : cell.isFuture
-                      ? 'border-transparent bg-ink/6 text-ink-faint'
-                      : 'border-rule text-ink-soft active:bg-ink/10',
-                  cell.isToday ? '[outline:2px_solid_var(--ink)] [outline-offset:1px]' : '',
-                ]"
-                :disabled="!cell.filled"
-                :aria-label="
-                  `${cell.day} 日${cell.isToday ? '，今天' : ''}${cell.filled ? '，有记账，点开查看' : cell.isFuture ? '，还没到' : '，没有记账'}`
-                "
-                @click="scrollToDay(cell.date)"
-              >
-                {{ cell.day }}
-              </button>
-            </template>
+      <DisclosurePanel :open="calendarOpen">
+        <ReceiptPaper class="mt-1">
+          <div class="flex items-baseline justify-between gap-3">
+            <p class="num text-[0.75rem] leading-none font-medium tracking-[0.15em] text-ink">
+              记账日历
+            </p>
+            <p class="machine leading-none text-ink-faint">{{ monthShortName(month) }}</p>
           </div>
 
-          <dl class="grid shrink-0 grid-cols-[auto_auto] items-baseline gap-x-4 gap-y-3">
-            <dt class="text-[0.75rem] leading-none text-ink-soft">已记天数</dt>
-            <dd class="num text-[1.0625rem] leading-none font-medium text-ink">
-              {{ streaks.recorded
-              }}<span class="ml-0.5 text-[0.75rem] font-normal text-ink-soft">天</span>
-            </dd>
+          <div class="pt-3">
+            <ReceiptRule variant="solid" />
+          </div>
 
-            <dt class="text-[0.75rem] leading-none text-ink-soft">连续记账</dt>
-            <dd class="num text-[1.0625rem] leading-none font-medium text-ink">
-              {{ streaks.current
-              }}<span class="ml-0.5 text-[0.75rem] font-normal text-ink-soft">天</span>
-            </dd>
+          <div class="flex flex-wrap items-start justify-center gap-x-8 gap-y-5 pt-3.5">
+            <!-- 18px 日期格配 6px 间距，满足相邻触摸目标中心距 24px 的要求。 -->
+            <div class="grid shrink-0 grid-cols-7 gap-1.5">
+              <!-- 星期字号不低于点阵字体的 12px 设计尺寸。 -->
+              <span
+                v-for="label in WEEKDAY_HEAD"
+                :key="label"
+                class="machine w-[1.125rem] pb-1 text-center text-[0.75rem] leading-none"
+                aria-hidden="true"
+              >
+                {{ label }}
+              </span>
 
-            <dt class="text-[0.75rem] leading-none text-ink-soft">月内最长</dt>
-            <dd class="num text-[1.0625rem] leading-none font-medium text-ink">
-              {{ streaks.longest
-              }}<span class="ml-0.5 text-[0.75rem] font-normal text-ink-soft">天</span>
-            </dd>
-          </dl>
+              <template
+                v-for="(cell, index) in calendarCells"
+                :key="cell?.date ?? `pad-${index}`"
+              >
+                <span v-if="cell === null" class="h-[1.125rem] w-[1.125rem]" />
+                <button
+                  v-else
+                  type="button"
+                  class="num h-[1.125rem] w-[1.125rem] border text-[0.625rem] leading-none transition-colors"
+                  :class="[
+                    cell.filled
+                      ? 'border-ink bg-ink text-paper'
+                      : cell.isFuture
+                        ? 'border-transparent bg-ink/6 text-ink-faint'
+                        : 'border-rule text-ink-soft active:bg-ink/10',
+                    cell.isToday ? '[outline:2px_solid_var(--ink)] [outline-offset:1px]' : '',
+                  ]"
+                  :disabled="!cell.filled"
+                  :aria-label="
+                    `${cell.day} 日${cell.isToday ? '，今天' : ''}${cell.filled ? '，有记账，点开查看' : cell.isFuture ? '，还没到' : '，没有记账'}`
+                  "
+                  @click="scrollToDay(cell.date)"
+                >
+                  {{ cell.day }}
+                </button>
+              </template>
+            </div>
+
+            <dl class="grid shrink-0 grid-cols-[auto_auto] items-baseline gap-x-4 gap-y-3">
+              <dt class="text-[0.75rem] leading-none text-ink-soft">已记天数</dt>
+              <dd class="num text-[1.0625rem] leading-none font-medium text-ink">
+                {{ streaks.recorded
+                }}<span class="ml-0.5 text-[0.75rem] font-normal text-ink-soft">天</span>
+              </dd>
+
+              <dt class="text-[0.75rem] leading-none text-ink-soft">连续记账</dt>
+              <dd class="num text-[1.0625rem] leading-none font-medium text-ink">
+                {{ streaks.current
+                }}<span class="ml-0.5 text-[0.75rem] font-normal text-ink-soft">天</span>
+              </dd>
+
+              <dt class="text-[0.75rem] leading-none text-ink-soft">月内最长</dt>
+              <dd class="num text-[1.0625rem] leading-none font-medium text-ink">
+                {{ streaks.longest
+                }}<span class="ml-0.5 text-[0.75rem] font-normal text-ink-soft">天</span>
+              </dd>
+            </dl>
+          </div>
+        </ReceiptPaper>
+
+        <div class="my-1 flex justify-center">
+          <button
+            type="button"
+            class="flex h-8 w-8 items-center justify-center text-ink-soft"
+            aria-expanded="true"
+            aria-label="收起日历"
+            @click="toggleCalendar"
+          >
+            <ChevronDown :size="16" :stroke-width="2" class="rotate-180" aria-hidden="true" />
+          </button>
         </div>
-      </ReceiptPaper>
 
-      <div v-if="calendarOpen" class="my-1 flex justify-center">
-        <button
-          type="button"
-          class="flex h-8 w-8 items-center justify-center text-ink-soft"
-          aria-expanded="true"
-          aria-label="收起日历"
-          @click="toggleCalendar"
-        >
-          <ChevronDown :size="16" :stroke-width="2" class="rotate-180" aria-hidden="true" />
-        </button>
-      </div>
-
+      </DisclosurePanel>
       <!-- 相邻账单间距大于两侧撕边高度之和，展开时由收起按钮提供间距。 -->
       <div
         v-if="current.list.totalCount > 0"
         class="space-y-6"
-        :class="calendarOpen ? 'mt-0' : 'mt-6'"
+        :class="calendarOpen ? 'mt-0' : 'mt-5'"
       >
         <DayReceipt
           v-for="group in current.list.days"

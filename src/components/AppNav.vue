@@ -16,6 +16,7 @@ const right = [
 
 /** 当前页使用 aria-current 属性样式，避免同属性工具类受输出顺序影响。 */
 const itemClass = [
+  'nav-action',
   'flex h-14 flex-col items-center justify-center gap-1.5',
   'text-paper/55 transition-colors active:text-paper',
   'aria-[current=page]:text-paper',
@@ -37,7 +38,7 @@ const itemClass = [
       <li>
         <button
           type="button"
-          class="flex h-14 w-full flex-col items-center justify-center gap-1 text-paper transition-colors active:text-paper/70"
+          class="nav-action flex h-14 w-full flex-col items-center justify-center gap-1 text-paper transition-colors active:text-paper/70"
           @click="openTxnSheet"
         >
           <span

@@ -311,24 +311,19 @@ test('各页的页标题用同一个尺度', () => {
   )
 })
 
-test('小票入场动画尊重减弱动效，且不超时间预算', () => {
-  // 入场最多 200ms，减弱动效时须关闭。
+test('动效用于页面与操作反馈，不逐票入场且尊重减弱动效', () => {
   const css = readFileSync(path.join(SRC, 'assets/main.css'), 'utf8')
-
-  assert.ok(css.includes('@keyframes receipt-print'), '找不到入场动画，这条守卫在空转')
-
-  const reduced = css.slice(css.indexOf('prefers-reduced-motion'))
-  assert.ok(
-    /prefers-reduced-motion[\s\S]{0,200}receipt-print[\s\S]{0,120}animation:\s*none/.test(reduced),
-    '减弱动效时没有关掉小票入场动画',
-  )
-
-  const declared = /receipt-print\s+(\d+)ms/.exec(css)
-  assert.ok(declared, '找不到动画时长')
-  assert.ok(
-    Number(declared[1]) <= 200,
-    `入场动画 ${declared[1]}ms 超过了 200ms 的预算`,
-  )
+  const paper = readFileSync(path.join(SRC, 'components/receipt/ReceiptPaper.vue'), 'utf8')
+  assert.ok(!css.includes('@keyframes receipt-print'), '每张小票不应重复自动入场')
+  assert.ok(!paper.includes('animationDelay'), '不应逐票叠加入场延迟')
+  assert.ok(css.includes('.route-page-enter-active'), '子路由缺少操作反馈')
+  const page = /--motion-page:\s*(\d+)ms/.exec(css)
+  const panel = /--motion-panel:\s*(\d+)ms/.exec(css)
+  assert.ok(page && Number(page[1]) <= 360, '页面切换时间超出预算')
+  assert.ok(panel && Number(panel[1]) <= 500, '面板展开时间超出预算')
+  assert.ok(/prefers-reduced-motion:[\s\S]*?animation-duration:\s*0.01ms !important/.test(css))
+  assert.ok(/prefers-reduced-motion:[\s\S]*?transition-duration:\s*0.01ms !important/.test(css))
+  assert.ok(/prefers-reduced-motion:[\s\S]*?body::after\s*\{\s*animation:\s*none !important/.test(css))
 })
 
 test('「本月」不能写死在描述所看月份的文案里', () => {

@@ -32,18 +32,24 @@ describe('背景纹样', () => {
     expect(svg).not.toContain('<circle')
   })
 
-  test('背景按小单元平铺，固定在内容之下且不拦截点击', () => {
-    const background = css.match(/body::before\s*\{([\s\S]*?)\}/)?.[1] ?? ''
-    expect(background).toContain("url('./ledger-pattern.svg')")
-    expect(background).toContain('background-size: 48px 48px')
-    expect(background).toContain('background-repeat: repeat')
-    expect(background).toContain('position: fixed')
-    expect(background).toContain('pointer-events: none')
-    expect(background).toContain('z-index: -1')
-    expect(background).toContain('animation: backdrop-flow 3.2s linear infinite paused')
-    expect(css).toMatch(/html\[data-updating\] body::before\s*\{\s*animation-play-state:\s*running/)
-    expect(css).toContain('to { background-position: 46px -51px, 0 0; }')
-    expect(css).toMatch(/prefers-reduced-motion:[\s\S]*?body::before\s*\{\s*animation:\s*none !important/)
+  test('颗粒保持静态，纹样由独立合成层移动且不拦截点击', () => {
+    const grain = css.match(/body::before\s*\{([\s\S]*?)\}/)?.[1] ?? ''
+    const pattern = css.match(/body::after\s*\{([\s\S]*?)\}/)?.[1] ?? ''
+    expect(grain).toContain('feTurbulence')
+    expect(grain).not.toContain('animation:')
+    expect(pattern).toContain("url('./ledger-pattern.svg')")
+    expect(pattern).toContain('background-size: 48px 48px')
+    expect(pattern).toContain('background-repeat: repeat')
+    expect(pattern).toContain('position: fixed')
+    expect(pattern).toContain('inset: -48px')
+    expect(pattern).toContain('pointer-events: none')
+    expect(pattern).toContain('z-index: -1')
+    expect(pattern).toContain('animation: backdrop-flow 1.25s linear infinite paused')
+    expect(css).toMatch(/html\[data-updating\] body::after\s*\{\s*animation-play-state:\s*running/)
+    const flow = css.match(/@keyframes backdrop-flow\s*\{([\s\S]*?)\n\s*\}/)?.[1] ?? ''
+    expect(flow).toContain('translate3d(48px, -48px, 0)')
+    expect(flow).not.toContain('background-position')
+    expect(css).toMatch(/prefers-reduced-motion:[\s\S]*?body::after\s*\{\s*animation:\s*none !important/)
     expect(css).not.toContain('desk-motif.svg')
   })
 

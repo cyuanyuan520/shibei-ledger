@@ -71,6 +71,12 @@
   --ring: var(--ink);
 
   --radius: var(--radius-control);
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --motion-quick: 160ms;
+  --motion-page: 320ms;
+  --motion-panel: 440ms;
 }
 
 /* 原始变量保留在 :root，通过 @theme inline 映射，避免被 Tailwind 裁剪。 */
@@ -138,7 +144,7 @@
 
   body {
     margin: 0;
-    /* 背景仅由 body::before 绘制，防止不透明背景覆盖负层级纹理。 */
+    /* 透明正文保留负层级背景，纸面负责遮挡纹样。 */
     color: var(--ink);
     font-family: var(--font-sans);
     /* 这是应用而不是网页：禁用橡皮筋回弹，避免整页跟着手指位移 */
@@ -147,31 +153,43 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  /* 48px 纹样平铺在固定背景上，小票间隙与窄边缘也能显示细节。 */
+  /* 静态颗粒与移动纹样分层，位移只作用于独立的合成图层。 */
   body::before {
     content: '';
     position: fixed;
     inset: 0;
-    z-index: -1;
+    z-index: -2;
     pointer-events: none;
     background-color: var(--counter);
-    background-image:
-      url('./ledger-pattern.svg'),
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
-    background-size: 48px 48px, 160px 160px;
-    background-position: -2px -3px, 0 0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    background-size: 160px 160px;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    inset: -48px;
+    z-index: -1;
+    pointer-events: none;
+    background-image: url('./ledger-pattern.svg');
+    background-size: 48px 48px;
+    background-position: -2px -3px;
     background-repeat: repeat;
-    animation: backdrop-flow 3.2s linear infinite paused;
+    opacity: 0.85;
+    animation: backdrop-flow 1.25s linear infinite paused;
+    transition: opacity var(--motion-quick) var(--ease-out);
   }
 
-  html[data-updating] body::before {
+  html[data-updating] body::after {
     animation-play-state: running;
+    opacity: 1;
+    will-change: transform;
   }
 
-  /* 每次移动一个纹样单元，循环接缝与暂停位置保持连续。 */
+  /* 位移与平铺周期相等，暂停不复位，循环不露出边缘。 */
   @keyframes backdrop-flow {
-    from { background-position: -2px -3px, 0 0; }
-    to { background-position: 46px -51px, 0 0; }
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(48px, -48px, 0); }
   }
   /* 键盘焦点使用实线描边。 */
   :focus-visible {
@@ -189,8 +207,9 @@
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
     }
-    body::before {
+    body::after {
       animation: none !important;
+      transition: none !important;
     }
   }
 }
@@ -329,12 +348,15 @@
     z-index: 1;
   }
 
+  .coverage-strip {
+    background-color: var(--counter);
+  }
   .page-x {
     padding-inline: 1.25rem;
   }
 }
 
-/* 无层级样式覆盖组件库工具类，避免修改自动生成的组件。 */
+/* 无层级主题样式覆盖组件库工具类，保持纸面与运动规则一致。 */
 
 /* 半透明遮罩保留当前页面背景。 */
 [data-slot='dialog-overlay'],
@@ -471,22 +493,94 @@
 }
 
 
-/* 仅裁切内容实现入场，不改变布局或缩放点阵字体，时长为 200ms。 */
-@keyframes receipt-print {
-  from {
-    clip-path: inset(0 0 100% 0);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
-  }
+/* 子路由共享台面与导航，离场页面不参与布局和点击。 */
+.route-stage {
+  position: relative;
+  min-height: calc(100dvh - 5rem - env(safe-area-inset-bottom));
+  overflow-x: clip;
 }
 
-.receipt-print {
-  animation: receipt-print 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+.route-page-enter-active {
+  transition: transform var(--motion-page) var(--ease-out), opacity 180ms ease-out;
+}
+
+.route-page-leave-active {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+  transition: transform 220ms var(--ease-in), opacity 160ms ease-in;
+}
+
+.route-page-enter-from {
+  opacity: 0;
+  transform: translate3d(var(--page-offset, 24px), 0, 0);
+}
+
+.route-page-leave-to {
+  opacity: 0;
+  transform: translate3d(calc(var(--page-offset, 24px) * -0.5), 0, 0);
+}
+
+.disclosure-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows var(--motion-page) var(--ease-out), opacity 160ms ease-out;
+}
+
+.disclosure-panel[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.disclosure-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.disclosure-content {
+  padding-block: calc(var(--tooth-h) + 1px);
+}
+
+.nav-action svg {
+  transition: transform var(--motion-quick) var(--ease-out);
+}
+
+.nav-action:active svg {
+  transform: scale(0.86);
+}
+
+@keyframes sheet-rise {
+  from { transform: translate3d(0, calc(100% + var(--tooth-h)), 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes sheet-dismiss {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, calc(100% + var(--tooth-h)), 0); }
+}
+
+[data-slot='sheet-content'][data-side='bottom'][data-state='open'] {
+  animation: sheet-rise var(--motion-panel) var(--ease-out) both;
+}
+
+[data-slot='sheet-content'][data-side='bottom'][data-state='closed'] {
+  animation: sheet-dismiss 240ms var(--ease-in) both;
+}
+
+[data-slot='sheet-overlay'] {
+  animation-duration: 240ms;
+  animation-timing-function: ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .receipt-print {
-    animation: none;
+  .route-page-enter-from,
+  .route-page-leave-to {
+    opacity: 1;
+    transform: none;
+  }
+
+  .nav-action:active svg {
+    transform: none;
   }
 }
