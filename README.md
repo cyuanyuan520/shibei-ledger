@@ -67,8 +67,6 @@ npm run secrets
 
 `APP_ACCESS_KEY` 只在服务端读取，不会进入前端构建。部署平台的管理员能看到该变量，请使用足够强的随机密钥。
 
-早期版本使用 `APP_ACCESS_KEY_HASH` 保存 scrypt 哈希，该变量仍然兼容；设置了 `APP_ACCESS_KEY` 后即被忽略，升级后可删除。
-
 ### 4. 部署到 Vercel
 
 将代码推送到自己的 GitHub 仓库，在 Vercel 导入项目，并设置以下环境变量：
