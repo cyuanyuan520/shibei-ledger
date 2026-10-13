@@ -57,6 +57,7 @@
     "@vue/test-utils": "^2.5.1",
     "drizzle-kit": "^0.31.11",
     "happy-dom": "^20.14.6",
+    "pngjs": "^7.0.0",
     "subset-font": "^2.9.0",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.9.3",

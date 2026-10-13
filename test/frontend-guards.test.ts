@@ -461,3 +461,43 @@ test('「本月」不能写死在描述所看月份的文案里', () => {
     `这些地方把「本月」写死了，翻到历史月份时会是错的：\n  ${offenders.join('\n  ')}`,
   )
 })
+
+test('承载撕边的元素不能被裁切', () => {
+  /**
+   * 撕边是 .tear 的伪元素，定位在宿主盒子外面（bottom: 100% 与 top: 100%）。
+   * 任何裁切宿主边框盒的属性都会连齿一起裁掉，而撕边消失之后票与票之间
+   * 只剩一条直线，看起来像排版塌了，不像是丢了装饰。
+   *
+   * 这条不是假设：小票入场动画的 clip-path 曾经加在 .receipt 上，
+   * 于是全站的齿都没了。
+   *
+   * 动画要加就加在 .receipt-body 上 —— 纸一直在，打印出来的是它的内容。
+   */
+  const css = readFileSync(path.join(SRC, 'assets/main.css'), 'utf8')
+  const lines = css.split('\n')
+
+  const SKIN = /^\.(receipt|receipt-paper)\b/
+  const CLIPPER = /clip-path|overflow\s*:\s*(hidden|clip)/
+  const offenders: string[] = []
+  let rules = 0
+
+  lines.forEach((line, i) => {
+    if (!SKIN.test(line.trim())) return
+    rules++
+    // 规则可能换行，往下看 6 行
+    const block = lines.slice(i, i + 7).join('\n')
+    for (const decl of block.split(/[{}]/)) {
+      if (CLIPPER.test(decl)) {
+        offenders.push(`${i + 1}:${decl.trim().split('\n')[0].slice(0, 46)}`)
+        break
+      }
+    }
+  })
+
+  assert.ok(rules > 0, '一条 .receipt / .receipt-paper 规则都没扫到，守卫在空转')
+  assert.deepEqual(
+    offenders,
+    [],
+    `这些规则会裁掉撕边的齿：\n  ${offenders.join('\n  ')}`,
+  )
+})

@@ -52,6 +52,11 @@ const tearClass = computed(
  * 延迟封顶在 3 档（最多 90ms）。流水页一个月可能有三十张日票，
  * 按序号一路推迟下去，最后一张要等一秒多才出现 —— 那是入场动画，
  * 不是让人等进度条。
+ *
+ * 动画加在 receipt-body 上，不加在 receipt 上。两条撕边（.tear 的伪
+ * 元素）定位在宿主盒子外面 —— bottom: 100% 与 top: 100% —— 而
+ * clip-path 会把宿主边框盒之外的一切裁掉，包括齿。纸因此一直可见，
+ * 打印出来的是它的内容。
  */
 const el = ref<HTMLElement | null>(null)
 const delay = ref(0)
@@ -65,11 +70,15 @@ onMounted(() => {
 </script>
 
 <template>
-  <section ref="el" class="receipt receipt-print" :style="{ animationDelay: `${delay}ms` }">
+  <section ref="el" class="receipt">
     <!-- 纸。对辅助技术隐藏：它是背景，不承载任何信息。 -->
     <div class="receipt-paper" :class="tearClass" aria-hidden="true"></div>
 
-    <div class="receipt-body" :class="flush ? '' : 'px-5 py-4'">
+    <div
+      class="receipt-body receipt-print"
+      :class="flush ? '' : 'px-5 py-4'"
+      :style="{ animationDelay: `${delay}ms` }"
+    >
       <slot />
     </div>
   </section>
