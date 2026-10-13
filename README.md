@@ -52,11 +52,22 @@ npm run db:setup
 
 ### 3. 配置访问密钥
 
+在 `.env.local` 里直接填写明文访问密钥，至少 16 位；建议用密码管理器生成随机强密码：
+
 ```bash
-npm run secrets -- "你的访问密钥"
+APP_ACCESS_KEY="你的访问密钥"
+SESSION_SECRET="至少 32 位的随机串"
 ```
 
-将输出的 `APP_ACCESS_KEY_HASH` 和 `SESSION_SECRET` 填入 `.env.local`。不传密钥时，命令会生成随机密钥。服务端保存密钥哈希，不保存原始密钥。
+也可以运行下面的命令生成随机值，输出同样直接写入环境变量：
+
+```bash
+npm run secrets
+```
+
+`APP_ACCESS_KEY` 只在服务端读取，不会进入前端构建。部署平台的管理员能看到该变量，请使用足够强的随机密钥。
+
+早期版本使用 `APP_ACCESS_KEY_HASH` 保存 scrypt 哈希，该变量仍然兼容；设置了 `APP_ACCESS_KEY` 后即被忽略，升级后可删除。
 
 ### 4. 部署到 Vercel
 
@@ -65,7 +76,7 @@ npm run secrets -- "你的访问密钥"
 ```text
 DATABASE_URL
 DATABASE_URL_UNPOOLED
-APP_ACCESS_KEY_HASH
+APP_ACCESS_KEY
 SESSION_SECRET
 ```
 
@@ -109,6 +120,7 @@ APP_ACCESS_KEY="你的访问密钥" npm run test:e2e
 | `npm run seed:demo -- --force` | 清空流水、预算与周期规则后重新写入演示数据 |
 | `npm run font` | 根据源码字符生成中文字体子集 |
 | `npm run icons` | 根据 SVG 生成 PWA 图标 |
+| `npm run secrets` | 生成随机的访问密钥与会话签名密钥 |
 
 ## 数据规则
 
@@ -125,11 +137,11 @@ APP_ACCESS_KEY="你的访问密钥" npm run test:e2e
 
 数据库凭据仅在服务端使用，无第三方分析或遥测。字体由应用自行提供。
 
-会话使用 HttpOnly Cookie。退出登录会清除本机登录状态和未加密的本地资源缓存，不删除数据库中的账目。更换 `SESSION_SECRET` 可使所有设备的现有会话失效。
+访问密钥保存在服务端环境变量里，只在服务端校验，不出现在前端代码和响应中。会话使用 HttpOnly Cookie。退出登录会清除本机登录状态和未加密的本地资源缓存，不删除数据库中的账目。更换 `SESSION_SECRET` 可使所有设备的现有会话失效。
 
 ## 显示限制
 
-移动设备模拟器可能显示撕边阴影横线，请以真机显示为准。iOS 主屏应用的顶部状态栏由系统显示，不保证内容覆盖该区域。
+移动设备模拟器可能显示撕边阴影横线，请以真机显示为准。iOS 主屏应用使用透明状态栏，内容延伸到屏幕边缘，顶部文字与按钮避开安全区。
 
 ## 技术与许可
 
