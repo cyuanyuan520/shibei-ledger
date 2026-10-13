@@ -1,30 +1,5 @@
 <script setup lang="ts">
-/**
- * 流水 —— 一天一张小票，从上往下贴。
- *
- * ── 台面与票面的分工
- *
- * 台面（灰底）上只放能改变状态的东西：月份翻页。
- * 票面上只放记录：这一卷票覆盖哪段时间、共几笔，以及每一天的明细。
- *
- * 这个分界解决了两件曾经同时出问题的事：
- *
- *   1. 月份说了两遍。 原先台面上有一个 1.75rem 的大「十月」，
- *      旁边紧挨着一个也写着「十月」的切换器。现在月份只在卷头条上印一次，
- *      切换器只剩箭头 —— 控件不重复内容。
- *
- *   2. 合计与概览页重复，而且不是小票的样子。 原来台面上摊着
- *      支出/收入/结余三栏数字，与概览页的月结小票完全重叠，
- *      还长成一个网页小组件的样子，夹在一叠纸中间很割裂。
- *      现在换成卷头条：只回答「这一卷是什么」——哪个月、共几笔。
- *      一个金额都不出现，所以不可能和概览重复。
- *
- * ── 关于截断
- *
- * 列表有上限，某个月记满 600 笔时只会显示 500 笔。这件事必须说出来，
- * 否则用户会以为这个月只有 500 笔。提示就印在卷头条上 ——
- * 它本来就是「这一卷是什么」的说明。
- */
+/** 按日分组的月度流水。列表未加载完整时须注明统计范围。 */
 import { computed, ref, watch } from 'vue'
 import DayReceipt from '@/components/DayReceipt.vue'
 import { ChevronDown } from '@lucide/vue'
@@ -59,11 +34,7 @@ const page = useResource(
     ])
     return { month: requested, list, summary }
   },
-  /*
-   * 缓存键。含月份与 limit —— limit 也是参数：
-   * 「加载更多」之后 limit 变了，响应内容跟着变，
-   * 键里不含它就会拿「前 50 笔」冒充「前 200 笔」。
-   */
+  // 缓存键包含月份与加载条数。
   () => `ledger:${month.value}:${limit.value}`,
 )
 
@@ -77,15 +48,7 @@ const atLimit = computed(() => current.value !== null && current.value.list.limi
 /** 卷头条上的期间：2026 年 10 月 */
 const periodLabel = computed(() => monthPeriodLabel(month.value))
 
-/**
- * 卷头条上的说明。没有金额 —— 金额归概览页。
- *
- * 用「有几天」而不是「几笔」作为主信息。
- *
- * 这是流水页独有的一个量：概览知道本月花了多少，统计知道钱花在哪几天，
- * 而只有流水页能回答「这个月我漏记了哪几天」—— 而那是记账的人真正在意的事。
- * 「28 笔 / 12 天」和「28 笔 / 28 天」是完全不同的两个账本。
- */
+/** 月份摘要显示记账天数与总笔数，不重复收支金额。 */
 const rollMeta = computed(() => {
   const list = current.value?.list
   if (!list) return null
@@ -100,26 +63,7 @@ const rollMeta = computed(() => {
 /** 截断时细条与天数只覆盖已加载的部分，得说出来 */
 const truncated = computed(() => current.value?.list.hasMore === true)
 
-/** 当月的日历格与铺平。算法在 src/lib/coverage.ts —— 抽出去是为了能被测试钉住。 */
-
-/**
- * 记账覆盖：当月每一天一格。
- *
- * 它与统计页的「每日分布」不是同一件事，而这正是它值得存在的理由：
- * 那个是柱状图（高度 = 金额，回答「钱在哪天花掉的」），
- * 这个是二值格（有或没有，回答「哪几天我忘了记」）。
- * 信息不重叠，形状也一眼分得开。
- *
- * ── 为什么默认是细条、点开才变日历
- *
- * 细条给出了「这个月的形状」—— 有没有断、断得早还是断得晚，
- * 一眼就能看出来，代价是十几个像素高。而它的代价是读不出具体是哪天：
- * 缺口在第 7 格还是第 8 格，眼睛数不过来。
- *
- * 所以两者并存：细条是概览（常驻、不占地方），日历是细节（点开、能定位）。
- * 不做成「默认就展开」是因为日记账本来就高的月份，再多一块日历会把
- * 真正的内容推到屏幕外 —— 而这里的第一职责是看流水。
- */
+/** 日历记录当月有账目的日期，与按金额绘制的统计图独立。 */
 const coverage = computed<CoverageDay[]>(() => {
   const list = current.value?.list
   if (!list) return []
@@ -133,38 +77,13 @@ const coverage = computed<CoverageDay[]>(() => {
 /** 日历表头。周一排第一，与上面的 leading 算法配套。 */
 const WEEKDAY_HEAD = ['一', '二', '三', '四', '五', '六', '日']
 
-/**
- * 铺平成 7 列的格子数组：第 1 天之前的位置用 null 占位。
- *
- * 不靠 CSS 的 grid-column span 去偏移首行 —— 用 v-for 插一个跨列的元素会让
- * 「每格都是一个按钮」这件事变得不整齐，而下一行的第 1 格又要重新对齐。
- * 在数据里补 null 是一次性的，模板里只管渲染。
- */
+/** 日历补齐空单元格，按七列排列。 */
 const calendarCells = computed<Array<CoverageDay | null>>(() => flattenToWeeks(coverage.value))
 
-/**
- * 连续记录的天数。
- *
- * 「打卡」这个心智的核心不是「这个月记了几笔」，而是有没有断。
- * 所以给两个数：
- *   · 最长连续 —— 这个月最好的状态，用来回顾
- *   · 当前连续 —— 从最近一天往回数的连击，数到断为止
- *
- * 都只在当月之内统计。跨月的连续需要向前多读一个月的数据，
- * 而那个成本换来的信息（「我从上月 28 号开始连着记了 15 天」）
- * 在月初那几天才有意义 —— 不值得为它让每次打开流水页都多读一个月。
- * 界面上写的是「本月最长连续」，说清楚它的边界在哪。
- */
-// 连续天数的算法在 src/lib/streak.ts —— 抽出去是为了能被测试钉住。
+/** 连续记账仅统计当月，列表不完整时须标明范围。 */
 const streaks = computed(() => computeStreaks(coverage.value))
 
-/**
- * 日历展开状态。
- *
- * 存进 localStorage：这是「我更喜欢哪种看法」的偏好，
- * 而不是某个页面的一次性状态。每次进来都要重新点开一次，
- * 用户就会干脆不用它。
- */
+/** 在本地保存日历展开偏好。 */
 const calendarOpen = ref(readCalendarPreference())
 
 function readCalendarPreference(): boolean {
@@ -194,11 +113,7 @@ function reload(): void {
   void page.load()
 }
 
-/**
- * 换月份时把窗口重置回默认大小。
- * 否则在三月点过两次「显示更多」之后，四月会一上来就带着一个 1500 的 limit ——
- * 用户没在任何地方要求过这件事，而多出来的几百条会变成一次更慢的请求。
- */
+/** 切换月份时恢复默认加载条数。 */
 watch(
   month,
   () => {
@@ -210,10 +125,7 @@ watch(
 
 watch(() => ledger.revision, reload)
 
-/**
- 「显示更多」必须显式重新载入。只改 limit 这个 ref 不会发请求：
- 它只在 fetcher 的闭包里被读，而 fetcher 只在 load() 里被调用。
- */
+/** 更改条数后须显式重新加载，fetcher 不自动监听参数。 */
 function showMore(): void {
   limit.value = Math.min(limit.value + PAGE_SIZE, MAX_LIMIT)
   reload()
@@ -251,30 +163,16 @@ function showMore(): void {
           </div>
         </div>
       </ReceiptPaper>
-      <span class="sr-only">正在打印流水</span>
+      <span class="sr-only">正在加载流水</span>
     </template>
 
     <!-- 失败：给出重试，而不是留一块空白，也不说「还没有账」这种假话 -->
     <ReceiptPaper v-else-if="page.error.value">
       <p class="alert text-[0.875rem] leading-relaxed">{{ page.error.value }}</p>
-      <Button variant="outline" size="sm" class="mt-3" @click="reload">重新载入</Button>
+      <Button variant="outline" size="sm" class="mt-3" @click="reload">重试</Button>
     </ReceiptPaper>
 
     <template v-else-if="current">
-      <!-- ══ 台面：这一叠是什么
-           它不是一张小票。
-
-           用户的原话是「顶部摘要和下面的普通小票太像同级卡片，导致页面缺乏层次感」——
-           而那个问题的根源是：两者都是白纸、同宽、同样的内边距、同样的投影，
-           所以眼睛读到的是「两张一样的卡片」。
-
-           修法不是把头部做得更重（那是把两个同级卡片变成一大一小两张卡片），
-           而是把它从「纸」里拿出来：小票是记录，而这一段是页面外壳 ——
-           它告诉你这叠纸是什么。放在台面上，于是台面 = 外壳、纸 = 内容，
-           这套设计本来就有的二分在这里正好用得上。
-
-           顺带解决了「背景太重」：把内容从纸上挪到台面上，
-           纸的块数少了一张，页面反而更轻。 -->
       <section class="mb-6 px-2">
         <div class="flex items-baseline justify-between gap-3">
           <p class="num text-[1.0625rem] leading-none font-medium text-ink">{{ periodLabel }}</p>
@@ -283,20 +181,14 @@ function showMore(): void {
 
         <template v-if="current.list.totalCount === 0">
           <p class="pt-4 text-[0.875rem] leading-relaxed text-ink-soft">
-            这个月还没有记过一笔
+            暂无账目
           </p>
           <p class="pt-1.5 text-[0.75rem] leading-relaxed text-ink-faint">
-            点下方中间的「记一笔」，第一笔就会出现在这里
+            点击「记一笔」开始记账
           </p>
         </template>
 
         <template v-else>
-          <!--
-            记账覆盖条：当月每一天一道细墨，有记录的是实心。
-            它本身不是控件，箭头才是。
-            今天不单独加圈：细条的全部价值在于齐整，加一个异形元素会让眼睛先去看它。
-            今天是几号在日历里本来就看得见。
-          -->
           <div class="flex items-end gap-[3px] pt-3.5" aria-hidden="true">
             <div
               v-for="day in coverage"
@@ -309,10 +201,6 @@ function showMore(): void {
           <div class="flex items-center justify-between pt-0.5">
             <span class="machine">1 日</span>
 
-              <!-- 收起状态下箭头在这行里。展开后它跟着纸走到下面 ——
-                   控件的动作方向必须和内容展开的方向一致，
-                   否则点了之后消失的东西在箭头的另一侧。
-                   它多出来的高度用负边距吃掉了，见下面那张纸的末尾。 -->
               <button
                 v-if="!calendarOpen"
                 type="button"
@@ -326,59 +214,17 @@ function showMore(): void {
             <span class="machine">{{ coverage.length }} 日</span>
           </div>
 
-          <!--
-            截断时说清楚。
-
-            limit 按日期倒序截断，所以细条与「N 天有记录」都只覆盖已加载的那一段，
-            而窗口外的日子会被画成「没记」。
-
-            这是个很坏的谎：一个月超过 1000 笔才会遇到，所以几乎没人能碰到；
-            而碰到的人正好是把账记得最勤的那个 —— 他看到「2 天有记录」
-            会以为自己漏了 29 天。
-          -->
+          <!-- 未加载的日期不能视为未记账，须说明统计范围。 -->
           <p v-if="truncated" class="machine pt-1.5 leading-relaxed text-ink-soft">
-            未全部显示 · 细条与天数只反映已加载的部分
+            未加载全部记录，日历与天数仅统计已加载部分
           </p>
         </template>
       </section>
 
-      <!--
-        记账索引：展开后是一张独立的小票。
-
-        它上一版挂在台面的 <section> 里，和记账覆盖条挤在一起，
-          于是读起来是「一段说明文字 + 一堆控件」——
-          而它其实是一份索引：一张能单独拿在手里的纸。
-
-          搬到纸上之后，每一处细节都回到票的语言：
-          · 顶部一条实线，是票头与票身的断口（和日票同一个规矩）
-          · 左边是迷你月历，18×18 的格子、4px 间距 —— 高密度、低权重
-          · 右边三行「票据字段」：标签在左、数值在右、中间一条点线牵过去
-            （点线是发票与菜单的写法，它让两端成为一个字段而不是两个词）
-          · 数值 17px 而标签 12px —— 「突出数字」靠的是字号差，不是加粗
-
-        格子仍可点，而这一点确实违反了「纸不可交互」。
-          接受它是因为这个组件本身就是索引 ——
-          索引的天职就是导航，一个不能点开的索引不是索引。
-          其余仍然守着那条线：控件（收起箭头）留在台面上，不进纸。
-      -->
       <ReceiptPaper v-if="calendarOpen" class="mt-6">
         <div class="flex items-baseline justify-between gap-3">
-          <!--
-            12px，不是 18px。
-
-            日票的标题也是 18px，但它主要是数字（Plex Mono），
-            而这里是四个汉字 —— 同样 px 下汉字几乎撑满字面，数字不到一半，
-            所以两者虽然数值相同，读起来却不是一个量级。
-
-            点阵字体只有设计尺寸的整数倍可用：6× 放大下量过，
-            12px 每一笔都是同一格宽、绝对均匀，而 15px 的笔画粗细不齐
-            （2.5 格摊到像素上）。所以比 18 小的只有一个选择。
-
-            同是 12px 时靠字距把它和字段标签分开 ——
-            字距是唯一不会和点阵打架的属性（它只加空隙，不碰笔画）。
-          -->
           <p class="num text-[0.75rem] leading-none font-medium tracking-[0.15em] text-ink">
-            记账索引
+            记账日历
           </p>
           <p class="machine leading-none text-ink-faint">{{ monthShortName(month) }}</p>
         </div>
@@ -387,49 +233,10 @@ function showMore(): void {
           <ReceiptRule variant="solid" />
         </div>
 
-        <!--
-          日历与统计是一块，不是左右两块。
-
-          上一版用「标签 —点线— 数值」，而点线的天职就是把两端撑开 ——
-          于是数值被顶到最右，中间留下一段什么都没说的空白，
-          整个展开区读起来就成了「左边一个日历、右边一张表」两个模块。
-
-          改成真正意义上的两列表格：标签一列、数值一列，两列都按内容宽度。
-          于是整块自然收紧，紧贴在日历右边，间距只剩 gap-3 的 12px。
-          右边的留白留着 —— 它比撑开的空白安静。
-
-          三行 items-center 对齐日历整体，而不是从星期行开始往下数：
-          后者会让统计看起来是日历的附注。
-        -->
         <div class="flex items-center justify-center gap-10 pt-3.5">
-          <!--
-            迷你月历。
-
-            18×18 的格子配 6px 的间距 —— 比上一版（20×20 配 3px）更小更密，
-            而间距反而更大：格与格之间的空隙才是「一排格子」这个形态的来源，
-            贴在一起就成了色块。整块 162px。
-
-            6px 不是随手取的：18 + 6 = 24，而 24 是 WCAG 2.5.8（AA）
-              对触摸目标的要求。格子本身比 24 小，但规则里有一条
-              「间距」例外 —— 只要相邻目标的中心距不小于 24px 就通过。
-              上一版是 4px 间距、中心距 22px，两条都不满足。
-
-              也就是说那个 6px 是规则算出来的，不是目测顺手。
-              而格子太小、真的加到 24×24 的话，整块会从 162px 涨到 192px，
-              把用户想要的紧凑感吃掉。
-
-            今天的标记用 outline：它是纯方形的、不参与布局，
-            而且无论格子是实心还是空心都看得见 ——
-            因为它与格子之间隔着一圈纸色（offset）。
-            写了 var(--ink) 而不是 Tailwind 的简写，是因为
-            outline 在没写 style 时不显形，那种失败是静默的。
-          -->
+          <!-- 18px 日期格配 6px 间距，满足相邻触摸目标中心距 24px 的要求。 -->
           <div class="grid shrink-0 grid-cols-7 gap-1.5">
-            <!--
-              星期表头 12px 是下限，不能更小：点阵字体的设计尺寸是 12px，
-              小于它的字号不是锐不锐的问题，而是字根本没画完。
-              12px 放在 18px 宽的列里刚好，汉字字面约等于字号。
-            -->
+            <!-- 星期字号不低于点阵字体的 12px 设计尺寸。 -->
             <span
               v-for="label in WEEKDAY_HEAD"
               :key="label"
@@ -474,13 +281,13 @@ function showMore(): void {
               }}<span class="ml-0.5 text-[0.75rem] font-normal text-ink-soft">天</span>
             </dd>
 
-            <dt class="text-[0.75rem] leading-none text-ink-soft">当前连续</dt>
+            <dt class="text-[0.75rem] leading-none text-ink-soft">连续记账</dt>
             <dd class="num text-[1.0625rem] leading-none font-medium text-ink">
               {{ streaks.current
               }}<span class="ml-0.5 text-[0.75rem] font-normal text-ink-soft">天</span>
             </dd>
 
-            <dt class="text-[0.75rem] leading-none text-ink-soft">最长连续</dt>
+            <dt class="text-[0.75rem] leading-none text-ink-soft">月内最长</dt>
             <dd class="num text-[1.0625rem] leading-none font-medium text-ink">
               {{ streaks.longest
               }}<span class="ml-0.5 text-[0.75rem] font-normal text-ink-soft">天</span>
@@ -489,19 +296,6 @@ function showMore(): void {
         </div>
       </ReceiptPaper>
 
-      <!--
-        收起箭头留在台面上、不进纸：纸是记录，控件是机器。
-
-        它展开后落到索引纸的下面 —— 控件的动作方向必须和内容展开的方向
-          一致，否则点了之后消失的东西在箭头的另一侧。
-
-        但它不能再多占高度。上一版这里是 mt-5 + 32px + mt-6 = 76px，
-          于是我把箭头搬到上面去省空间 —— 省对了数字，改坏了方向。
-
-          现在：箭头块的上下边距各 4px，而下面那叠日票在展开时不再重复
-          加一次 mt-6。总间距 = 4 + 32 + 4 = 40px，
-          和索引内部那道 40px 的节奏同一个数。
-      -->
       <div v-if="calendarOpen" class="my-1 flex justify-center">
         <button
           type="button"
@@ -514,11 +308,7 @@ function showMore(): void {
         </button>
       </div>
 
-      <!-- 一天一张票。票与票之间的间距必须大于两侧齿高之和（2×5px），
-           否则相邻两张票的齿会叠在一起。
-
-           展开索引时上边距归零：间距由上面那个箭头块提供，
-           两处都加就是两段空白相加。 -->
+      <!-- 相邻账单间距大于两侧撕边高度之和，展开时由收起按钮提供间距。 -->
       <div
         v-if="current.list.totalCount > 0"
         class="space-y-6"
@@ -535,10 +325,10 @@ function showMore(): void {
 
       <div v-if="current.list.hasMore" class="mt-6 px-2">
         <Button v-if="!atLimit" variant="outline" class="w-full" @click="showMore">
-          显示更多（当前上限 {{ current.list.limit }} 笔）
+          加载更多
         </Button>
         <p v-else class="machine leading-relaxed">
-          单月最多 {{ MAX_LIMIT }} 笔，更早的请切到上一个月
+          仅显示最近 {{ MAX_LIMIT }} 笔，完整记录请导出查看
         </p>
       </div>
     </template>
@@ -546,7 +336,7 @@ function showMore(): void {
     <!-- 卷尾：这一卷到这里的记号 -->
     <div v-if="current && current.list.totalCount > 0" class="px-2 pt-6">
       <ReceiptRule variant="perf" />
-      <p class="machine pt-3 text-center">{{ code }} 卷终</p>
+      <p class="machine pt-3 text-center">{{ code }} 本页结束</p>
     </div>
   </div>
 </template>

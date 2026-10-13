@@ -1,15 +1,4 @@
-/**
- * 记账覆盖（日历格）。
- *
- * 这一组测试的每一行都对应一个不会报错的错。
- *
- * 日历是最不会喊疼的组件：日子少一格、整月偏一天、今天标在昨天上 ——
- * 界面照常渲染，每格还都标着正确的日期。用户只会觉得「好像有点不对」，
- * 而不会报 bug。所以这里要钉的是位置，不是数值。
- *
- * Oracle 复查时把 isFuture 恒置为 false、把 leading 恒置为 0，
- * 142 项测试全绿 —— 也就是说这两件事此前完全没有钉子。
- */
+/** 验证日历天数、星期位置、当天与未来日期标记。 */
 import { describe, expect, test } from 'vitest'
 
 import { buildCoverage, flattenToWeeks, leadingBlanks, rollMetaText } from '../../src/lib/coverage'
@@ -90,12 +79,7 @@ describe('buildCoverage', () => {
     expect(today.filled).toBe(false)
   })
 
-  /**
-   * 看历史月份时没有「今天」，也没有「未来」。
-   *
-   * 这一条要是错了，翻回去看 9 月时日历还会把 9 月的后半段画成浅灰
-   * （「还没到」），而它早就过完了 —— 用户会以为那些天他没记。
-   */
+  // 历史月份不应包含今天或未来标记。
   test('已经过完的月份：没有未来，也没有今天', () => {
     const days = buildCoverage('2026-09', [], '2026-10-12')
     expect(days.some((day) => day.isFuture)).toBe(false)
@@ -158,18 +142,7 @@ describe('flattenToWeeks', () => {
   })
 })
 
-/**
- * 卷头条那一句话。
- *
- * 截断时必须改口。
- *
- * 这句话连同下面的覆盖细条，是用来回答「我漏记了哪几天」的。
- * 而 limit 按日期倒序截断，所以窗口外的日子会被画成「没记」。
- *
- * 一个月超过 1000 笔才会遇到，所以几乎没人能碰到；
- * 而碰到的人正好是把账记得最勤的那个 —— 他看到「2 天有记录」
- * 会以为自己漏了 29 天。
- */
+/** 未加载完整时，摘要须明确展示已加载范围。 */
 describe('rollMetaText', () => {
   test('没有流水时不给句子', () => {
     expect(rollMetaText({ dayCount: 0, totalCount: 0, hasMore: false, limit: 1000 })).toBeNull()

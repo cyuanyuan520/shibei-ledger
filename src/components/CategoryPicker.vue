@@ -1,16 +1,5 @@
 <script setup lang="ts">
-/**
- * 分类选择器。分两级：先在一屏里看全所有一级，再进它的子目。
- *
- * 96 个分类不能塞进一个滚动列表。记账时脑子里想的是「餐饮 → 午餐」，
- * 这个顺序用两级网格只要两下，既不滚动也不用打字。
- *
- * 一级都是两个字，四列排下来一行四个、最多四行，一屏装得下。
- * 子目的名字长一些（「公交地铁」四字），所以那一步用三列。
- *
- * 子目没有自己的图标，只用文字。用父级图标会让同一个父下的所有子目
- * 长得一模一样，反而更难找。
- */
+/** 两级分类选择面板，子分类仅显示名称。 */
 import { computed, ref, watch } from 'vue'
 import { ChevronLeft } from '@lucide/vue'
 import {
@@ -104,7 +93,7 @@ const cellClass =
         </button>
       </div>
 
-      <!-- 子目：先把「就记在一级上」放在最前 -->
+      <!-- 子分类列表先提供直接记入一级分类的入口。 -->
       <div v-else class="overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <button
           type="button"
@@ -116,7 +105,7 @@ const cellClass =
           @click="pick(picked.id)"
         >
           <component :is="resolveIcon(picked.icon)" :size="17" :stroke-width="1.6" aria-hidden="true" />
-          <span class="text-[0.8125rem] text-ink-soft">整个「{{ picked.name }}」</span>
+          <span class="text-[0.8125rem] text-ink-soft">直接记入「{{ picked.name }}」</span>
         </button>
 
         <div data-testid="category-children" class="mt-2 grid grid-cols-3 gap-2">

@@ -1,26 +1,5 @@
 <script setup lang="ts">
-/**
- * 周期记账规则的新建 / 修改。
- *
- * ── 这个面板最重要的职责不是填表，是提前说清楚「保存后会发生什么」
- *
- * 周期规则与其它数据不同：它一保存就会倒着补出一批历史账目。
- * 「房租，每月 1 号」这条规则如果开始日期选了半年前，保存的那一刻
- * 账本里会凭空多出六笔房租。用户不会把这件事联系到自己刚才的操作上 ——
- * 他只会看到「账本变多了」。
- *
- * 所以两件事必须做：
- *   1. 开始日期默认是今天，而不是空着或某个月初
- *   2. 只要开始日期在过去，就在按钮上方用一行字说明会补出多少笔
- *
- * ── 「停用」与「删除」是两个动作，不是两个说法
- *
- * 停用：以后不再自动生成，已经生成的账目保留
- * 删除：规则本身也不要了，已经生成的账目仍然保留
- *
- * 两者都会保留历史，因为那些是真实发生过的钱。把它们合成一个「删除」
- * 会让用户以为会连带删掉历史账，从而不敢动 —— 于是规则永远留在那里。
- */
+/** 周期记账编辑面板，开始日期默认今天，保存前提示历史账目补记。 */
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -109,7 +88,7 @@ watch(
       intervalCount.value = 1
       dayOfMonth.value = Number(toDateKey(new Date()).slice(8, 10))
       dayOfWeek.value = 1
-      // 默认今天。默认成月初或留空都会让「一保存就补出一堆账」成为默认行为。
+      // 开始日期默认今天，避免意外生成历史账目。
       startsOn.value = toDateKey(new Date())
       endsOn.value = null
       isActive.value = true
@@ -117,7 +96,7 @@ watch(
   },
 )
 
-// 频率切换时清掉另一边，避免留下一个「每月 15 号 + 周三」这种多余的组合
+// 频率切换时清空无关的日期字段。
 watch(frequency, (value) => {
   if (value !== 'monthly') dayOfMonth.value = 0
   if (value !== 'weekly') dayOfWeek.value = -1
@@ -153,7 +132,7 @@ const scheduleText = computed(() =>
   }),
 )
 
-/** 每年大约发生几次。只用于把「开始日期在过去」换算成「会补出多少笔」。 */
+/** 年发生次数，用于估算历史补记数量。 */
 const perYear = computed(() => {
   const every = Math.max(1, intervalCount.value)
   switch (frequency.value) {
@@ -170,9 +149,7 @@ const perYear = computed(() => {
 
 const warning = computed(() => {
   const today = toDateKey(new Date())
-  // 新建：说「会补出多少笔」。
-  // 编辑：说「把开始日期改早会发生什么」—— 那个问题在编辑时才存在，
-  // 而它不提示的话用户会看到「保存成功」但「已生成 N 笔」没变，以为没生效。
+  // 新建提示补记数量，编辑提示提前开始日期的影响。
   if (isEdit.value && props.rule) {
     return editStartWarning(startsOn.value, props.rule.startsOn, today, perYear.value)
   }
@@ -199,8 +176,7 @@ async function save(): Promise<void> {
     note: note.value,
     frequency: frequency.value,
     intervalCount: intervalCount.value,
-    // 只给当前频率需要的那一个。数据库上有 CHECK 要求「每月必须有几号」，
-    // 多传一个无关的日期不会报错，但会让下一次改频率时留下一个过期的值。
+    // 仅提交当前频率使用的日期字段。
     dayOfMonth: frequency.value === 'monthly' ? dayOfMonth.value : null,
     dayOfWeek: frequency.value === 'weekly' ? dayOfWeek.value : null,
     startsOn: startsOn.value,
@@ -243,7 +219,7 @@ async function remove(): Promise<void> {
     <SheetContent side="bottom" class="max-h-[92dvh] overflow-y-auto">
       <SheetHeader>
         <SheetTitle>{{ isEdit ? '修改周期记账' : '新增周期记账' }}</SheetTitle>
-        <SheetDescription>到日子自动记一笔</SheetDescription>
+        <SheetDescription>打开应用时自动补记到期账目</SheetDescription>
       </SheetHeader>
 
       <div class="space-y-5 px-4 pt-2 pb-6">
@@ -294,7 +270,7 @@ async function remove(): Promise<void> {
             class="flex w-full items-center justify-between gap-3 py-3 text-left"
             @click="accountPickerOpen = true"
           >
-            <span class="receipt-label">{{ isTransfer ? '从' : '账户' }}</span>
+            <span class="receipt-label">{{ isTransfer ? '转出账户' : '账户' }}</span>
             <span class="text-[0.9375rem]" :class="accountName ? 'text-ink' : 'text-ink-faint'">
               {{ accountName ?? '选择账户' }}
             </span>
@@ -306,7 +282,7 @@ async function remove(): Promise<void> {
             class="flex w-full items-center justify-between gap-3 py-3 text-left"
             @click="transferPickerOpen = true"
           >
-            <span class="receipt-label">到</span>
+            <span class="receipt-label">转入账户</span>
             <span class="text-[0.9375rem]" :class="toAccountName ? 'text-ink' : 'text-ink-faint'">
               {{ toAccountName ?? '选择账户' }}
             </span>
@@ -357,7 +333,7 @@ async function remove(): Promise<void> {
 
           <!-- 每月几号 -->
           <div v-if="frequency === 'monthly'" class="mt-3">
-            <span class="receipt-label">每月的第几天</span>
+            <span class="receipt-label">每月几号</span>
             <div class="mt-2 flex flex-wrap gap-1.5">
               <button
                 v-for="day in 31"
@@ -375,8 +351,7 @@ async function remove(): Promise<void> {
               </button>
             </div>
             <p class="machine mt-2 leading-relaxed">
-              当月没有这一天时取当月最后一天<br />
-              31 号在 2 月会落在 28 / 29 号，3 月回到 31 号
+              当月无此日期时按月末记账，下月仍按原日期
             </p>
           </div>
 
@@ -405,14 +380,14 @@ async function remove(): Promise<void> {
         <!-- 起止-->
         <div class="divide-y divide-rule-soft border-y border-rule-soft">
           <div class="flex items-center justify-between gap-3 py-3">
-            <span class="receipt-label">开始</span>
+            <span class="receipt-label">开始日期</span>
             <DateField v-model="startsOn" />
           </div>
 
           <div class="flex items-center justify-between gap-3 py-3">
-            <span class="receipt-label">结束</span>
+            <span class="receipt-label">结束日期</span>
             <div class="flex items-center gap-3">
-              <span v-if="endsOn === null" class="text-[0.875rem] text-ink-soft">一直重复</span>
+              <span v-if="endsOn === null" class="text-[0.875rem] text-ink-soft">无结束日期</span>
               <DateField v-else v-model="endsOn" />
               <button
                 type="button"
@@ -430,14 +405,13 @@ async function remove(): Promise<void> {
           </div>
         </div>
 
-        <!-- 会补出多少历史账 —— 必须在按钮之前说 -->
+        <!-- 保存前提示历史补记影响。 -->
         <p v-if="warning" class="alert text-[0.8125rem]">{{ warning }}</p>
         <p v-else-if="!isEdit" class="machine leading-relaxed">
-          开始日期是今天，保存时不会补出历史账目
+          从开始日期起自动记账
         </p>
         <p v-else class="machine leading-relaxed">
-          改早「开始」会重新补出那段历史<br />
-          改晚不会删掉已经生成的账
+          提前开始日期会补记历史，已删除的周期账目可能重新生成；推迟不会删除已有账目
         </p>
 
         <div class="flex gap-2 pt-1">
@@ -456,12 +430,10 @@ async function remove(): Promise<void> {
         </div>
 
         <p v-if="isEdit" class="machine leading-relaxed">
-          删除规则不会删掉已经生成的账目 ——<br />
-          那些是真实发生过的钱。只是以后不再自动记了。
+          删除规则后停止自动记账，已生成账目保留
         </p>
         <p v-else class="machine leading-relaxed">
-          规则只是一个模板，账目在打开应用时补出来<br />
-          补生成是幂等的，不会重复
+          打开应用时补记到期账目，不重复生成
         </p>
       </div>
     </SheetContent>

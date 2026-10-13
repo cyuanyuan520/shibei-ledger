@@ -1,23 +1,5 @@
 <script setup lang="ts">
-/**
- * 日期选择。
- *
- * ── 这里曾经有一个日历图标，它造成了一个真实的版面错误
- *
- * 触发按钮是 flex items-center，第一个子项是那个 SVG。
- * 而一个 flex 容器的基线取自第一个参与基线对齐的子项 ——
- * 对 SVG 来说那是它的底边。于是当这个按钮被放进一个 items-baseline
- * 的父行里（「账户 现金 | 日期 今天」那一行），它整体被顶偏了，
- * 「日期」两个字和左边的「账户」不在同一条水平线上。
- *
- * 修法不是在 CSS 里给图标打补丁，而是把图标去掉：
- * 小票上没有图标。那是收据打印机做不到的事，不是一种风格选择。
- * 去掉之后这一行是两段纯文本，基线天然对齐，
- * 而版面少了一个需要单独伺候的元素。
- *
- * 三个快捷按钮（今天/昨天/前天）承担绝大多数情况：记账时十次有九次
- * 就是这几天，为它展开一个日历是浪费。日历留给「其它日期」。
- */
+/** 日期选择器，提供近期快捷日期与单日历选择。 */
 import { computed, ref } from 'vue'
 import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -51,8 +33,7 @@ function choose(key: string): void {
 }
 
 function onCalendarUpdate(value: unknown): void {
-  // reka-ui 的 v-model 类型是 DateValue | DateRange | undefined，
-  // 这里只接受单日。给数组或空值时安静忽略，不去猜用户想要什么。
+  // 日历仅接受单日，忽略范围与空值。
   if (value === undefined || value === null || Array.isArray(value)) return
   const key = calendarToDateKey(value as Parameters<typeof calendarToDateKey>[0])
   if (key !== '') choose(key)
@@ -62,7 +43,6 @@ function onCalendarUpdate(value: unknown): void {
 <template>
   <Popover v-model:open="open">
     <PopoverTrigger as-child>
-      <!-- 纯文本触发器：没有任何需要在基线里单独伺候的子元素 -->
       <button type="button" class="min-w-0 text-left text-[0.9375rem] text-ink">
         <span class="block truncate">{{ label }}</span>
       </button>

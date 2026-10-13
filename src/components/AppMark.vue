@@ -1,9 +1,5 @@
 <script setup lang="ts">
-/**
- * 贝 —— 应用标记。
- * 既是贝壳，也是古代贝币；账、财、货、购 皆从「贝」。
- * 线条语言与账簿一致：直角、等宽笔画、没有圆角。
- */
+/** 贝壳形应用标记。 */
 withDefaults(defineProps<{ size?: number }>(), { size: 32 })
 </script>
 

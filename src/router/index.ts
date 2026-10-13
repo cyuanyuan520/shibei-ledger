@@ -49,11 +49,7 @@ export const router = createRouter({
   },
 })
 
-/**
- * 唯一的门禁。
- * 首次进入时先问一次会话状态（Cookie 是否还有效），
- * 有效就直接进账簿 —— 这就是用户要的「之后记住访问状态，无需反复输入」。
- */
+/** 路由放行前检查会话，未登录时转到访问密钥页。 */
 router.beforeEach(async (to) => {
   const session = useSessionStore()
 
@@ -71,9 +67,7 @@ router.beforeEach(async (to) => {
     return { name: 'unlock', query: to.fullPath === '/' ? {} : { next: to.fullPath } }
   }
 
-  // 会话确认有效、即将放行到数据页之前 —— 这是「第一份数据被读取之前」
-  // 唯一可靠的时机。周期补生成必须在这里完成，否则页面会先显示
-  // 一批不含新账的数字，再自己跳一下。
+  // 页面读取数据前完成周期补记，避免首次展示遗漏新账目。
   await ensureRecurringCaughtUp()
 
   return true

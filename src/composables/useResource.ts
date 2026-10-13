@@ -1,10 +1,4 @@
-/**
- * 异步资源。
- *
- * 三件必须处理的事：加载中（Neon 冷启动可超过三秒）、失败要能重试、
- * 以及竞态 —— 快速连点月份切换时先发的请求可能后到，
- * 没有守卫就会出现「三月」的抬头配「四月」的数字。
- */
+/** 异步资源状态与缓存管理，仅允许最新请求更新结果。 */
 import { computed, ref, shallowRef, type ComputedRef, type Ref } from 'vue'
 import { ApiError } from '@/lib/api'
 import { readCache, writeCache } from '@/lib/resource-cache'
@@ -15,37 +9,19 @@ export interface Resource<T> {
   loading: Ref<boolean>
   /** 首次加载尚未完成（用于区分「初次骨架」与「切页时的旧数据」） */
   initial: Ref<boolean>
-  /**
-   * 当前显示的是缓存里的旧数据，新请求还在路上。
-   * 请求一到就把数据换掉、它归 false；请求失败则显示错误。
-   */
+  /** 当前数据来自缓存，等待请求更新。 */
   stale: Ref<boolean>
   load: () => Promise<void>
 }
 
-/**
- * 一个资源的缓存键。
- *
- * 用函数是因为键依赖于月份，而月份是会变的 —— fetcher 是调用时才读
- * month.value，一个静态字符串只能描述「一开始那个月」。
- *
- * 键里必须含所有会改变响应内容的参数（月份、limit、窗口长度）。
- * 少一个不报错，只会拿另一份数据冒充这一份。
- */
+/** 动态缓存键须包含所有影响响应的参数，如月份、条数与时间范围。 */
 export type CacheKey = string | (() => string)
 
-/**
- * 当前有多少个资源正显示着「来自缓存、还没被服务器确认」的数据。
- * 用 Set 而不是计数器：同一个实例反复置位不会重复计数。
- */
+/** 用集合统计缓存待更新的资源，避免重复计数。 */
 const staleIds = ref<ReadonlySet<symbol>>(new Set())
 export const staleCount: ComputedRef<number> = computed(() => staleIds.value.size)
 
-/**
- * @param fetcher  发请求
- * @param cacheKey 给了就用「先给旧的，同时去要新的」—— 见 lib/resource-cache.ts。
- *                 不给则行为与不带缓存时一致。
- */
+/** 提供缓存键时先展示缓存，再请求最新数据。 */
 export function useResource<T>(fetcher: () => Promise<T>, cacheKey?: CacheKey): Resource<T> {
   const data = shallowRef<T | null>(null)
   const error = ref<string | null>(null)
@@ -56,8 +32,7 @@ export function useResource<T>(fetcher: () => Promise<T>, cacheKey?: CacheKey): 
   // 每次请求递增。只有最后一次发出的请求有权写入结果。
   let sequence = 0
 
-  // 手里这份数据对应哪个键。只在键变了（或还没有数据）时才允许缓存接管，
-  // 否则手动刷新会把已经拿到的新数据用旧的盖回去。
+  // 仅在键变化或无数据时读取缓存，避免刷新时覆盖新数据。
   let dataKey: string | null = null
 
   // 这个实例在全局集合里的身份
@@ -83,14 +58,7 @@ export function useResource<T>(fetcher: () => Promise<T>, cacheKey?: CacheKey): 
     }
   }
 
-  /*
-   * 同步读一次缓存，把首帧直接填上。
-   *
-   * 必须是同步的：只要 await 一次就会先渲染一帧空骨架。
-   * localStorage 是同步 API，它平时被抱怨的「阻塞主线程」在这里恰好是优点。
-   *
-   * initial 同时置 false：缓存里有内容，就不该再画骨架。
-   */
+  /* 同步读取缓存填充首帧，有数据时不再显示初始骨架。 */
   const fillFromCache = (): void => {
     const key = resolveKey()
     if (key === null || key === dataKey) return
@@ -124,23 +92,9 @@ export function useResource<T>(fetcher: () => Promise<T>, cacheKey?: CacheKey): 
     } catch (err) {
       if (current !== sequence) return
       error.value = err instanceof ApiError ? err.message : '数据加载失败，请稍后重试。'
-      /*
-       * 失败时不退回缓存继续显示：缓存里是上一次的数字，
-       * 而用户读到的会是「现在的」。
-       */
+      // 请求失败时不继续展示旧缓存。
       setStale(false)
-      /*
-       * 失败时不把 initial 置 false。它的语义是「还没有任何数据」，
-       * 而不是「请求已经结束」。
-       *
-       * 于是视图里有一条硬要求：错误分支必须排在使用 initial 的分支之前。
-       *
-       *   v-if="error"          ← 必须最先
-       *   v-else-if="initial"
-       *   v-else
-       *
-       * 写反了界面永远轮不到错误分支，用户看到的是无限旋转的「正在读取…」。
-       */
+      // 无数据时保留 initial；视图必须优先显示错误分支。
     } finally {
       if (current === sequence) loading.value = false
     }

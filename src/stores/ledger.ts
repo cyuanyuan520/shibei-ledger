@@ -1,13 +1,4 @@
-/**
- * 账簿的静态数据：账户与分类。
- *
- * 这两份数据几乎每个页面都要用（记一笔要选分类和账户，流水要显示分类名，
- * 概览要显示账户余额），而且极少变化。所以放在 store 里只取一次，
- * 由改动了它们的地方主动刷新 —— 而不是每个页面各拉一遍。
- *
- * 会话失效时不保留陈旧数据：用户换了访问密钥之后看到上一个会话的账户列表，
- * 是最容易让人以为「数据串了」的情形。
- */
+/** 共享账户与分类数据，写入后刷新，会话失效时清空。 */
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { ApiError } from '@/lib/api'
@@ -24,14 +15,7 @@ export const useLedgerStore = defineStore('ledger', () => {
   const error = ref<string | null>(null)
   let loaded = false
 
-  /**
-   * 写操作修订号。
-   *
-   * 记一笔、改账户之后，已经挂在屏幕上的概览与流水必须重新拉数据。
-   * 用事件总线或让各个视图自己刷新都容易漏掉一处（而「漏掉一处」的表现是
-   * 用户记完一笔却发现列表没变，然后反复点击重试）。
-   * 统一成「写操作之后 touch()，视图 watch 它」——只有一条路径，不会漏。
-   */
+  /** 写入后调用 touch，视图监听修订号刷新数据。 */
   const revision = ref(0)
 
   function touch(): void {
@@ -54,28 +38,7 @@ export const useLedgerStore = defineStore('ledger', () => {
   /** 未归档账户，按 sortOrder 排。归档的不再出现在选择器里。 */
   const activeAccounts = computed(() => accounts.value.filter((account) => !account.archived))
 
-  /**
-   * 保证数据已加载。并发调用会合并。
-   *
-   * generation 是必须的，不是防御性编程。
-   *
-   * 只有 inFlight 去重的话有两个真实的坏路径：
-   *
-   *   1. 登录另一个密钥后看到上一本的账户。 登出时 reset() 清空了本地，
-   *      但一个在途的读并没有被打断 —— 它的响应落地时仍然会执行
-   *      accounts.value = ...。那份数据属于上一个会话。
-   *      用户换密钥进来，在冷启动那几秒里看到的是上一本账簿的分类与账户。
-   *
-   *   2. 新建账户后它不出现。 改完之后调 refresh()，而 refresh()
-   *      碰上一个在途的旧读就会直接返回那个写操作之前发出的 promise，
-   *      于是新账户要等到下一次别的请求才冒出来。
-   *
-   * 两者都要求「写操作或登出恰好落在一次在途读的窗口里」，窗口很窄 ——
-   * 但冷启动的 Neon 让这个窄窗口变成 3 秒以上，那就不窄了。
-   *
-   * 每个请求记下发出时的代次，落地时对不上就丢弃：属于旧世代的响应
-   * 没有任何权利写回状态。
-   */
+  /** 合并并发读取，以请求代次丢弃写入或登出前发出的旧响应。 */
   let inFlight: Promise<void> | null = null
   let generation = 0
 
@@ -128,8 +91,7 @@ export const useLedgerStore = defineStore('ledger', () => {
 
   /** 退出登录时必须清空：换个密钥进来就是另一本账簿了 */
   function reset(): void {
-    // 递增代次把在途的读废掉。只清本地状态是不够的 ——
-    // 上一个会话的响应仍会落地并把那份数据写回来。
+    // 递增代次，防止在途响应恢复已清空的数据。
     generation += 1
     inFlight = null
     accounts.value = []

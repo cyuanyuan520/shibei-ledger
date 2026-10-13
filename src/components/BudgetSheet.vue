@@ -1,20 +1,5 @@
 <script setup lang="ts">
-/**
- * 月度预算的新建 / 修改。
- *
- * ── 为什么身份是「月份 + 分类」而不是一条记录的 id
- *
- * 用户做的事只有一件：「给 10 月的餐饮定 1500」。他已经设过一次了，
- * 现在只是想改成 1800。所以这个面板的保存动作在服务端是 upsert ——
- * 面板本身不需要知道这是新建还是修改，界面也不该让用户感觉到那个区别。
- *
- * ── 为什么只能选一级分类
- *
- * 给「午餐」单独定预算、同时又给它的一级分类「餐饮」定了预算，
- * 就会出现两个上限互相包含的关系：用户在午餐上超了、在餐饮上没超，
- * 两个数字都对，而他不知道该看哪一个。
- * 细分留给子分类去承载（它们本来就没有独立预算），上限只在一级设一个。
- */
+/** 月度预算按月份与分类保存，仅支持总预算和一级支出分类。 */
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -68,7 +53,7 @@ watch(
 const amountCents = computed(() => parseYuanToCents(amount.value))
 const canSave = computed(() => amountCents.value !== null && amountCents.value > 0 && !saving.value)
 
-/** 一级支出分类。预算只对支出有意义 —— 给工资定上限是说不通的事。 */
+/** 预算仅允许选择一级支出分类。 */
 const options = computed(() =>
   ledger.tree.expense.map((node) => ({ id: node.id, name: node.name, icon: node.icon })),
 )
@@ -124,7 +109,7 @@ async function remove(): Promise<void> {
       <div class="space-y-5 px-4 pt-2 pb-6">
         <!-- 限额-->
         <div>
-          <label class="receipt-label" for="budget-amount">每月不超过</label>
+          <label class="receipt-label" for="budget-amount">预算金额</label>
           <div class="mt-2 flex items-baseline gap-2 border-b-2 border-ink pb-2">
             <span class="font-mono text-[1.375rem] leading-none text-ink-soft">¥</span>
             <Input
@@ -136,7 +121,7 @@ async function remove(): Promise<void> {
             />
           </div>
           <p v-if="budget" class="machine mt-2 leading-relaxed">
-            已经花掉 {{ formatYuan(budget.spentCents) }}
+            已支出 {{ formatYuan(budget.spentCents) }}
           </p>
         </div>
 
@@ -151,7 +136,7 @@ async function remove(): Promise<void> {
               :class="categoryId === null ? 'text-ink' : 'text-ink-soft'"
               @click="pickCategory(null)"
             >
-              <span class="text-[0.9375rem]">整月总额</span>
+              <span class="text-[0.9375rem]">总预算</span>
               <span v-if="categoryId === null" class="machine">已选</span>
             </button>
 
@@ -178,8 +163,7 @@ async function remove(): Promise<void> {
           </div>
 
           <p class="machine mt-2 leading-relaxed">
-            一级分类的预算把它的子分类也算在内<br />
-            想更细地分，用子分类记账，不另设预算
+            分类预算包含其子分类支出，仅一级分类可设置
           </p>
         </div>
 

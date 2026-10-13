@@ -1,29 +1,9 @@
-/**
- * 资源缓存：先给旧的，同时去要新的。
- *
- * iOS 会在 web app 切到后台时丢弃进程，从后台回来等于一次冷启动，
- * 而冷启动要问一次会话、等一次周期记账补生成，首屏因此要等三秒左右。
- * 系统行为改不了，但那三秒里显示什么由这里决定。
- *
- * 缓存只用来填首次绘制，不替代请求：读到之后紧接着就发请求，
- * 所以最坏情况是先看到一秒前的数，而不是一直看过期的数。
- *
- * 任何缓存故障都当作没有缓存。配额满、JSON 坏了、localStorage 被禁，
- * 都不该让一个记账应用打不开。
- *
- * 登出时必须调用 clearResourceCache：访问口令是长期有效的，
- * 同一台机器上换个人打开浏览器就会先看到上一个人的账目。
- */
+/** 缓存仅用于请求前展示，故障不阻断加载；退出登录时须清空。 */
 
 /** 版本前缀。改了 payload 结构就升它，旧缓存自然失效。 */
 const PREFIX = 'shibei.cache.v1.'
 
-/**
- * 单个条目的大小上限。
- *
- * localStorage 通常只有 5MB，而且它是同步的 —— 写一个几 MB 的值
- * 会阻塞主线程，那正好抵消掉缓存带来的好处。
- */
+/** 限制单条缓存大小，避免同步存储阻塞主线程。 */
 const MAX_ENTRY_BYTES = 192 * 1024
 
 /** 最多留几条。超出时丢最旧的。 */
@@ -56,12 +36,7 @@ function listKeys(store: Storage): string[] {
   return keys
 }
 
-/**
- * 读一条缓存。
- *
- * 坏数据一律当作「没有」，而不是抛错 —— 缓存的形状可能因为一次改版本、
- * 一次手工改动、或者别的代码用了同一个键而变。它不值得让应用挂掉。
- */
+/** 读取缓存，损坏数据按无缓存处理。 */
 export function readCache<T>(key: string): T | null {
   const store = storage()
   if (!store) return null
@@ -102,11 +77,7 @@ export function cachedAt(key: string): number | null {
   }
 }
 
-/**
- * 写一条缓存。
- *
- * 满了就丢最旧的那几条再试一次；还是不行就放弃 —— 写不进去不是错误。
- */
+/** 配额不足时删除旧缓存再重试，失败不阻断应用。 */
 export function writeCache(key: string, value: unknown): void {
   const store = storage()
   if (!store) return
@@ -158,12 +129,7 @@ function trimTo(store: Storage, max: number): void {
   evictOldest(store)
 }
 
-/**
- * 清空全部缓存。登出时必须调用。
- *
- * 访问口令是长期有效的，同一台机器上换个人打开浏览器，
- * 不清缓存就会让他先看到上一个人的账目。
- */
+/** 退出登录时清空所有资源缓存。 */
 export function clearResourceCache(): void {
   const store = storage()
   if (!store) return

@@ -1,9 +1,4 @@
-/**
- * 连续记账天数，只统计当月。
- *
- * 跨月要每次打开都读上一个月的数据，而这是个顺带看一眼的数，不值得为它多打一次接口。
- * 代价是每月开头会少报。
- */
+/** 连续记账天数仅统计当月，不跨月累计。 */
 
 /** 算连续天数需要的每一天的信息 */
 export interface StreakDay {
@@ -26,10 +21,7 @@ export interface Streaks {
   longest: number
 }
 
-/**
- * @param days 当月每一天，按日期升序，且必须是整月连续的。
- *   缺一天就会被当成那天没记，而缺的那天可能恰恰是记了的。
- */
+/** 输入须包含当月全部连续日期，按日期升序排列。 */
 export function computeStreaks(days: readonly StreakDay[]): Streaks {
   let longest = 0
   let run = 0

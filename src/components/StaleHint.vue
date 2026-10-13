@@ -1,17 +1,5 @@
 <script setup lang="ts">
-/**
- * 「正在更新」—— 屏幕上正显示着缓存里的数字，新请求还在路上。
- *
- * 缓存优先的代价是屏幕上的数字可能不是现在的，用户有权知道这一点。
- *
- * stale 是每个 useResource 各自的，但「屏幕上的数字是不是旧的」
- * 是整页的属性，所以在 useResource 里汇总成一个 staleCount，
- * 提示只写这一处。
- *
- * 位置：底部机台条正上方 —— 那里是「机器」的一侧，而这条信息确实是
- * 机器在说话。position: fixed 覆盖上去，出现与消失都不推挤任何东西。
- * 靠左而不是居中：居中会落在「记一笔」那个凸起的按钮头顶上。
- */
+/** 汇总资源的缓存更新状态，固定显示在底部导航上方。 */
 import { computed } from 'vue'
 import { staleCount } from '@/composables/useResource'
 

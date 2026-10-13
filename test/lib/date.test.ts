@@ -1,11 +1,4 @@
-/**
- * 日期。
- *
- * 记账里日期的每一个错误都是「差一天」，而差一天的账在月末、年初、
- * 跨时区部署时才会暴露 —— 那正是最难排查的一类。
- *
- * 这一块此前完全没有测试覆盖。
- */
+/** 日期格式、时区与月末边界测试。 */
 import { describe, expect, test } from 'vitest'
 import {
   dayOfDateKey,
@@ -21,12 +14,7 @@ import {
 
 describe('toDateKey', () => {
   test('按本地时区切日，绝不用 toISOString', () => {
-    // toISOString 按 UTC 切日。在 UTC+8 的机器上，
-    // new Date(2026, 9, 14, 0, 30)（本地凌晨）用 toISOString 会变成 10-13 ——
-    // 用户半夜记的一笔会跑到前一天去。
-    //
-    // 这里用「本地时刻构造的 Date」来验，因为那才是真实来源
-    // （Date.now() / 用户选择）。断言的是组件之间的一致性，不是某个时区。
+    // 以本地日期构造输入，确认格式化不受 UTC 切日影响。
     const localMidnight = new Date(2026, 9, 14, 0, 30, 0)
     expect(toDateKey(localMidnight)).toBe('2026-10-14')
 

@@ -1,21 +1,7 @@
 // @vitest-environment happy-dom
-//
-// 显式声明 DOM 环境。
-//   这个文件原本不需要 DOM —— 它测的是竞态守卫与 loading/initial 状态。
-//   但接上「先给旧的」之后，缓存路径必须真的读一次 localStorage：
-//   而 resource-cache 本身就是个要碰 DOM 的模块，所以这份保证本来就不成立。
-//   写出来之后，命令行传 --environment node 也得到同样的结果。
+// 缓存路径依赖 localStorage，须使用 DOM 环境。
 
-/**
- * 异步资源的竞态守卫。
- *
- * 这个 composable 的唯一职责就是「让先发的请求不能盖掉后发的」，
- * 所以如果它有一条测试值得写，那就是这一条 —— 而它此前没有。
- *
- * 为什么必须有这个守卫：用户连点月份切换时，先发的请求可能后到。
- * 没有守卫的话，界面会显示「三月」的抬头配上「四月」的数字，
- * 而用户完全不知道哪一半是错的。
- */
+/** 验证资源加载状态与请求竞态，旧响应不得覆盖新结果。 */
 import { describe, expect, test } from 'vitest'
 import { useResource, staleCount } from '@/composables/useResource'
 import { writeCache } from '@/lib/resource-cache'
@@ -173,17 +159,7 @@ describe('useResource', () => {
   })
 })
 
-/**
- * 缓存键是函数，不是字符串。
- *
- * 第一版签名写成 cacheKey?: string，接进视图时才发现：三个视图的
- * fetcher 都是调用时才读 month.value，而不是 setup 时定下来。
- * 一个静态字符串只能描述「一开始那个月」—— 切到十月再切回九月，
- * 缓存与手里那份数据就对不上了。
- *
- * 而这种错不会报警：它只是安静地少命中一次，或更糟——
- * 命中一个不相干的月份。所以下面每一条都是拿两个不同的键去碰。
- */
+/** 动态缓存键须随参数切换，且不能混用不同月份的数据。 */
 describe('useResource 的缓存键', () => {
   const clear = () => window.localStorage.clear()
 
@@ -207,14 +183,7 @@ describe('useResource 的缓存键', () => {
     await resource.load()
     expect(calls).toEqual(['2026-09', '2026-10'])
 
-    /*
-     * 切回九月。缓存里应当还留着九月的响应 ——
-     * 这一条就是「键里必须含月份」的证据：若键是静态字符串，
-     * 十月的写入会盖掉九月的，切回来就只剩十月的数字。
-     *
-     * 断言写在 await 之前，因为填缓存那一步是同步的
-     * —— 「先给旧的」的全部意义就在于是同步发生的。
-     */
+    // 缓存填充是同步的，await 前检查切回月份的首帧。
     month.value = '2026-09'
     const pending = resource.load()
     expect(resource.data.value, '切回九月应当立即拿到九月的缓存').toEqual({
@@ -234,15 +203,7 @@ describe('useResource 的缓存键', () => {
     await resource.load()
     expect(resource.data.value).toBe('第 1 次')
 
-    /*
-     * 让缓存里的值与手里的值不同。
-     *
-     * 第一版没做这一步，于是第二次 load 时缓存里恰好也是 1，
-     * 就算真的被盖了，最终断言也看不出来 —— 而反向验证（拿掉 dataKey 守卫）
-     * 确实没有变红，才发现这条测试是空的。
-     *
-     * 模拟的是「另一个标签页写了更旧的数据」或「上一次写入早于本次刷新」。
-     */
+    // 将缓存设为不同旧值，确认刷新不会覆盖已有新数据。
     writeCache('fixed-key', '过期的旧值')
 
     // 不 await：填缓存那一步是同步的，中间态就在这里
@@ -271,12 +232,7 @@ describe('useResource 的缓存键', () => {
   })
 })
 
-/**
- * 全局陈旧计数。
- *
- * 底部那条「正在更新」读它。它必须是全局一个数，
- * 而不是每个视图各画一条 —— 两个资源同时陈旧时会出现两条提示。
- */
+/** 多个资源共用一份待更新计数，提示只显示一处。 */
 describe('staleCount', () => {
   test('有缓存可填时置位、请求回来后归零', async () => {
     window.localStorage.clear()

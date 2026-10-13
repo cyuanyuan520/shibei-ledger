@@ -1,17 +1,5 @@
 <script setup lang="ts">
-/**
- * 分类的新建 / 编辑面板。
- *
- * 两个约束值得说明：
- *
- * 1. 只允许两级。 三级分类在统计上会立刻变复杂（按一级聚合时要递归），
- *    而记账这个场景里两级足够表达「餐饮 › 午餐」这种粒度。
- *    服务端也拒绝三级，这里只是提前把入口收掉。
- *
- * 2. 图标只属于一级。 二级分类在流水行里是顶着父级图标出现的
- *    （「午餐」显示餐具图标），给每个子目各配一个图标既没有位置显示，
- *    也会让 96 个分类变成 96 个需要单独维护的图标。
- */
+/** 分类编辑面板，仅支持两级，图标由一级分类设置。 */
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -66,7 +54,7 @@ watch(
 
 const trimmedName = computed(() => name.value.trim())
 
-/** 同级重名在数据库里会被拒（那是正确的一道防线），这里提前说清楚。 */
+/** 提前检查同级重名，数据库唯一约束提供最终保护。 */
 const siblings = computed(() => {
   if (isEdit.value) {
     const parentId = props.category?.parentId ?? null
@@ -109,15 +97,7 @@ async function save(): Promise<void> {
       })
       toast.success('已添加')
     }
-    // 这里刻意重新拉一次全量，而不是用刚才返回的 DTO 就地打补丁。
-    //
-    // 写入接口确实返回了完整资源（见 api/_lib/queries.ts 的说明），但分类树是
-    // 服务端推导出来的形状（一级 + 子目 + 每级排序）。在客户端重建它等于把
-    // 那套推导逻辑再实现一遍，而两份实现一定会分叉。账户的净资产合计同理。
-    //
-    // 代价是两次额外往返，而收益是本地状态一定与服务器一致。
-    // 这个取舍在首版是对的：自部署的单人账簿里，改一次账户不是高频操作，
-    // 而「本地显示的名字和服务器里的不一样」是很难排查的一类问题。
+    // 保存后重新读取分类树，层级与排序由服务端统一计算。
     await ledger.refresh()
     ledger.touch()
     emit('update:open', false)
@@ -138,7 +118,7 @@ async function toggleArchived(): Promise<void> {
       props.category.archived
         ? '已恢复'
         : props.category.parentId === null
-          ? '已归档（子目一并归档）'
+          ? '已归档（含子分类）'
           : '已归档',
     )
     emit('update:open', false)
@@ -170,7 +150,7 @@ async function remove(): Promise<void> {
       <SheetHeader class="page-x pt-5 pb-3 text-left">
         <SheetTitle class="font-mono text-[1.0625rem] font-semibold text-ink">
           <template v-if="isEdit">编辑分类</template>
-          <template v-else-if="parent">在「{{ parent.name }}」下添加子目</template>
+          <template v-else-if="parent">在「{{ parent.name }}」下添加子分类</template>
           <template v-else>添加一级分类</template>
         </SheetTitle>
         <SheetDescription class="sr-only">
@@ -191,7 +171,7 @@ async function remove(): Promise<void> {
             class="h-11 rounded-sm border-rule-soft bg-transparent text-[0.9375rem] focus-visible:border-ink focus-visible:ring-0"
           />
           <p v-if="duplicate" class="pt-1.5 text-[0.75rem] alert">
-            同一级里已经有叫「{{ trimmedName }}」的分类了。
+            同级已有「{{ trimmedName }}」，请换个名称。
           </p>
         </div>
 
@@ -219,12 +199,12 @@ async function remove(): Promise<void> {
         </div>
 
         <p v-else class="page-x pt-4 text-[0.75rem] leading-relaxed text-ink-faint">
-          子目沿用一级分类的图标，在流水里也是顶着它出现，所以不需要单独选。
+          子分类沿用一级分类的图标。
         </p>
 
         <div v-if="isEdit" class="page-x mt-6 space-y-2">
           <Button variant="outline" class="w-full" @click="toggleArchived">
-            {{ category?.archived ? '恢复这个分类' : '归档这个分类' }}
+            {{ category?.archived ? '恢复分类' : '归档分类' }}
           </Button>
           <Button
             v-if="category && category.parentId !== null"
@@ -233,11 +213,10 @@ async function remove(): Promise<void> {
             :disabled="saving"
             @click="remove"
           >
-            删除这个分类
+            删除分类
           </Button>
           <p class="text-[0.75rem] leading-relaxed text-ink-faint">
-            归档可以随时恢复，只是不再出现在选择器里。删除是不可逆的，
-            且只有当没有任何流水用过它时才允许。
+            归档后不可选用，可恢复。仅未被引用的分类可删除，删除后不可恢复。
           </p>
         </div>
       </div>

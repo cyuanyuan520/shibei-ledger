@@ -1,31 +1,6 @@
-/**
- * 拾贝记账 设计令牌
- *
- * 形制取自购物小票 —— 这本账簿就是交易的凭证，小票是它本来的样子。
- *
- * 三条来自实物的规矩。
- *
- * 纯黑白：热敏纸只有黑与白，所以收入与支出的区别由符号与字重承担，超支只是
- * 一个负数。能竖着读成一列算术，靠的是等宽与右对齐，不是颜色。
- *
- * 等宽承载全部数字与机器信息：收据打印机用的就是等宽字体，等宽让小数点跨行
- * 严格对齐。宋体已从体系里去掉。
- *
- * 锯齿撕边是纸的边，不是画上去的花纹：每张小票上下各有一道撕开的齿边
- * （.tear-t / .tear-b），票与票之间露出台面色。
- *
- * 颜色的两条硬规矩。墨与台面严格中性，R = G = B 逐通道相等，ink / ink-soft /
- * ink-faint / perf / counter 全部满足 —— 热敏打印机只有「烧」和「不烧」，
- * 烧出来的是纯碳，不带色相。纸允许微暖，但偏差不超过 9/255：paper #fcfaf6
- * 偏 6、paper-sunk #f2efea 偏 8、rule #d6d3ce 偏 8、rule-soft #eae7e1 偏 9 ——
- * 真实热敏纸本来就偏米白，而给墨加暖色会变成棕色文字，给纸去掉暖色会让整张票
- * 看起来像网页。test/theme.test.ts 盯着这件事。
- *
- * 对比度按 WCAG AA、在纸 #FCFAF6 与沉底 #F2EFEA 上核算：ink 18.99:1、
- * ink-soft 8.50:1、ink-faint 5.11:1，全部通过正文 4.5:1 门槛。perf 2.20:1、
- * rule 1.43:1、rule-soft 1.18:1 是装饰性的，分割线、虚线齿孔、墨条的浅色轨道
- * 都不承载信息，所以不受 AA 约束；墨条轨道表达的占比在每一行右边都有一份
- * 百分比数字。
+/*
+ * 小票主题：数字等宽右对齐，收入与支出用符号区分。
+ * 墨色与背景灰为中性色，纸面与分隔线允许轻微暖色；正文满足 WCAG AA。
  */
 
 @import 'tailwindcss' source(none);
@@ -34,57 +9,28 @@
 @source '../../index.html';
 @source '../../src';
 
-/* 首版不做深色模式。把 dark: 变体限定为「祖先带 .dark 类」，而我们从不下发该类 ——
-   这样 shadcn 组件里残留的 dark: 工具类不会因为手机开了深色模式而误触发。 */
+/* 深色变体仅由 .dark 类启用，不跟随系统主题。 */
 @custom-variant dark (&:is(.dark *));
 
-/**
- * 小票点阵中文字体。
- *
- * 由 npm run font 从「缝合像素字体」子集化而来（OFL-1.1），
- * 只含汉字与中文标点（3839 个字形，101 KB）。
- *
- * 热敏打印机的机械感来自点阵、无抗锯齿、等宽、笔画无粗细变化，
- * 而屏幕上的中文无衬线四个都不满足，排出来总是太精致。
- *
- * 子集里刻意没有 ASCII：数字与拉丁继续沿字体栈落到 IBM Plex Mono，
- * 金额的等宽对齐是这个设计的核心，而点阵字体的数字明显偏细偏弱。
- *
- * OFL 要求衍生字体不得沿用保留字体名，所以这里叫 Shibei Dot。
- */
+/* 中文使用 OFL-1.1 点阵字体子集，ASCII 字符由等宽字体显示。 */
 @font-face {
   font-family: 'Shibei Dot';
   src: url('./fonts/shibei-dot-12.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
-  /*
-  /*
-    禁止合成加粗。字形就是一格一格的方点，而浏览器合成加粗是把轮廓向四周拓一点，
-    那会把方点糊成圆角。热敏打印机也只有「烧」和「不烧」两种状态。
-    代价是 font-medium 的中文会以 400 呈现，小票上的强调本来就靠字号与字距。
-  */
+  /* 禁止合成加粗，保留点阵字形。 */
   font-synthesis: none;
-  /* swap 而不是 block：先显示系统字体的文案，再换成点阵。
-     对一个记账应用来说，「晚一点变好看」好过「先什么都不显示」。
-     字体入库且被 HTTP 缓存后，后续访问不会再发生替换。 */
+  /* 字体加载前先显示回退字体，避免文字不可见。 */
   font-display: swap;
 }
 
 :root {
   /* 纸与墨 */
-  --counter: #e8e8e8; /* 台面 —— 小票躺在它上面（中性灰，不偏色） */
-  /*
-   * 纸色刻意是偏暖的白，不是 #FFFFFF。
-   *
-   * 纯白压在灰台面上看起来像一块发光的屏幕像素，而不像纸。
-   * 暖白只偏了 1–2%，在白底上几乎看不出色相，但纸感立刻出来了。
-   * 对比度不受影响：与墨 20.1:1，与 ink-faint 5.0:1，仍过 AA。
-   */
+  --counter: #e8e8e8; /* 中性灰背景 */
+  /* 纸面使用暖白色。 */
   --paper: #fcfaf6;
   --paper-sunk: #f2efea; /* 票面上的浅底（分组带、输入底） */
 
-  /* 不用纯 #000：纯黑压在纯白上在小屏上会产生光晕，
-     笔画细的等宽数字尤其明显。20.6:1 已经远超需要的对比度。 */
   --ink: #0a0a0a;
   --ink-soft: #4a4a4a;
   --ink-faint: #6b6b6b;
@@ -93,36 +39,16 @@
   --rule-soft: #eae7e1; /* 更轻的内部线 */
   --perf: #ababab; /* 齿孔虚线的颜色 */
 
-  /* 几何
-     纸张是方的（撕边本身就是它的「圆角」），
-     而控件留一点圆角：纸是记录，控件是机器。两者的区别是有意的。 */
+  /* 纸面直角，控件使用圆角。 */
   --radius-paper: 0px;
   --radius-control: 6px;
   --radius-pill: 999px;
 
-  /*
-   * 撕边一个齿的尺寸。
-   *
-   * 宽高比必须保持 2:1：两枚 SVG 图案的 viewBox 是 14×7，
-   * 它们通过 background-size 缩放到这两个值。比例一致时缩放是均匀的；
-   * 比例一变三角就会被拉变形。数据 URI 里读不到 CSS 变量，
-   * 所以改这里时请顺带看一眼下面 .tear 里的两个 SVG。
-   *
-   * 从 14×7 收到 10×5：原来的齿太大了，看起来像「带锯齿的网页卡片」
-   * 而不像撕开的纸。真实小票的齿很细。
-   */
+  /* 撕边宽高比须保持 2:1，与三角遮罩一致。 */
   --tooth-w: 10px;
   --tooth-h: 5px;
 
-  /* shadcn-vue 语义层
-     组件只认这些名字，于是组件库能和这套黑白体系共存。
-
-     background 必须是纸，不能是台面。shadcn 的 DialogContent /
-     SheetContent / AlertDialogContent / Switch 圆钮都写着 bg-background，
-     它们指的是「组件渲染在上面的那个面」，也就是纸。
-
-     台面是本设计自己的概念（--counter），由 body 单独给，
-     不往组件库的词汇里塞。 */
+  /* 组件库背景映射到纸色，页面背景独立使用 counter。 */
   --background: var(--paper);
   --foreground: var(--ink);
   --card: var(--paper);
@@ -137,8 +63,7 @@
   --muted-foreground: var(--ink-faint);
   --accent: var(--paper-sunk);
   --accent-foreground: var(--ink);
-  /* 危险态也是黑的。小票上没有红字 ——
-     删除的「危险」由字重与下划线承担，见 Button 的 destructive 变体。 */
+  /* 危险操作以粗边框与字重区分，不使用额外颜色。 */
   --destructive: var(--ink);
   --destructive-foreground: var(--paper);
   --border: var(--rule);
@@ -148,9 +73,7 @@
   --radius: var(--radius-control);
 }
 
-/* 原始值定义在 :root，再由 @theme inline 映射成工具类。
-   这样做而不是直接写 @theme —— 因为 Tailwind 会摇掉「没被工具类用到」的
-   主题变量，而上面 :root 里的 var() 引用它看不见，会导致变量凭空消失。 */
+/* 原始变量保留在 :root，通过 @theme inline 映射，避免被 Tailwind 裁剪。 */
 @theme inline {
   --color-counter: var(--counter);
   --color-paper: var(--paper);
@@ -187,19 +110,7 @@
   --radius-lg: var(--radius-control);
   --radius-xl: var(--radius-control);
 
-  /*
-   * 两套字体，分工与真实小票一致：
-   *   汉字走点阵 Shibei Dot，那是热敏打印机的质感。
-   *   数字与拉丁走等宽 IBM Plex Mono：等宽让小数点跨行对齐，
-   *   而「能竖着读成一列算术」是这个设计的全部价值。
-   *
-   * 点阵字体必须排在两个栈的最前面。macOS / iOS 上的 -apple-system 本身就能
-   * 渲染中文（它映射到含 CJK 的系统 UI 字体），把点阵字体排在它后面时中文
-   * 永远不会走到点阵字体，而且不报任何错。
-   *
-   * 排在最前面之所以安全，是因为子集里刻意不含 ASCII：汉字命中点阵，
-   * 数字与拉丁继续往下落到 Plex Mono。
-   */
+  /* 点阵字体置于首位以覆盖系统中文字体，ASCII 回退到等宽字体。 */
   --font-mono:
     'Shibei Dot', 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas,
     'PingFang SC', 'HarmonyOS Sans SC', 'MiSans', 'Noto Sans SC', 'Microsoft YaHei', monospace;
@@ -209,54 +120,25 @@
 }
 
 @layer base {
-  /* Tailwind v4 的 border-color 默认取 currentColor；
-     票面上的线永远是线的颜色，不跟着文字走。 */
+  /* 覆盖 Tailwind 的 currentColor 默认边框色。 */
   *,
   ::before,
   ::after {
     border-color: var(--border);
   }
 
-  /*
-    canvas 取底部导航的颜色，而不是台面色。
-
-    iPhone 底部那 34px（Home Indicator 区）web 内容画不进去，
-    WebKit 在系统层拦下那块区域，用 html/body 的背景色去填。
-    任何 CSS 定位方案都到不了那里，只能让两边的颜色一样，带子就看不见了。
-
-    html 一旦有自己的背景，body 的背景就不再传播到 canvas，
-    于是两者可以分开：canvas 是墨色，body 自己那块仍是台面色。
-
-    顶部状态栏不受影响：真机上它是一条不透明的浅色系统栏，
-    由 theme-color 上色，墨色不会渗上去。
-  */
+  /* 根背景与底部导航同色，使 iOS 底部系统区域颜色一致。 */
   html {
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
     background-color: var(--ink);
-    /*
-      键盘 Tab 把焦点元素滚进视口时只保证它在视口内，
-      而底部机台条是固定的，正好会盖住刚拿到焦点的元素。
-      对鼠标用户不存在，对键盘用户就是点了 Tab 却看不到焦点在哪。
-
-      这个数必须与 AppShell 里 main 的 pb 相同，两处描述的是同一件事。
-    */
+    /* 预留固定导航高度，与 AppShell 底部间距一致，避免遮挡键盘焦点。 */
     scroll-padding-bottom: calc(3.5rem + 1.5rem + env(safe-area-inset-bottom));
   }
 
   body {
     margin: 0;
-    /*
-      台面色不写在这里，只写在 body::before 上。
-
-      按 CSS 的绘制顺序，同一层叠上下文里根元素的背景最先画，
-      然后是负 z-index 的子层（body::before），最后才是普通流内元素
-      自己的背景（body）。所以写在 body 上会整片盖住环境层，
-      而控制台没有任何提示，计算样式也全是对的。
-
-      canvas 由 html 给（墨色，服务于底部那条带），
-      台面与环境层由 body::before 铺满视口。
-    */
+    /* 背景仅由 body::before 绘制，防止不透明背景覆盖负层级纹理。 */
     color: var(--ink);
     font-family: var(--font-sans);
     /* 这是应用而不是网页：禁用橡皮筋回弹，避免整页跟着手指位移 */
@@ -265,68 +147,28 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  /**
-   * 环境层 —— 台面的材质。
-   *
-   * 一张小票平放在一块纯色块上看起来像在看取色器，四边空着的地方
-   * 没有任何东西，眼睛没处放。太安静的感觉不来自内容不够多，
-   * 而来自背景没有被当成一个地方。
-   *
-   * 画两层：
-   *
-   *   细点阵 1px / 9.5%，格距 20px。台面是放纸的地方，在纸的语境里
-   *   那是点格切割垫。点阵给平面一个尺度参照，「一张小票有多宽」
-   *   才成为一个可以被感知的量。看得见，但不读。
-   *
-   *   上方微光。它给平面一个方向，于是小票向下向右的投影与光一致，
-   *   否则那层投影只是一个悬浮的模糊。
-   *
-   * 点阵与台面的对比度约 1.12:1：看着它的时候能看见，读小票时不会吸走视线。
-   * 关键约束不是多淡，而是没有高频细节 —— 均匀的点阵读起来是材质，
-   * 不均匀的纹理会让人去辨认它是什么。
-   *
-   * 纸是不透明的独立图层，环境层在它下面，所以点阵永远不会透过纸面渗上来，
-   * 只在两侧的台面和撕边缝隙里看得见。撕开的齿缝里露出台面的纹路，
-   * 于是「这是一张放在什么东西上面的纸」变成了一件看得见的事。
-   *
-   * 用 position: fixed 的伪元素而不是 body 自己的 background：
-   * 后者会跟着内容一起被拉长，在手机上要多合成许多像素。
-   * 也不用 background-attachment: fixed，它在移动端浏览器上行为不一致。
-   */
+  /* 固定背景图层承载点阵、纹理与光照，不随内容高度拉伸。 */
   body::before {
     content: '';
     position: fixed;
     inset: 0;
-    /* 在小票之下、body 底色之上 */
+    /* 位于页面内容之下 */
     z-index: -1;
     pointer-events: none;
 
     background-color: var(--counter);
     background-image:
-      /* ① 粗网格上的「定位点」：每 5 格一个稍重的点，
-             让平面有两级尺度 —— 这就是层次感的来源 */
+      /* 粗点阵 */
       radial-gradient(circle, rgb(10 10 10 / 11%) 1.4px, transparent 1.9px),
-      /* ② 细点阵：材质本身 */
+      /* 细点阵 */
       radial-gradient(circle, rgb(10 10 10 / 6.8%) 1px, transparent 1.4px),
-      /* ③ 颗粒。
-             140px 的图块 → 200px：图块越小，重复的周期越短，
-             眼睛越容易认出「这是一张图在平铺」。而一旦认出，
-             它就从「材质」变成了「图案」—— 那正是视觉疲劳的来源。
-             不透明度 0.42 → 0.34：原来那个量在有纹理的屏幕上看是脏的。 */
+      /* 颗粒纹理 */
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='0.34'/%3E%3C/svg%3E"),
-      /* ④ 主光：从左上打过来，向右下衰减。
-             偏上偏左而不是居中，因为居中的光看起来像「背景有个光斑」，
-             而偏心的光看起来像「有东西在照着它」。 */
+      /* 左上光照 */
       linear-gradient(152deg, rgb(255 255 255 / 62%) 0%, rgb(255 255 255 / 0%) 46%),
-      /* ⑤ 落射光：围着顶部中央的柔和亮区，给镜头一个「对焦点」 */
+      /* 顶部柔光 */
       radial-gradient(ellipse 120% 70% at 42% -8%, rgb(255 255 255 / 46%) 0%, transparent 58%),
-      /* ⑥ 四周压暗：中心亮、边缘沉 —— 这是「呼吸感」真正的来源。
-             没有它，内容四周的空白是无边界的，眼睛不知道哪里是「外面」。
-
-             暗角从 5.5% 加深到 8%，同时把亮区收窄（54% → 48% 才开始衰减）。
-               上一版偏「均匀的微暗」—— 而均匀的暗不会产生聚焦，只会整体变灰。
-               要产生聚焦，必须让「亮的那一块」有明确的边界：
-               光落在小票所在的那条竖带上，两侧才真正退到后面去。 */
+      /* 边缘压暗 */
       radial-gradient(ellipse 96% 78% at 50% 34%, rgb(10 10 10 / 0%) 40%, rgb(10 10 10 / 4%) 66%, rgb(10 10 10 / 8%) 100%);
     background-size:
       100px 100px,
@@ -337,8 +179,7 @@
       100% 100%;
   }
 
-  /* 键盘可达性：实线焦点环。黑白体系里没有比墨色更醒目的东西，
-     所以用 2px 墨色实线 + 留白，而不是半透明阴影。 */
+  /* 键盘焦点使用实线描边。 */
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
@@ -358,9 +199,7 @@
 }
 
 @layer components {
-  /* 等宽栏
-     所有金额、日期、编号都必须带这个类。一旦有一行不是等宽，
-     整列的数字就对不起，「竖着读成一列算术」这个全部价值随之消失。 */
+  /* 金额、日期与编号使用等宽字形。 */
   .num {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
@@ -368,9 +207,7 @@
     letter-spacing: -0.01em;
   }
 
-  /* 机器信息
-     小票上那些非数字的机器信息：接口名、单号前缀、操作员编号。
-     小字号 + 拉开字距，是热敏打印机的字模观感。 */
+  /* 编号与辅助说明的小字号样式。 */
   .machine {
     font-family: var(--font-mono);
     /* 12px —— 点阵字体的设计尺寸。见 .receipt-label 的说明。 */
@@ -379,10 +216,7 @@
     color: var(--ink-faint);
   }
 
-  /* 票面分区标题
-     字号 12px 不是随手取的：点阵字体只有在设计尺寸的整数倍下才锐利，
-     而这份字体的设计尺寸是 12px。非整数倍时像素会被拉成小数个设备像素，
-     结果是灰蒙蒙的一片，恰好毁掉机械感。 */
+  /* 分区标题使用点阵字体的 12px 设计尺寸。 */
   .receipt-label {
     font-family: var(--font-mono);
     font-size: 0.75rem;
@@ -390,29 +224,7 @@
     color: var(--ink-faint);
   }
 
-  /* ══ 撕边
-     小票上下的锯齿。票与票之间露出台面色。
-
-     关键：齿条上只画纸色的三角，没有底色。
-
-       齿与齿之间必须是真透明，而不能是「画一条台面色带、再把纸色的三角
-       填上去」—— 后者看起来一样，但它的 alpha 轮廓是一个矩形：
-         · drop-shadow 只能沿那个矩形投，齿边得不到影子；
-         · 而那条台面色带本身会投出一圈与纸边错开 5px 的淡影，
-           在屏幕上就是一条凭空出现的横线。
-
-       真透明还顺带消掉了一个限制：不再要求台面是平色 ——
-       缺口里露出的就是台面本身。
-
-     三角用 conic-gradient 而不是内联 SVG 图案：
-       数据 URI 里读不到 CSS 变量，齿色必须手写成硬编码的十六进制。
-       纸色一改（比如从纯白改成暖白）齿色就与纸对不上了，
-       而这种色差很小、很难第一眼看出，却会让整张票看起来脏。
-
-     几何：from 135deg at 50% 0% 是一个从瓦片顶部中心向下张开的 90° 楔形。
-       在距中心 h 处它横向跨 −h..+h，于是底边宽 = 2×高 ——
-       所以瓦片的宽高比必须是 2:1（--tooth-w 是 --tooth-h 的两倍），
-       否则三角要么短一截要么被切掉。 */
+  /* 撕边遮罩仅保留纸色三角，齿间透明，宽高比须为 2:1。 */
 
   /* 上沿：齿朝上，底边贴在纸边上 */
   .tear::before,
@@ -467,10 +279,7 @@
     position: relative;
   }
 
-  /* 齿孔虚线
-     小票上分隔段落的那条点断线（「此处撕开」那种）。
-     用 repeating-linear-gradient 而不是 border-style: dashed ——
-     后者的虚线长度由浏览器决定，各平台不一样，而这条线是版面骨架。 */
+  /* 渐变虚线保证各浏览器的线段长度一致。 */
   .perf {
     height: 1px;
     background-image: repeating-linear-gradient(
@@ -480,20 +289,12 @@
     );
   }
 
-  /* 结算双线
-     小票在上合计之前打的那条双线。这是本设计里唯一从账簿直接继承下来的
-     符号，而它恰好也是小票自己的语言：它表示「下面这一行是合计」。 */
+  /* 双线分隔明细与合计。 */
   .rule-double {
     border-top: 3px double var(--ink);
   }
 
-  /* 出错行
-     黑白体系里没有红色可用。而热敏打印机也只有四种强调手段：
-     加粗、下划线、反白、放大 —— 它打不出颜色。
-
-     所以出错的行用一个实心方点起头（印刷品上标「注意」的传统做法），
-     再加一档字重。不用反白：反白是留给「结余」那种唯一一个最重要的数的，
-     用第二次就不再是重点了。 */
+  /* 错误提示使用方点与字重，不占用结余的反白样式。 */
   .alert {
     font-weight: 500;
     color: var(--ink);
@@ -509,24 +310,7 @@
     vertical-align: 0.0625em;
   }
 
-  /* 票面骨架
-     一张小票由两层组成：
-       .receipt        定位上下文，本身什么都不画
-       .receipt-paper  纸本身（底色 + 撕边 + 投影），绝对定位、无内容
-       .receipt-body   内容层，压在纸之上
-
-     为什么纸必须独立成一层，而不能就是 .receipt 的 background：
-
-       filter 作用于元素及其整个子树。如果把 drop-shadow 加在 .receipt 上，
-       票面上每一个字都会各自投一次影 —— 文字边缘发虚，
-       而子像素级的重影几乎无法归因。影子只应该跟着纸走。
-
-     投影用 filter: drop-shadow 而不是 box-shadow：
-     纸的轮廓是锯齿，而 box-shadow 只按矩形盒子投影，
-     会在齿边上露出一圈方影，恰恰把小票变回「带锯齿的卡片」。
-
-     两层而且很轻 —— 它的职责是让纸「离开台面一点点」，
-     不是把票变成一张带阴影的网页卡片。加厚就不再像纸了。 */
+  /* 纸面与内容分层，drop-shadow 仅沿纸面轮廓投影。 */
   .receipt {
     position: relative;
   }
@@ -537,21 +321,12 @@
     z-index: 0;
     background-color: var(--paper);
     border-radius: var(--radius-paper);
-    /*
-     * 阴影比纯色台面上要深一档：背景一旦有了结构，
-     * 原来够用的阴影会被它的对比度吃掉，小票看起来像贴在台面上而不是放在上面。
-     *
-     * 两层的分工没变：1px 的是接触阴影（纸与台面贴着的那条线），
-     * 8px 的是环境阴影（纸被抬起来多少）。只有接触阴影而没有环境阴影时，
-     * 纸看起来像画上去的墨迹；只有环境阴影而没有接触阴影时，
-     * 纸看起来浮在半空。两个都要，而且小的那个更实、大的那个更虚。
-     */
+    /* 叠加接触阴影与柔和投影。 */
     filter: drop-shadow(0 1px 1px rgb(10 10 10 / 0.11))
       drop-shadow(0 4px 10px rgb(10 10 10 / 0.085));
   }
 
-  /* 内容层要显式压在纸上面：纸是绝对定位的，
-     而同层级里绝对定位元素默认会盖住静态元素。 */
+  /* 内容层须位于绝对定位的纸面之上。 */
   .receipt-body {
     position: relative;
     z-index: 1;
@@ -562,36 +337,16 @@
   }
 }
 
-/*
-   浮层的改造 —— 覆盖 shadcn 的库默认值
+/* 无层级样式覆盖组件库工具类，避免修改自动生成的组件。 */
 
-   这一段刻意写在任何 @layer 之外。
-
-   Tailwind v4 的层序是 theme → base → components → utilities，
-   工具类永远压过 components 层。shadcn 组件把颜色直接写在 class 上
-   （bg-popover、rounded-md、shadow-lg），所以想改它只能：
-     a) 改那 102 个组件文件 —— 但它们是从注册表拉来的，
-        下次 fetch-shadcn.mjs 重跑就被覆盖，改动会无声消失；
-     b) 用 !important —— 能工作，但下一个接手的人没法知道哪些是「故意的」；
-     c) 用无层级 CSS（这里）—— 无层级的普通声明在层叠里优先于所有 @layer。
-   选 (c)。
-   ══════════════════════════════════════════════════════════════════════════ */
-
-/* 遮罩。
-   库默认是 bg-black/80 —— 一块几乎不透明的黑板。
-   小票的语言里，「浮层」是另一张纸压在上面，底下的票据仍应隐约可辨，
-   人才知道自己没有离开当前这一页。所以是墨色淡罩，不是黑板。 */
+/* 半透明遮罩保留当前页面背景。 */
 [data-slot='dialog-overlay'],
 [data-slot='alert-dialog-overlay'],
 [data-slot='sheet-overlay'] {
   background-color: rgb(10 10 10 / 0.28);
 }
 
-/* 浮层就是纸，但这里不加投影，虽然抽屉的上沿是撕边。
-  浮层压在遮罩上，遮罩本身已经把层级说清楚了；更关键的是 filter 作用于
-  元素及其整个子树，给抽屉加 drop-shadow 会让面板里每一个字都各自投一次影，
-  文字发虚。要正确地只给纸投影，得像 .receipt-paper 那样把纸拆成独立一层，
-  而 SheetContent 是注册表拉来的组件，不值得为它改结构。 */
+/* 浮层使用纸色，不添加会影响子元素文字的滤镜投影。 */
 [data-slot='dialog-content'],
 [data-slot='alert-dialog-content'],
 [data-slot='sheet-content'],
@@ -605,14 +360,7 @@
   background-color: var(--paper);
 }
 
-/* 底部抽屉的上沿：一条锯齿撕边，而不是圆角加投影。
-   这是整个设计里最重要的一个「用形制代替装饰」的地方 ——
-   「记一笔」面板看起来就是一张正在从打印机里吐出来的纸。
-
-   图案用 conic-gradient，与 .tear 同一套几何（宽高比 2:1 的理由见那里）。
-   这么做而不是引 .tear-t 类：抽屉是 shadcn 拉来的组件，
-   不改它的文件才能真正保留它；撕边写在 data-slot 覆盖里，
-   与其余浮层调整放在一处。 */
+/* 底部面板使用与纸面一致的撕边遮罩。 */
 [data-slot='sheet-content'][data-side='bottom'] {
   border-top: none;
 }
@@ -635,8 +383,7 @@
   pointer-events: none;
 }
 
-/* 进度条：一条墨色的实条压在浅槽上。
-   不用胶囊形状 —— 小票上没有胶囊。 */
+/* 进度条使用直角条形。 */
 [data-slot='progress'] {
   border-radius: 0;
   background-color: var(--rule-soft);
@@ -656,9 +403,7 @@
   background-color: var(--rule);
 }
 
-/* 分类面板的组标题吸顶。
-   96 个分类滚起来很长，而一旦滚过组标题，用户就不知道自己在哪一组里了。
-   底色必须是票面白（不是台面色）—— 它压着的面就是纸。 */
+/* 分类组标题吸顶，纸色背景遮住下方内容。 */
 [data-slot='command-group'] [data-slot='command-group-heading'] {
   position: sticky;
   top: 0;
@@ -679,10 +424,7 @@
   overscroll-behavior: contain;
 }
 
-/* 标签页
-   库默认是灰底胶囊分段控件。这里是小票上的两个词加一道墨线 ——
-   小票没有分段控件，它只有印刷体。
-   写在无层级处所以对所有 Tabs 生效，这是有意为之：这套体系里标签页只有一种长相。 */
+/* 标签页统一使用文字与下划线样式。 */
 [data-slot='tabs-list'] {
   background-color: transparent;
   border-radius: 0;
@@ -724,54 +466,15 @@
   opacity: 0;
 }
 
-/* 层外的覆盖规则
-   这里的东西必须放在所有 @layer 之外。
 
-   CSS 的层叠里，层与层的优先级高于选择器特异度 —— 一个写在
-   @layer base 里的 (0,3,0) 选择器，照样输给 @layer utilities 里的 (0,1,0)。
-   所以想让一条自己的规则压过 Tailwind 工具类，只有两条路：
-   ！important，或者把它放在所有层之外（层外样式优先级最高）。
-
-   选后者：这套设计里没有一处需要 !important，开这个头会让后面的人
-   以为它是可用的常规手段。
-   */
-
-/*
- * Tab 面板也要有焦点环。
- *
- * reka-ui 给 tabpanel 加了 tabindex="0"（ARIA tabs 模式要求面板可达），
- * 而 shadcn 的默认样式里带了 outline-none，两者合起来会让键盘用户
- * Tab 到面板上时看不出焦点在哪，而接下来的 Tab 已经跑到面板里面去了。
- *
- * 必须写在各 @layer 之外：Tailwind 工具类的层级优先于选择器优先级。
- *
- * 不改 ui/tabs/TabsContent.vue，那个目录由 scripts/fetch-shadcn.mjs 拉取，
- * 重取一次就会把改动冲掉。
- */
+/* 在层外恢复 tabpanel 焦点环，覆盖组件的 outline-none。 */
 [role='tabpanel']:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
-/*
- * 页标题的尺度。
- * 概览、流水、统计、设置四页的标题都用这一组值：font-mono、
- * text-[0.9375rem]、leading-none、font-medium、tracking-[0.06em]。
- * test/frontend-guards.test.ts 里有一条守卫盯着它。
- * 改尺度要改这一处说明，并且四个页面一起改。
- */
 
-/*
- * 小票的入场。
- *
- * 用 clip-path 自上而下揭开，读起来像打印机把纸吐出来。clip-path 只裁
- * 绘制，不动布局：票的位置从第一帧起就占好了，所以没有任何跳动。
- * 这比动画 max-height 好 —— 那种做法每一帧都在重排，而且下面的内容会跟着滑动。
- *
- * 只做裁切，不做缩放。点阵中文字是位图，缩放会让笔画糊掉。
- *
- * 200ms 是上限，不是参考值：记账是高频动作，入场的每一毫秒都在等人。
- */
+/* 仅裁切内容实现入场，不改变布局或缩放点阵字体，时长为 200ms。 */
 @keyframes receipt-print {
   from {
     clip-path: inset(0 0 100% 0);

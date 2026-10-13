@@ -1,25 +1,5 @@
 <script setup lang="ts">
-/**
- * 概览 —— 一张月结小票。
- *
- * 整页是一张票：居中店名 → 支出/收入 → 结算双线 → 反白结余 → 明细 → 页脚条码。
- *
- * ── 支出为什么要带减号
- *
- *   支出            −712.50
- *   收入         +18,500.00
- *
- *   结余          17,787.50
- *
- * 上面两行加起来正好是下面那个数。这不是排版偏好：小票的全部价值
- * 就是能竖着读成一列算术，而只要有一行的符号不对，这一列就退化成
- * 三个碰巧排在一起的数字。所以支出是负的，哪怕它在语义上「是正数的支出额」。
- *
- * ── 反白块只出现一次
- *
- * 结余用黑底白字。收据打印机只有黑白两色，反白是它能做到的最强对比，
- * 所以它必须留给唯一一个最重要的数。用第二次就不再是重点了。
- */
+/** 月度概览。支出为负、收入为正，黑底白字突出结余。 */
 import { computed, onMounted, ref, watch } from 'vue'
 import ReceiptFoot from '@/components/receipt/ReceiptFoot.vue'
 import ReceiptHead from '@/components/receipt/ReceiptHead.vue'
@@ -45,23 +25,14 @@ const month = ref(toMonthKey(new Date()))
 /** 票面上列出的最近几笔。概览要回答的是「这个月怎么样」，不是流水全貌。 */
 const RECENT = 5
 
-/**
- * 月份与它的载荷绑成一个单元。
- *
- * 月份是同步变化的，而响应是异步到达的 —— 分开就会出现
- * 「四月的抬头配三月的数字」，而那是页面在笃定地展示一个错的东西。
- * 冷启动的 Neon 上这个窗口有 3 秒以上。
- */
+/** 月份与响应绑定，防止切换月份时展示旧月数据。 */
 const page = useResource(
   async () => {
     const requested = month.value
     const summary = await queries.summary(requested, RECENT)
     return { month: requested, summary }
   },
-  /*
-   * 缓存键。含全部会改变响应内容的参数：月份与 RECENT 窗口。
-   * 少一个不会报错，只会拿另一个月的数字冒充这个月的。
-   */
+  // 缓存键包含月份与最近账目数量。
   () => `summary:${month.value}:${RECENT}`,
 )
 
@@ -84,13 +55,7 @@ const monthNumber = computed(() => Number(month.value.slice(5, 7)))
 /** 票头副标题：2026 年 10 月 月结单 */
 const subtitle = computed(() => `${year.value} 年 ${monthNumber.value} 月`)
 
-/**
- * 单号。小票上总有一个编号，而这个编号是真的 —— 它就是月份本身：
- * 同一个月永远得到同一张票，换一个月就是另一个编号，条码也跟着变。
- *
- * 把「月结单」三个字并进这一行，而不是让它在副标题里再写一次：
- * 2026 年 10 月 月结单 里会出现两个「月」，读起来像打错了。
- */
+/** 账单编号由月份生成，保证同一月份的编号与条码稳定。 */
 const code = computed(() => `月结单 NO.${receiptCode(month.value)}`)
 
 const averageLabel = computed(() => {
@@ -123,11 +88,7 @@ function reload(): void {
 watch(month, reload, { immediate: true })
 watch(() => ledger.revision, reload)
 
-/**
- * 净资产取自账户接口，只有 ledger.ensure() 会去取。
- * 不在这里调用，本页单看永远是 0，那一行就不显示；
- * 而先去过设置页或打开过记一笔再回来又是好的，换个入口就复现不了。
- */
+/** 净资产依赖账户数据，进入概览时须确保已加载。 */
 onMounted(() => {
   void ledger.ensure()
 })
@@ -135,8 +96,6 @@ onMounted(() => {
 
 <template>
   <div class="px-3 pt-4 pb-6">
-    <!-- 月份开关压在票的外面 —— 它是「换一张票」，不是票上的内容。
-         放进票里会让抬头多出一行控制件，而小票上不该有按钮。 -->
     <div class="mb-3 flex items-center justify-between px-2">
       <span class="machine">{{ isCurrentMonth ? '本月' : '历史' }}</span>
       <MonthSwitcher v-model="month" />
@@ -165,12 +124,12 @@ onMounted(() => {
         <div class="py-3">
           <Skeleton class="h-7 w-full" />
         </div>
-        <span class="sr-only">正在打印这张账单</span>
+        <span class="sr-only">正在加载概览</span>
       </template>
 
       <div v-else-if="page.error.value" class="py-5">
         <p class="text-[0.8125rem] leading-relaxed text-ink">{{ page.error.value }}</p>
-        <Button variant="outline" size="sm" class="mt-3" @click="reload">重新载入</Button>
+        <Button variant="outline" size="sm" class="mt-3" @click="reload">重试</Button>
       </div>
 
       <template v-else-if="totals">
@@ -209,7 +168,7 @@ onMounted(() => {
         </div>
 
         <p v-if="recent.length === 0" class="py-5 text-center text-[0.8125rem] text-ink-faint">
-          {{ isCurrentMonth ? '本月还没有记过一笔' : '这个月没有记过一笔' }}
+          暂无账目
         </p>
 
         <div v-else class="pt-1">

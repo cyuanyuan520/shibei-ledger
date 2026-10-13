@@ -1,10 +1,4 @@
-/**
- * 前端 API 客户端。
- *
- * 只做三件事：带上凭据、把错误变成可读的 Error、把 401 广播出去。
- * 会话 Cookie 是 HttpOnly 的，JS 读不到它 —— 所以这里唯一能判断
- * 「登录已过期」的方式就是捕获 401，然后让应用回到密钥输入页。
- */
+/** API 客户端，统一凭据、错误处理与会话失效通知。 */
 
 export class ApiError extends Error {
   readonly status: number

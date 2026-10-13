@@ -1,37 +1,5 @@
 <script setup lang="ts">
-/**
- * 「记一笔」—— 一张正在打印的小票。
- *
- * 面板从屏幕下沿推上来，上沿带锯齿撕边（样式在 main.css 的
- * [data-slot='sheet-content'][data-side='bottom']::before）。
- * 它读起来应该像一张纸正从打印机里吐出来 —— 这是整套设计里
- * 「用形制代替装饰」最集中的一处：抽屉不需要圆角和投影来说明
- * 「我在你上面」，撕边本身就把这件事说完了。
- *
- * ── 版面
- *
- *   支出 · 收入 · 转账         ← 印刷体标签 + 一道墨线
- *   分类 ▸ 午餐        32.50   ← 事由在左，金额在右（大号等宽）
- *
- *   备注
- *   账户        日期           ← 字段：标签在上、值在下
- *   现金        今天
- *
- *   1  2  3                    ← 收银机键盘
- *   4  5  6
- *   7  8  9
- *   .  0  ⌫
- *   [      记下这笔      ]     ← 黑块白字
- *
- * ── 字段为什么是「标签在上、值在下」
- *
- * 原来的写法是「标签 值」同行，靠 items-baseline 对齐。
- * 那是一个脆弱的结构：只要有一格里的值是个 flex 容器（比如带图标的日期），
- * 它的基线就变成第一个子项的基线，整格会被顶偏 —— 这个错真的发生过。
- *
- * 改成上下两行之后，每一格的内部结构完全相同，对齐不再是「算出来的」
- * 而是「不可能不对」。顺带它也真的更像小票：票面上的字段就是那样印的。
- */
+/** 账目编辑面板，金额、分类、账户与日期分栏显示。 */
 import { AlarmClock, ChevronRight, Trash2 } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
@@ -87,16 +55,7 @@ const KINDS: { value: TransactionKind; label: string }[] = [
   { value: 'transfer', label: '转账' },
 ]
 
-/**
- * 上次用过的账户记在本地。
- *
- * 绝大多数人只用一两个账户（微信钱包或支付宝），每次记账都要从列表里
- * 重新选一遍是很具体的摩擦。
- *
- * 存的是 id，所以账户被归档后这个值会失效 —— 取值时必须回退到
- * 「当前可用账户里的第一个」，而不是把一个不存在的 id 直接用上去。
- * 否则界面会显示「未选择」而内部状态不为空，直到提交时才报错。
- */
+/** 缓存上次使用的账户；账户不可用时回退到首个可选账户。 */
 const LAST_ACCOUNT_KEY = 'shibei:last-account'
 
 function readLastAccountId(): string | null {
@@ -105,8 +64,7 @@ function readLastAccountId(): string | null {
     if (stored === null) return null
     return ledger.activeAccounts.some((account) => account.id === stored) ? stored : null
   } catch {
-    // 无痕模式下 localStorage 可能直接抛错。这只是一个默认值，
-    // 没必要因为取不到它而拦住用户记账。
+    // 存储不可用时不影响记账。
     return null
   }
 }
@@ -122,12 +80,7 @@ function rememberAccountId(id: string): void {
 // 打开时初始化
 
 watch(open, (isOpen) => {
-  // 主面板关掉时，三个子面板必须一并关掉。
-  //
-  // 它们是与 Sheet 平级的兄弟节点而不是它的子节点（嵌套对话框的
-  // 焦点陷阱会把键盘导航夹死），所以它们不会随着主面板卸载。
-  // 不清这个状态的后果是：用户打开过分类面板、又用下滑手势关掉了整个面板，
-  // 下次点「记一笔」时分类面板会直接盖在后面，看起来像界面卡住了。
+  // 子面板是平级节点，关闭主面板时须同步关闭，避免残留。
   if (!isOpen) {
     categoryPickerOpen.value = false
     accountPickerOpen.value = false
@@ -159,9 +112,7 @@ watch(open, (isOpen) => {
   // 先取一次。数据已经加载好时它就是同步可用的，界面不会闪一下「未选择」。
   accountId.value = readLastAccountId() ?? ledger.activeAccounts[0]?.id ?? null
 
-  // 首次打开时账户还没拉回来，上面那次取值一定是 null。
-  // 数据到位后再补一次默认值 —— 但只在用户还没自己选过时才补，
-  // 否则会把一个刚做完的选择覆盖掉。
+  // 账户加载后仅补齐未选择的默认值，不覆盖用户选择。
   void ledger.ensure().then(() => {
     if (open.value && accountId.value === null) {
       accountId.value = readLastAccountId() ?? ledger.activeAccounts[0]?.id ?? null
@@ -169,18 +120,7 @@ watch(open, (isOpen) => {
   })
 })
 
-/**
- * 切换类型时对分类的处理。
- *
- * 只有一件事真的需要清：支出与收入是两棵不同的分类树。
- * 带着一个支出分类切到收入，提交时会被服务端的复合外键拒掉
- * （(category_id, kind) 必须落在同一个分类上），而用户看到的只是
- * 一句「分类与类型不匹配」，根本不知道分类是什么时候被填进去的。
- *
- * 支出 ↔ 转账则不该清：两者共用「转出账户」这个概念，而转账提交时
- * 本来就会强制不带分类（见 save 里的 payload）。在这里把它清掉，
- * 只是让用户在来回试一下类型之后白丢一次选择。
- */
+/** 支出与收入切换时清空不匹配的分类；转账提交时不携带分类。 */
 watch(kind, (next, previous) => {
   const isCategoryKind = (value: TransactionKind) => value !== 'transfer'
   if (isCategoryKind(next) && isCategoryKind(previous) && next !== previous) {
@@ -246,14 +186,7 @@ function onTransferInPicked(id: string): void {
 
 // 可提交性
 
-/**
- * 支出与收入必须选分类。
- *
- * 数据库允许分类为空，但界面上不放行：一笔没有分类的流水在
- * 「统计」与「预算」里会静默消失（那些查询按分类聚合），
- * 而用户只会觉得「我明明记了，怎么对不上」。
- * 确实不想分类时，预置数据里有「其他」。
- */
+/** 支出与收入须选择分类，确保统计与预算归属明确。 */
 const canSave = computed(() => {
   if (amountCents.value <= 0) return false
   if (kind.value === 'transfer') {
@@ -264,13 +197,7 @@ const canSave = computed(() => {
   return categoryId.value !== null
 })
 
-/**
- * 只在按钮灰掉这件事说不出口的时候才提示。
- *
- * 金额为空、分类未选都不在此列：两处都在屏幕上，「记下这笔」是灰的，
- * 一眼就能看出来。而给出提示会让这一行随输入出现与消失，面板高度跟着变 ——
- * 恰好发生在键盘弹起、正在输入金额的那一刻。
- */
+/** 仅提示未在表单字段中直观体现的提交限制。 */
 const blockedReason = computed(() => {
   if (kind.value === 'transfer') {
     if (!toAccountName.value) return '转账需要选择转入账户。'
@@ -297,8 +224,7 @@ async function save(): Promise<void> {
 
   try {
     if (editing.value) {
-      // 类型不可改。服务端的 PATCH 也不接受 kind —— 改类型会牵动
-      // 分类、转入账户、两个账户的余额，改到一半失败会留下自相矛盾的账目。
+      // 编辑不允许更改类型，服务端 PATCH 同样限制。
       await queries.updateTransaction(editing.value.id, {
         amountCents: payload.amountCents,
         occurredOn: payload.occurredOn,
@@ -350,11 +276,6 @@ async function remove(): Promise<void> {
         <SheetTitle class="sr-only">{{ editing ? '修改这笔' : '记一笔' }}</SheetTitle>
         <SheetDescription class="sr-only">填写金额与分类，然后保存到账簿</SheetDescription>
 
-        <!--
-          类型选择器。小票上没有分段控件，只有印刷体 ——
-          三个词，选中的那个下面压一道墨线。
-          只在新建时可选：已存在的流水不允许改类型。
-        -->
         <div v-if="!editing" class="flex items-center gap-5" role="tablist" aria-label="记账类型">
           <button
             v-for="item in KINDS"
@@ -434,20 +355,6 @@ async function remove(): Promise<void> {
 
         <div class="perf mt-3"></div>
 
-        <!--
-          备注只有一条下划线，没有边框 —— 它就是票面上金额旁边那半行小字。
-
-          这里原先有 outline-none，它把聚焦环静默地消掉了。
-
-          :focus-visible 的环写在 main.css 的 @layer base 里，而
-          outline-none 是 utilities 层的工具类 —— 层优先级高于选择器特异性，
-          所以全局那条规则被整条清掉，而不是被覆盖成另一种样式。
-          实测：聚焦前后那块区域 76744 个像素里变化 0。
-          （同一个坑在 [role='tabpanel'] 上已经踩过一次。）
-
-          另外它原先没有可访问名称，只有一个 placeholder ——
-          而 placeholder 不是标签：输入之后它就没了，屏幕阅读器也不一定念它。
-        -->
         <input
           v-model="note"
           type="text"
@@ -484,8 +391,6 @@ async function remove(): Promise<void> {
           </div>
         </div>
 
-        <!-- 转账独有的转入账户。单独占满一行，因为它是转账的必要条件，
-             不跟别的字段挤在一起。 -->
         <button
           v-if="kind === 'transfer'"
           type="button"

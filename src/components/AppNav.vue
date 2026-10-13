@@ -1,7 +1,5 @@
 <script setup lang="ts">
-/**
- * 底部导航。纸在内容区，这里是机器那一侧，所以通体黑色、不带撕边。
- */
+/** 底部导航。 */
 import { ChartColumn, Plus, Rows3, ScrollText, Settings2 } from '@lucide/vue'
 import { RouterLink } from 'vue-router'
 import { openTxnSheet } from '@/composables/useTxnSheet'
@@ -16,18 +14,7 @@ const right = [
   { name: 'settings', label: '设置', icon: Settings2 },
 ] as const
 
-/**
- * 当前页的样式挂在 aria-current="page" 上，不用 RouterLink 的
- * exact-active-class。
- *
- * 那两种写法加出来的 text-paper / border-paper 与静态的 text-paper/55 /
- * border-transparent 落在同一个属性上，胜负由 Tailwind 的输出顺序决定。
- * 实测 border-transparent 排得更靠后，当前页于是既没有白字也没有白边。
- * 带属性选择器的变体特异性更高，与输出顺序无关。
- *
- * 当前页只让图标与标题变满白、加粗，不动背景，也不加白边：
- * 导航上方紧挨着浅色纸面，白边在那里几乎不可见。
- */
+/** 当前页使用 aria-current 属性样式，避免同属性工具类受输出顺序影响。 */
 const itemClass = [
   'flex h-14 flex-col items-center justify-center gap-1.5',
   'text-paper/55 transition-colors active:text-paper',
@@ -47,11 +34,6 @@ const itemClass = [
         </RouterLink>
       </li>
 
-      <!--
-        记一笔是唯一的主操作，用一圈描边和加号表示。
-        它不做反白块：白色实心块会盖过导航本身，成为整屏最重的元素，
-        而这个位置只是入口，内容才是重点。
-      -->
       <li>
         <button
           type="button"

@@ -1,8 +1,4 @@
-/**
- * 记账覆盖：当月每一天一格，带星期对齐。
- *
- * 卷头条的细条、日历索引的格子、以及「当前连着 N 天」都由这里算，它们必须一致。
- */
+/** 当月记账日期与日历布局计算，周一为每周首日。 */
 import { daysInMonth } from './date'
 import type { StreakDay } from './streak'
 
@@ -14,12 +10,7 @@ export interface CoverageDay extends StreakDay {
   leading: number
 }
 
-/**
- * 周一为一周之首。
- *
- * JS 的 getUTCDay() 是 0=周日，中文日历从「一」开始。
- * 漏掉这个换算的话整月格子向右偏一天，而每格仍标着正确的日期。
- */
+/** 将周日为零的星期编号转换为周一为首的日历偏移。 */
 export function leadingBlanks(yearPart: number, monthPart: number): number {
   const firstWeekday = new Date(Date.UTC(yearPart, monthPart - 1, 1)).getUTCDay()
   return (firstWeekday + 6) % 7
@@ -55,12 +46,7 @@ export function buildCoverage(
   })
 }
 
-/**
- * 铺平成 7 列的格子数组：第 1 天之前的位置用 null 占位，末尾也补满整周。
- *
- * 不在模板里用 grid-column span 做偏移：那会让「每格都是一个按钮」
- * 这件事变得不整齐，而下一行的第 1 格又要重新对齐。
- */
+/** 七列日历数组，首尾空位用 null 补齐。 */
 export function flattenToWeeks(days: readonly CoverageDay[]): Array<CoverageDay | null> {
   if (days.length === 0) return []
   const cells: Array<CoverageDay | null> = Array.from({ length: days[0]!.leading }, () => null)
@@ -81,14 +67,7 @@ export interface RollSummaryInput {
   limit: number
 }
 
-/**
- * 卷头条右侧：「10 天有记录 · 共 31 笔」。
- *
- * 截断时必须改口：limit 按日期倒序截断，所以「已加载到的天数」只是
- * 当月的一部分，而这句连同覆盖细条是用来回答「我漏记了哪几天」的 ——
- * 截断时它们会把窗口外的日子画成「没记」。
- * 所以截断时把「天数」改成「已加载」，并加一句说明。
- */
+/** 列表不完整时显示已加载天数与条数，避免当作整月统计。 */
 export function rollMetaText(input: RollSummaryInput): string | null {
   if (input.totalCount === 0) return null
 

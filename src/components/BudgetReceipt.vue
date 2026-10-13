@@ -1,27 +1,5 @@
 <script setup lang="ts">
-/**
- * 概览页的预算进度小票。
- *
- * ── 为什么只在有预算时才出现
- *
- * 没设预算时显示一张全是「未设置」的票，只是在每个月的概览页上
- * 多占一屏 —— 而它没有回答任何问题。设过预算的人自然会再设，
- * 没设过的人在设置页里能看到入口。
- *
- * ── 这是第三种「满幅」
- *
- * 统计页上有两种满幅（占比 = 各项之和，趋势 = 最高的那个月），
- * 这里的第三种是「额度本身」。三者不能混，所以这一张的位置很关键：
- * 它在概览页、抬头写着「预算」、每一行都带百分比 ——
- * 这三件事一起把它的标尺说清楚了。统计页上的墨条不在这张票附近，
- * 所以两种标尺不会在同一眼里打架。
- *
- * ── 超支只是一个负数
- *
- * 进度条封顶在 100%（条不可能画出比满更长），但数字继续说实话：
- * 超出的部分用「已超出 X」单独一行写出来。只用条的话，花了 150% 和
- * 花了 100% 长得一模一样 —— 而这两件事差着 50% 的钱。
- */
+/** 预算进度按额度计算，条形封顶为 100%，超支金额单独显示。 */
 import { computed, watch } from 'vue'
 import type { BudgetDto, BudgetsResponse } from '@shared/contracts'
 import { useResource } from '@/composables/useResource'
@@ -71,9 +49,6 @@ function percentValue(budget: BudgetDto): string {
 </script>
 
 <template>
-  <!-- 这一块挂在月结小票里面，不自带纸与撕边。
-       读不到就不画：预算不是账本的主体，为它显示一个错误态会喧宾夺主，
-       而「没有预算」与「预算读取失败」在这里的后果相同，去设置页看一眼就知道。 -->
   <section v-if="hasAny && view">
     <div class="pt-3">
     <p class="receipt-label text-center">预算</p>
@@ -86,7 +61,7 @@ function percentValue(budget: BudgetDto): string {
     <!-- 总预算 -->
     <div v-if="view.overall" class="pt-4">
       <div class="flex items-baseline justify-between gap-3">
-        <span class="text-[0.9375rem] text-ink">整月总额</span>
+        <span class="text-[0.9375rem] text-ink">总预算</span>
         <span class="num text-[0.9375rem] text-ink">
           {{ formatYuan(view.overall.spentCents) }}
           <span class="text-ink-faint">/ {{ formatYuan(view.overall.amountCents) }}</span>
@@ -105,7 +80,7 @@ function percentValue(budget: BudgetDto): string {
       </div>
       <p class="machine mt-1.5">
         <template v-if="view.overall.remainingCents >= 0">
-          还可以花 {{ formatYuan(view.overall.remainingCents) }}
+          剩余 {{ formatYuan(view.overall.remainingCents) }}
         </template>
         <template v-else>已超出 {{ formatYuan(-view.overall.remainingCents) }}</template>
       </p>
@@ -149,8 +124,7 @@ function percentValue(budget: BudgetDto): string {
     </div>
 
     <p class="machine pt-3 leading-relaxed">
-      满幅 = 这个月设定的额度<br />
-      超出的部分进度条画不出来，看上面的数字
+      进度按预算额度计算，超支金额单独显示
     </p>
   </section>
 </template>

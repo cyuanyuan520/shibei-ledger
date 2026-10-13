@@ -1,14 +1,5 @@
 <script setup lang="ts">
-/**
- * 账户的新建 / 编辑面板。
- *
- * 一个必须解释清楚的字段：初始余额。
- *
- * 它不是「账户现在有多少钱」，而是「开始用这本账簿的那一刻，这个账户里有多少钱」。
- * 当前余额 = 初始余额 + 所有流水的影响。把两者混为一谈的后果是：
- * 用户想把余额改对，于是去改初始余额，而流水照旧累加，数字越对越乱。
- * 所以这一栏的说明文字写的是「开始记账时」而不是「当前」。
- */
+/** 账户编辑面板。当前余额由初始余额与流水共同计算。 */
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -71,7 +62,7 @@ const canSave = computed(
   () => trimmedName.value.length > 0 && balanceCents.value !== null && !saving.value,
 )
 
-/** 已有余额时改初始余额会让当前余额跟着变，这个后果要先说清楚 */
+/** 修改初始余额会改变当前余额，已有流水时须提示。 */
 const balanceWillShift = computed(
   () => isEdit.value && props.account?.transactionCount !== undefined && props.account.transactionCount > 0,
 )
@@ -100,15 +91,7 @@ async function save(): Promise<void> {
       })
       toast.success('已添加')
     }
-    // 这里刻意重新拉一次全量，而不是用刚才返回的 DTO 就地打补丁。
-    //
-    // 写入接口确实返回了完整资源（见 api/_lib/queries.ts 的说明），但分类树是
-    // 服务端推导出来的形状（一级 + 子目 + 每级排序）。在客户端重建它等于把
-    // 那套推导逻辑再实现一遍，而两份实现一定会分叉。账户的净资产合计同理。
-    //
-    // 代价是两次额外往返，而收益是本地状态一定与服务器一致。
-    // 这个取舍在首版是对的：自部署的单人账簿里，改一次账户不是高频操作，
-    // 而「本地显示的名字和服务器里的不一样」是很难排查的一类问题。
+    // 保存后重新读取账户合计，保持本地状态与服务端一致。
     await ledger.refresh()
     ledger.touch()
     emit('update:open', false)
@@ -159,11 +142,6 @@ async function toggleArchived(): Promise<void> {
 
         <div class="page-x mt-5">
           <p class="pb-2 text-[0.8125rem] text-ink-soft">类型</p>
-          <!--
-            radiogroup / radio / aria-checked 而不是一排普通按钮。
-            选中态只靠边框颜色的话，读屏用户能 Tab 过每一个选项，
-            却无法知道当前选中的是哪一个 —— 而这正是一个单选组要传达的全部信息。
-          -->
           <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="账户类型">
             <button
               v-for="value in ACCOUNT_KINDS"
@@ -208,7 +186,7 @@ async function toggleArchived(): Promise<void> {
 
         <div class="page-x mt-5">
           <label class="block pb-1.5 text-[0.8125rem] text-ink-soft" for="account-balance">
-            开始记账时这个账户有多少钱
+            初始余额（开始记账时）
           </label>
           <Input
             id="account-balance"
@@ -217,12 +195,11 @@ async function toggleArchived(): Promise<void> {
             class="num h-11 rounded-sm border-rule-soft bg-transparent text-[0.9375rem] focus-visible:border-ink focus-visible:ring-0"
           />
           <p class="pt-1.5 text-[0.75rem] leading-relaxed text-ink-faint">
-            当前余额 = 这个数 + 之后所有流水的影响。
+            当前余额 = 初始余额 + 流水变动。
             <template v-if="balanceWillShift">
               <br />
               <span class="alert">
-                这个账户已经有 {{ props.account?.transactionCount }} 笔流水，
-                改这里会让当前余额随之变动。
+                已有 {{ props.account?.transactionCount }} 笔流水，修改初始余额会改变当前余额。
               </span>
             </template>
           </p>
@@ -236,7 +213,7 @@ async function toggleArchived(): Promise<void> {
             <span>
               <span class="block text-[0.9375rem] text-ink">计入净资产</span>
               <span class="mt-0.5 block text-[0.75rem] text-ink-faint">
-                信用卡之类的负债账户可以关掉
+                关闭后，此账户余额不计入净资产
               </span>
             </span>
             <Switch id="account-networth" v-model="includeInNetWorth" />
@@ -245,10 +222,10 @@ async function toggleArchived(): Promise<void> {
 
         <div v-if="isEdit" class="page-x mt-6">
           <Button variant="outline" class="w-full" @click="toggleArchived">
-            {{ account?.archived ? '恢复这个账户' : '归档这个账户' }}
+            {{ account?.archived ? '恢复账户' : '归档账户' }}
           </Button>
           <p class="pt-2 text-[0.75rem] leading-relaxed text-ink-faint">
-            归档不会删除任何流水，只是让它不再出现在记账时的账户列表里。
+            归档后不可选用，历史流水保留，可随时恢复。
           </p>
         </div>
       </div>

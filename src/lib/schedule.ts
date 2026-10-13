@@ -1,10 +1,4 @@
-/**
- * 周期规则的中文描述。
- *
- * 放在前端而不是服务端：这是展示，不是领域逻辑。
- * 服务端只负责「下一次是哪天」（nextOccurrence），因为那个必须两边一致；
- * 而「每月 1 号」这句话怎么写只有界面关心，将来也只会因为界面需要而改。
- */
+/** 周期规则的显示文案，实际执行日期由服务端计算。 */
 import { ACCOUNT_KIND_LABELS } from '@shared/domain'
 import type { RecurrenceFrequency } from '@shared/domain'
 
@@ -27,12 +21,7 @@ export interface ScheduleShape {
   dayOfWeek: number | null
 }
 
-/**
- * 一句话说清这条规则什么时候发生。
- *
- * 「每 1 个月」这种说法要避免 —— 中文里没有人这么说，
- * 而它恰恰是最常见的那个分支（intervalCount 默认就是 1）。
- */
+/** 按频率、间隔与指定日期生成规则说明。 */
 export function describeSchedule(rule: ScheduleShape): string {
   const every = rule.intervalCount
   const day = rule.dayOfMonth
@@ -44,8 +33,8 @@ export function describeSchedule(rule: ScheduleShape): string {
     case 'weekly': {
       const weekday = rule.dayOfWeek != null ? WEEKDAY_LABELS[rule.dayOfWeek] : '每周'
       if (every === 1) return `每${weekday}`
-      if (every === 2) return `隔周的${weekday.replace('周', '')}`
-      return `每 ${every} 周的${weekday.replace('周', '')}`
+      if (every === 2) return `每 2 周，${weekday}`
+      return `每 ${every} 周，${weekday}`
     }
 
     case 'monthly': {
@@ -59,12 +48,7 @@ export function describeSchedule(rule: ScheduleShape): string {
   }
 }
 
-/**
- * 规则生效前会补出多少历史账目。
- *
- * 界面必须提前说这件事，而不是等用户点了保存才发现多出 60 笔账。
- * 返回 null 表示不会补（开始日期在将来，或者就是今天）。
- */
+/** 估算历史补记笔数，开始日期为今天或未来时不提示。 */
 export function catchUpWarning(
   startsOn: string,
   today: string,
@@ -78,17 +62,10 @@ export function catchUpWarning(
   if (days <= 1) return null
 
   const estimated = Math.max(1, Math.round((days / 365) * occurrencesPerYear))
-  return `开始日期在过去，保存时会立刻补出大约 ${estimated} 笔账`
+  return `保存后约补记 ${estimated} 笔历史账目`
 }
 
-/**
- * 编辑态专用的提示。
- *
- * 编辑时不再说「会补出多少笔」（那个数已经在列表的「已生成 N 笔」里），
- * 而是要回答一个新建时不存在的问题：把开始日期改早会发生什么。
- *
- * 不提示的话，用户看到「保存成功」而「已生成 2 笔」没变，会以为保存没生效。
- */
+/** 编辑时提示提前开始日期将重新检查历史账目。 */
 export function editStartWarning(
   newStartsOn: string,
   originalStartsOn: string,
@@ -102,7 +79,7 @@ export function editStartWarning(
     (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${newStartsOn}T00:00:00Z`)) / 86_400_000,
   )
   const estimated = Math.max(1, Math.round((days / 365) * occurrencesPerYear))
-  return `开始日期改早，下一次打开账本时会补出大约 ${estimated} 笔历史账（已经有的不会重复）`
+  return `下次打开将检查约 ${estimated} 笔历史账目，已有记录不重复，已删除的周期账目可能重新生成`
 }
 
 /** 账户类型名，周期规则里也用它显示账户 */

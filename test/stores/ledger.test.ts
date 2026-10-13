@@ -1,19 +1,4 @@
-/**
- * 账簿 store（账户与分类）。
- *
- * 这里要验的是 Gate 3 加进去的那两样东西：
- *
- *   1. 代次守卫 —— 在途的旧响应不得写回状态。
- *      没有它就有两条真实的坏路径：登出后一个在途的读会把上一个会话的
- *      账户写回来（换个密钥进来看到上一本账簿）；写完之后 refresh() 会撞上
- *      写之前发出的 promise 而被吞掉（新账户要等下一次别的请求才出现）。
- *
- *   2. 错误态可重试 —— 失败之后 ensure() 必须真的再试一次，
- *      而不是因为 loaded 标志而直接返回。
- *
- * 两者都要求「写操作恰好落在一次在途读的窗口里」—— 窗口很窄，
- * 但冷启动的 Neon 让这个窗口是 3 秒以上，那就不窄了。
- */
+/** 验证账户分类加载的请求代次、并发去重与失败重试。 */
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
@@ -121,7 +106,7 @@ describe('ledger store 的基本加载', () => {
 
 describe('代次守卫：在途的旧响应不得写回', () => {
   test('reset() 之后，在途请求的结果必须被丢弃', async () => {
-    // 这条就是「换了访问密钥却看到上一本账簿的账户」的那个 bug。
+    // 旧会话的响应不得恢复已清空的数据。
     const pending = deferred<ReturnType<typeof accountsResponse>>()
     accountsMock.mockReturnValue(pending.promise)
     categoriesMock.mockResolvedValue(categoriesResponse([]))
@@ -190,8 +175,7 @@ describe('错误态', () => {
     expect(ledger.error).toBe('账户与分类加载失败。')
     expect(ledger.accounts).toHaveLength(0)
 
-    // 界面上的「重新载入」按钮调的就是 ensure()。
-    // 如果 loaded 标志让它在失败之后直接返回，这个按钮就是死的。
+    // 加载失败后 ensure 须重新请求。
     accountsMock.mockResolvedValueOnce(accountsResponse([account('a1', '现金')]))
     await ledger.ensure()
 

@@ -1,11 +1,5 @@
 <script setup lang="ts">
-/**
- * 账户选择器。
- *
- * 用底部面板而不是下拉框：账户只有几个，但它们各带一个余额，
- * 而下拉框里放两列文字（名字 + 余额）会变得很挤。
- * 面板里可以一行放两栏，用账簿的横线对齐 —— 又是一处「竖着读成一列」的机会。
- */
+/** 账户选择面板，展示账户名称与余额。 */
 import { Landmark } from '@lucide/vue'
 import {
   Sheet,
@@ -51,16 +45,10 @@ function pick(accountId: string): void {
 
       <div class="perf"></div>
 
-      <!--
-        错误态必须排在空态之前。
-        反过来的话，一次请求失败就会让界面说出「还没有可用账户」这句假话，
-        而用户合理的反应是去建一个新账户 —— 于是账簿里多出一个重复账户。
-        这条规则适用于所有列表：「没有数据」与「没拿到数据」是两件事。
-      -->
       <div v-if="ledger.error" class="page-x py-8">
         <p class="text-[0.875rem] alert">{{ ledger.error }}</p>
         <Button variant="outline" class="mt-3" size="sm" @click="ledger.ensure()">
-          重新载入
+          重试
         </Button>
       </div>
 
@@ -68,14 +56,14 @@ function pick(accountId: string): void {
         v-else-if="ledger.loading && ledger.activeAccounts.length === 0"
         class="page-x py-8 text-[0.875rem] text-ink-faint"
       >
-        正在载入账户…
+        正在加载账户…
       </p>
 
       <p
         v-else-if="ledger.activeAccounts.length === 0"
         class="page-x py-8 text-[0.875rem] text-ink-faint"
       >
-        还没有可用账户。先到「设置」里添加一个。
+        暂无可用账户，请在设置中添加。
       </p>
 
       <ul v-else class="max-h-[60dvh] overflow-y-auto">
@@ -103,7 +91,7 @@ function pick(accountId: string): void {
         class="page-x flex items-center gap-1.5 pt-3 text-[0.75rem] text-ink-faint"
       >
         <Landmark :size="13" :stroke-width="1.6" aria-hidden="true" />
-        转出账户已排除在本列表之外。
+        转出与转入账户不能相同。
       </p>
     </SheetContent>
   </Sheet>

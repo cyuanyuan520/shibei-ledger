@@ -1,23 +1,7 @@
 // @vitest-environment happy-dom
-//
-// 显式声明 DOM 环境（挂载组件必须）。与 DayReceipt.test.ts 同一个约定：
-//   不管全局默认是什么、命令行有没有传 --environment，结果都一样。
+// 组件挂载依赖 DOM 环境。
 
-/**
- * 「正在更新」那条提示。
- *
- * 它守的是一句话：用户有权知道自己在看什么。
- *
- * 缓存优先的代价是屏幕上那些数字可能不是现在的 —— 而这个项目已经为
- * 「同一件事两个数字」打过两仗（统计页的天数标签、概览页两个月份的抬头），
- * 两次的共同点都是用户没有任何线索。
- *
- * 分两层测，因为两种失败方式不一样：
- *   1. 组件本身画不画得出来（staleCount > 0 时有没有那行字）
- *   2. 外壳有没有把它挂上去 —— 组件写对了但没人挂，界面一样是空的。
- *      这一条不是假想的：本项目真的发生过一次（receiptCode 抽出之后
- *      有一个 import 漏了，整个流水页 0 张小票，而页头还在正常报数）。
- */
+/** 验证缓存更新提示的显示条件与全局挂载。 */
 import { mount } from '@vue/test-utils'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -46,8 +30,7 @@ describe('StaleHint', () => {
     expect(wrapper.find('[data-testid="stale-hint"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('正在更新')
 
-    // 请求回来之后必须消失 —— 一直挂着的提示会变成噪音，
-    // 而噪音的下场是被忽略，被忽略的提示等于不存在。
+    // 请求完成后移除提示。
     await resource.load()
     expect(resource.stale.value).toBe(false)
     await wrapper.vm.$nextTick()

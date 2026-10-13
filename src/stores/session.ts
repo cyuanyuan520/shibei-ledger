@@ -1,9 +1,4 @@
-/**
- * 会话状态。
- *
- * 「记住访问状态」的用户要求的落点就在这里：应用启动时问一次服务端
- * 「我手上的 Cookie 还有效吗」，有效就直接进账簿，用户不会再看到密钥页。
- */
+/** 会话状态，启动时检查 Cookie 是否有效。 */
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { ApiError, SESSION_EXPIRED_EVENT, api } from '@/lib/api'
@@ -39,8 +34,7 @@ export const useSessionStore = defineStore('session', () => {
         const data = await api.get<SessionResponse>('/api/auth/session')
         status.value = data.authenticated ? 'authenticated' : 'anonymous'
       } catch {
-        // 会话探测失败不应该把用户挡在门外并显示一个吓人的错误：
-        // 只要没拿到明确答复，就当未登录处理，让密钥页去承担后续判断。
+        // 会话检查失败时视为未登录，由登录页处理后续验证。
         status.value = 'anonymous'
       } finally {
         inFlight = null
@@ -71,24 +65,12 @@ export const useSessionStore = defineStore('session', () => {
     try {
       await api.post('/api/auth/logout')
     } catch {
-      // 服务端没清掉也不要紧：本地状态必须清干净，
-      // 否则用户会以为自己没登出成功而反复点击。
+      // 服务端退出失败时仍须清空本地状态。
     }
     status.value = 'anonymous'
-    // 账户与分类是上一本账簿的。不清掉的话，用户用另一个密钥登录后
-    // 会在写入之前的一瞬间看到上一本的账户列表 —— 那看起来就像数据串了。
+    // 清空共享数据，避免重新登录后显示旧会话内容。
     useLedgerStore().reset()
-    /*
-     * 资源缓存也必须清。
-     *
-     * 它是未加密的 localStorage，里面装着这个月的结余、每一笔流水、
-     * 预算进度。这是本项目最容易被忽略的一处泄漏：
-     * 同一台电脑上换个人打开浏览器，他会先看到上一个人的账目 ——
-     * 因为缓存比请求快，而那个瞬间正是他记得最清楚的画面。
-     *
-     * 而且它比登出更持久：会话 cookie 没了、内存清了、
-     * 磁盘上那一份还会在下一次打开时第一个被读出来。
-     */
+    // 清除未加密的本地资源缓存，避免退出后泄露账目。
     clearResourceCache()
   }
 

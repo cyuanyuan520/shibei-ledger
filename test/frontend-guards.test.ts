@@ -1,38 +1,16 @@
 // @vitest-environment node
-//
-// 本文件只用 node: 内建模块，没有 DOM 需求，而 vitest.config.ts 的全局
-// environment 是 happy-dom。在 happy-dom 下解析 node: 内建模块属于未被承诺的
-// 行为，一旦失效，症状是测试数量悄悄变少而不是变红。显式声明可以避开。
+// 静态源码检查仅使用 Node 环境。
 
-/**
- * 前端静态守卫。
- *
- * 检查那些静态可判、但破坏了也不会报错的前端写法。
- *
- * 端到端测试打在真实 HTTP 与真实数据库上，看不到前端内部的响应式契约。
- * 一个典型例子：在 script setup 顶层把 props 解构成常量。组件被 v-for 复用时，
- * 那个常量停在首次渲染的值上，界面不报错、不空白，只是安静地显示旧数字。
- * 这类问题只在组件被复用时出现，手工点一遍是看不到的。
- *
- * 这里的每一条都是针对特定模式的静态检查，不是通用的正确性保证。
- */
+/** 检查响应式、主题与无障碍的特定源码约束，不替代运行时测试。 */
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { test } from 'vitest'
 
-/**
- * 项目根目录。
- *
- * 不能用 import.meta.url / import.meta.dirname：vitest 会转换模块，
- * 到时 import.meta.url 不再是 file: 协议，fileURLToPath 会抛
- * 「The URL must be of scheme file」。vitest 默认把 cwd 设为配置所在目录，
- * 而 npm test 也总是从项目根跑，所以 cwd 是稳的。
- */
+/** Vitest 转换模块 URL，测试根路径由项目 cwd 确定。 */
 const SRC = path.resolve(process.cwd(), 'src')
 
-// 一条静态检查最怕的是「它其实什么也没检查」：目录推导错了、扫到空集合，
-// 于是永远绿灯。所以先把这个前提本身断言掉。
+// 扫描目录必须存在，避免空扫描误判成功。
 if (!existsSync(SRC)) {
   throw new Error(`找不到 src 目录（${SRC}）。这条守卫会静默失效，所以直接失败。`)
 }
@@ -48,12 +26,7 @@ function walk(dir: string): string[] {
   return found
 }
 
-/**
- * 找出 script setup 顶层的 props 快照。
- *
- * 下面五种写法都要认，少一种就会漏。
- * 解构是最常被写出来的一种，也最容易漏。
- */
+/** 匹配 script setup 顶层属性快照与解构。 */
 interface SnapshotPattern {
   /** 报错文案里用的名字 */
   label: string
@@ -134,10 +107,7 @@ test('不得把 props 解构成常量（组件复用时它会停在旧值上）'
 })
 
 test('守卫本身有效：空样本通过，典型样本报错', () => {
-  // 一条静态检查最怕的是「它其实什么也没检查」—— 比如正则写错导致永远不匹配，
-  // 于是永远绿灯。这里用正反样本把这条守卫钉住。
-  //
-  // 这组样本里前四个曾经全都是「应当报但没报」的 —— 见函数注释。
+  // 用正反样本验证匹配规则。
   assert.deepEqual(findPropSnapshots('const a = computed(() => props.x)\n'), [])
   assert.deepEqual(findPropSnapshots('  const a = props.x\n'), [], '缩进的不该报（在回调体内是安全的）')
 
@@ -156,7 +126,7 @@ test('守卫本身有效：空样本通过，典型样本报错', () => {
     '多行解构',
   )
 
-  // 注释里引用同一段代码不算 —— 这个坑在本仓里踩过两次
+  // 注释中的代码示例不参与检查。
   assert.deepEqual(findPropSnapshots('// const a = props.x\n'), [])
   assert.deepEqual(findPropSnapshots('/* const { a } = props */\n'), [])
   assert.deepEqual(findPropSnapshots(' * const a = props.x\n'), [])
@@ -178,17 +148,7 @@ test('守卫扫到了真实的文件（防止目录推导错导致空转）', ()
   )
 })
 
-/**
- * 反白块只能表达一个意思。
- *
- * ReceiptTotal 里原先写着「整个应用里只有一处用它」—— 那句是错的：
- * 它出现在两张小票上（概览的月结、统计的月度合计）。
- * 而那是对的：同一件事的两个视图，不是两个重点。
- *
- * 所以真正要守的不是「用了几次」，而是只用它说一件事：反白 = 结余。
- * 拿它去标「超支」或者「预算用尽」，反白就贬值为一个普通的强调色 ——
- * 而强调色用满之后就没有重点了。
- */
+/** 黑底白字合计仅用于结余。 */
 test('反白块（variant="reverse"）只能用来标结余', () => {
   const files = walk(SRC)
   const offenders: string[] = []
@@ -199,15 +159,7 @@ test('反白块（variant="reverse"）只能用来标结余', () => {
     lines.forEach((line, i) => {
       if (!line.includes('variant="reverse"')) return
       uses += 1
-      /*
-       * 属性可能恰好不在同一行（格式化之后会分多行），所以上下各看 6 行。
-       *
-       * 不能只看同一行：那样会在排版变了一下之后安静地少扫到一次，
-       * 而「少扫到」在这类守卫里的表现就是永远绿 ——
-       * 这个项目已经在同一个形状上踩过四次（色彩守卫、readBoot、
-       * 重命名、以及本轮的 safe-area 断言）。
-       * 所以下面还有一条 uses > 0，防它空转。
-       */
+      // 属性可能换行，检查前后各六行。
       const nearby = lines.slice(Math.max(0, i - 6), i + 7).join('\n')
       if (!nearby.includes('label="结余"')) {
         offenders.push(`${path.relative(SRC, file)}:${i + 1}`)
@@ -224,21 +176,12 @@ test('反白块（variant="reverse"）只能用来标结余', () => {
 })
 
 test('底部导航的当前页状态不能挂在 exact-active-class 上', () => {
-  /**
-   * RouterLink 的 exact-active-class 会再补一条 text-paper，而静态类里
-   * 已经有 text-paper/55；border-paper 与 border-transparent 同理。
-   * 同一个属性上的两条工具类，胜负由 Tailwind 的输出顺序决定，实测
-   * border-transparent 排得更靠后，当前页因此与未选中项完全相同。
-   *
-   * 当前页的样式改为挂在 aria-current="page" 上，带属性选择器的变体
-   * 特异性更高，与输出顺序无关。
-   */
+  // 使用 aria-current 属性样式，避免工具类受输出顺序影响。
   const raw = readFileSync(path.join(SRC, 'components/AppNav.vue'), 'utf8')
 
   assert.ok(raw.includes('主导航'), 'AppNav.vue 没读对，这条守卫在空转')
 
-  // 注释里会引用 exact-active-class 这个词来解释为什么不用它，
-  // 所以必须先剥掉注释再扫，否则守卫永远红。
+  // 检查源码前剥离说明注释。
   const code = raw
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/<!--[\s\S]*?-->/g, '')
@@ -256,16 +199,7 @@ test('底部导航的当前页状态不能挂在 exact-active-class 上', () => 
 })
 
 test('读 ledger 数据的视图必须自己调用 ensure()', () => {
-  /**
-   * ledger store 是单例，账户与分类由 ensure() 惰性加载。
-   * 一个视图如果直接读 netWorthCents / accounts / tree 而不调用它，
-   * 数据就一直是初值 —— 单独打开这一页永远不对，而先去过设置页
-   * 或打开过记一笔再回来又是好的，换个入口就复现不了。
-   *
-   * 概览页的「全部账户净资产」就是这样长期不显示的。
-   *
-   * revision 不在其列：它是 store 内部的计数器，初值就是有效值。
-   */
+  // 账户与分类须主动 ensure，修订号不依赖数据加载。
   const NEEDS = /ledger\.(netWorthCents|accounts|tree|categories)\b/
   // 只看 views。组件（各类 sheet、选择器）总是从已经 ensure() 过的页面里
   // 打开，要求它们各自再调一次是多余的，而且会把正确的设计报成违规。
@@ -298,13 +232,7 @@ test('读 ledger 数据的视图必须自己调用 ensure()', () => {
 })
 
 test('记一笔的提示行不能随输入开关', () => {
-  /**
-   * 提示行出现与消失会让面板高度变化，而这件事恰好发生在键盘弹起、
-   * 正在输入金额的那一刻，整个面板会跟着跳一下。
-   *
-   * blockedReason 因此只承载「按钮灰掉」说不出口的原因，例如转出与转入
-   * 是同一个账户。金额为空、分类未选都不算：两处都在屏幕上，保存键是灰的。
-   */
+  // 提示仅表达字段未直接展示的限制，避免随金额输入改变面板高度。
   const src = readFileSync(path.join(SRC, 'components/TxnSheet.vue'), 'utf8')
   const code = src
     .replace(/\/\*[\s\S]*?\*\//g, '')
@@ -330,14 +258,7 @@ test('记一笔的提示行不能随输入开关', () => {
 })
 
 test('备注输入框自己决定焦点样式，不用全局那圈描边', () => {
-  /**
-   * 备注是一行无边框的文字，位于两条发丝分隔线之间。全局的
-   * :focus-visible 给它画的是整圈 2px 实线，像一个表单输入框，
-   * 在这套设计里格格不入。
-   *
-   * 这一行的焦点样式因此由它自己决定：outline 关掉，换成 2px 的内阴影
-   * 下划线，落在这一行的分隔线上。焦点仍然看得出来，只是换了一种画法。
-   */
+  // 备注使用自身的下划线焦点样式，不能移除可见焦点。
   const src = readFileSync(path.join(SRC, 'components/TxnSheet.vue'), 'utf8')
   const lines = src.split('\n')
 
@@ -358,12 +279,7 @@ test('备注输入框自己决定焦点样式，不用全局那圈描边', () =>
 })
 
 test('各页的页标题用同一个尺度', () => {
-  /**
-   * 页面标题是四个页面共有的一个尺度，写在 TITLE 里，四页必须一致。
-   * 改这一处等于改全部，不会有某一页自己放大。
-   *
-   * 只给读屏用的标题不在此列，它不承载视觉尺度。
-   */
+  // 可见页标题共享字号与样式，读屏专用标题除外。
   const TITLE = 'font-mono text-[0.9375rem] leading-none font-medium tracking-[0.06em] text-ink'
   const files = readdirSync(path.join(SRC, 'views'))
     .filter((f) => f.endsWith('.vue'))
@@ -396,14 +312,7 @@ test('各页的页标题用同一个尺度', () => {
 })
 
 test('小票入场动画尊重减弱动效，且不超时间预算', () => {
-  /**
-   * 两条都是会被无声破坏的。
-   *
-   * 减弱动效必须把动画关掉：打开这个开关的用户等不到任何提示，
-   * 却仍然会看到自上而下扫过的动画。
-   *
-   * 时长封顶 200ms：记账是高频动作，入场的每一毫秒都在等人。
-   */
+  // 入场最多 200ms，减弱动效时须关闭。
   const css = readFileSync(path.join(SRC, 'assets/main.css'), 'utf8')
 
   assert.ok(css.includes('@keyframes receipt-print'), '找不到入场动画，这条守卫在空转')
@@ -423,14 +332,7 @@ test('小票入场动画尊重减弱动效，且不超时间预算', () => {
 })
 
 test('「本月」不能写死在描述所看月份的文案里', () => {
-  /**
-   * 用户能翻到任何一个历史月份，而「本月」这几个字在那些月份里全是错的。
-   *
-   * 规则：提到「本月」的那一行必须同时出现 isCurrentMonth，
-   * 也就是说它必须是判断出来的，而不是写死的。
-   *
-   * MonthSwitcher 的「本月」是回到当月的按钮，不在这个规则里。
-   */
+  // 历史月份文案不得固定称为本月，月份切换按钮除外。
   const files = [
     ...readdirSync(path.join(SRC, 'views')).map((f) => path.join(SRC, 'views', f)),
     ...readdirSync(path.join(SRC, 'components')).map((f) => path.join(SRC, 'components', f)),
@@ -463,16 +365,7 @@ test('「本月」不能写死在描述所看月份的文案里', () => {
 })
 
 test('承载撕边的元素不能被裁切', () => {
-  /**
-   * 撕边是 .tear 的伪元素，定位在宿主盒子外面（bottom: 100% 与 top: 100%）。
-   * 任何裁切宿主边框盒的属性都会连齿一起裁掉，而撕边消失之后票与票之间
-   * 只剩一条直线，看起来像排版塌了，不像是丢了装饰。
-   *
-   * 这条不是假设：小票入场动画的 clip-path 曾经加在 .receipt 上，
-   * 于是全站的齿都没了。
-   *
-   * 动画要加就加在 .receipt-body 上 —— 纸一直在，打印出来的是它的内容。
-   */
+  // 撕边位于宿主外部，动画仅裁切内容层。
   const css = readFileSync(path.join(SRC, 'assets/main.css'), 'utf8')
   const lines = css.split('\n')
 

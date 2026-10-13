@@ -1,16 +1,5 @@
 <script setup lang="ts">
-/**
- * 设置页的「预算」版块。
- *
- * ── 为什么预算在设置里，而进度在概览里
- *
- * 设置是「改这个账簿怎么工作」的地方，概览是「看这个月怎么样」的地方。
- * 预算的定义属于前者（一个月设一次），预算的进度属于后者
- * （每次打开都想看到）。所以这里只放额度与操作，进度条只在概览出现。
- *
- * 但设置里也必须给出进度 —— 否则用户想改额度时看不到自己已经花了多少，
- * 只能凭记忆填一个新数字。所以每一行右侧带一个「已花」的机器小字。
- */
+/** 预算设置列表，展示额度、已用金额与编辑入口。 */
 import { computed, ref, watch } from 'vue'
 import { Plus } from '@lucide/vue'
 import BudgetSheet from '@/components/BudgetSheet.vue'
@@ -55,7 +44,7 @@ function afterChange(): void {
   void page.load()
 }
 
-/** 超支只是一个负数。界面不额外标记颜色 —— 这套设计里没有第二种颜色。 */
+/** 剩余额度为负即超支。 */
 function progress(budget: BudgetDto): number {
   if (budget.amountCents <= 0) return 0
   return Math.min(1, budget.spentCents / budget.amountCents)
@@ -87,11 +76,11 @@ function progress(budget: BudgetDto): number {
     <!-- 错误态排在空态之前 -->
     <div v-if="page.error.value" class="px-5 py-4">
       <p class="alert text-[0.8125rem]">{{ page.error.value }}</p>
-      <Button variant="outline" size="sm" class="mt-3" @click="page.load()">重新载入</Button>
+      <Button variant="outline" size="sm" class="mt-3" @click="page.load()">重试</Button>
     </div>
 
     <p v-else-if="page.initial.value" class="px-5 py-4 text-[0.8125rem] text-ink-faint">
-      正在载入预算…
+      正在加载预算…
     </p>
 
     <div v-else-if="view && (view.overall || view.categories.length > 0)" class="px-5 py-1">
@@ -102,7 +91,7 @@ function progress(budget: BudgetDto): number {
         @click="open(view.overall)"
       >
         <div class="flex items-baseline justify-between gap-3">
-          <span class="text-[0.9375rem] text-ink">整月总额</span>
+          <span class="text-[0.9375rem] text-ink">总预算</span>
           <span class="num text-[0.9375rem] text-ink">
             {{ formatYuan(view.overall.spentCents) }}
             <span class="text-ink-faint">/ {{ formatYuan(view.overall.amountCents) }}</span>
@@ -137,7 +126,7 @@ function progress(budget: BudgetDto): number {
     </p>
 
     <p class="px-5 pb-4 text-[0.75rem] leading-relaxed text-ink-faint">
-      预算只管住「知道花了多少」，不会阻止记账
+      预算用于查看支出进度，超支不影响记账
     </p>
 
     <BudgetSheet

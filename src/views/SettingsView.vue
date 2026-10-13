@@ -1,19 +1,5 @@
 <script setup lang="ts">
-/**
- * 设置 —— 一叠小票。
- *
- * 与「一天一张票」是同一条规则：一段独立的东西就是一张独立的纸。
- * 账户、分类、运行状态、这台设备、关于，各是一张票，票与票之间露出台面色。
- *
- * 控件（「添加」「编辑」）与页面抬头放在灰台面上，不放在票里 ——
- * 票是记录，机器那一侧才放能改变状态的东西。
- *
- * 自部署项目最常见的失败是「环境变量没配好」和「连接串写错」，
- * 而部署者能看到的往往只有一句 500。所以运行状态把服务端自检结果原样摊开：
- * 数据库通不通、缺哪个变量，一眼可见。
- * 刻意不复用 apiFetch：自检接口在未就绪时返回 503，而「未就绪」正是
- * 我们最需要读取并展示的那一种响应。为了一个诊断接口放宽错误处理是值得的。
- */
+/** 账簿设置。自检接口的 503 响应仍需读取，以展示部署问题。 */
 import { ChevronDown, ChevronRight, LogOut, Plus } from '@lucide/vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -88,17 +74,11 @@ function openCategory(category: CategoryDto | null, parent: CategoryNodeDto | nu
   categorySheetOpen.value = true
 }
 
-/**
- * 从树上按 id 找到完整的分类记录（树上的一级缺少 archived 等字段）。
- *
- * 拿不到就直接不打开面板。反过来的话，openCategory(null, null) 会让面板
- * 渲染成「添加一级分类」—— 用户点的是「编辑」，却会提交出一个新分类。
- * 「找不到」被映射成「新建」这个 fallback 形状本身就是错的。
- */
+/** 编辑须读取完整分类，找不到时不得按新建打开。 */
 function editCategory(id: string): void {
   const category = ledger.categoryById.get(id)
   if (!category) {
-    toast.error('这个分类的数据还没载入，请稍后重试。')
+    toast.error('分类尚未加载，请稍后重试。')
     return
   }
   openCategory(category, null)
@@ -162,7 +142,7 @@ async function logout(): Promise<void> {
     </header>
 
     <div class="space-y-6">
-      <!-- ══ 账户 ════════════════════════════════════════════════════════ -->
+      <!-- 账户 -->
       <ReceiptPaper flush>
         <div class="px-5 pt-4">
           <div class="flex items-baseline justify-between gap-3">
@@ -186,7 +166,7 @@ async function logout(): Promise<void> {
         <div v-if="ledger.error" class="px-5 py-4">
           <p class="alert text-[0.8125rem]">{{ ledger.error }}</p>
           <Button variant="outline" size="sm" class="mt-3" @click="ledger.ensure()">
-            重新载入
+            重试
           </Button>
         </div>
 
@@ -194,7 +174,7 @@ async function logout(): Promise<void> {
           v-else-if="ledger.loading && ledger.accounts.length === 0"
           class="px-5 py-4 text-[0.8125rem] text-ink-faint"
         >
-          正在载入账户…
+          正在加载账户…
         </p>
 
         <div v-else class="px-5 py-1">
@@ -239,7 +219,7 @@ async function logout(): Promise<void> {
 
         <div class="px-5 pt-2 pb-4">
           <p class="text-[0.75rem] leading-relaxed text-ink-faint">
-            余额由流水推导，不需要手工维护。
+            余额随流水自动更新。
             <template v-if="ledger.netWorthCents !== 0">
               当前净资产
               <span class="num text-ink-soft">{{ formatYuanWithSymbol(ledger.netWorthCents) }}</span
@@ -249,7 +229,7 @@ async function logout(): Promise<void> {
         </div>
       </ReceiptPaper>
 
-      <!-- ══ 分类 ════════════════════════════════════════════════════════ -->
+      <!-- 分类 -->
       <ReceiptPaper flush>
         <div class="px-5 pt-4">
           <div class="flex items-baseline justify-between gap-3">
@@ -336,7 +316,7 @@ async function logout(): Promise<void> {
                         @click="openCategory(null, node)"
                       >
                         <Plus :size="12" :stroke-width="2" aria-hidden="true" />
-                        在「{{ node.name }}」下添加子目
+                        添加子分类
                       </button>
                     </li>
                   </ul>
@@ -348,29 +328,28 @@ async function logout(): Promise<void> {
 
         <div class="px-5 pt-3 pb-4">
           <p class="text-[0.75rem] leading-relaxed text-ink-faint">
-            分类只有两级，图标只属于一级。内置分类可以改名、可以归档，
-            改名不会让它复活成两条。
+            支持两级分类，图标由一级设置。内置分类可改名或归档，不可删除。
           </p>
         </div>
       </ReceiptPaper>
 
-      <!-- ══ 预算 ════════════════════════════════════════════════════════ -->
+      <!-- 预算 -->
       <ReceiptPaper flush>
         <BudgetSection />
       </ReceiptPaper>
 
-      <!-- ══ 周期记账 ═══════════════════════════════════════════════════ -->
+      <!-- 周期记账 -->
       <ReceiptPaper flush>
         <RecurringSection />
       </ReceiptPaper>
 
-      <!-- ══ 导出 ═══════════════════════════════════════════════════════ -->
+      <!-- 导出 -->
       <ReceiptPaper>
         <ExportSection />
       </ReceiptPaper>
 
 
-      <!-- ══ 运行状态 ════════════════════════════════════════════════════ -->
+      <!-- 运行状态 -->
       <ReceiptPaper>
         <h2 class="font-mono text-[0.9375rem] font-medium text-ink">运行状态</h2>
 
@@ -379,7 +358,7 @@ async function logout(): Promise<void> {
         </div>
 
         <p v-if="healthLoading" class="py-4 text-[0.8125rem] text-ink-faint">
-          正在读取自检结果…
+          正在检查…
         </p>
         <p v-else-if="healthError" class="alert py-4 text-[0.8125rem]">{{ healthError }}</p>
 
@@ -417,7 +396,7 @@ async function logout(): Promise<void> {
 
           <div class="pt-3">
             <p v-if="health.missingEnvVars.length > 0" class="alert text-[0.75rem] leading-relaxed">
-              请在部署环境里补上这些变量
+              缺少以下环境变量
             </p>
             <p
               v-if="health.missingEnvVars.length > 0"
@@ -435,13 +414,13 @@ async function logout(): Promise<void> {
             </p>
 
             <p v-else class="text-[0.75rem] leading-relaxed text-ink-faint">
-              数据库连通、环境变量齐全，这本账簿可以正常使用。
+              运行正常。
             </p>
           </div>
         </template>
       </ReceiptPaper>
 
-      <!-- ══ 这台设备 ════════════════════════════════════════════════════ -->
+      <!-- 设备 -->
       <ReceiptPaper>
         <h2 class="font-mono text-[0.9375rem] font-medium text-ink">这台设备</h2>
 
@@ -450,7 +429,7 @@ async function logout(): Promise<void> {
         </div>
 
         <p class="pt-3 text-[0.75rem] leading-relaxed text-ink-soft">
-          退出后需要重新输入访问密钥。账目本身不受影响。
+          退出后需重新登录，账目保留。
         </p>
 
         <Button variant="outline" size="lg" class="mt-3.5 w-full" :disabled="loggingOut" @click="logout">
@@ -459,7 +438,7 @@ async function logout(): Promise<void> {
         </Button>
       </ReceiptPaper>
 
-      <!-- ══ 关于 ════════════════════════════════════════════════════════ -->
+      <!-- 关于 -->
       <ReceiptPaper>
         <h2 class="font-mono text-[0.9375rem] font-medium text-ink">关于</h2>
 

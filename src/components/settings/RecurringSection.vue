@@ -1,16 +1,5 @@
 <script setup lang="ts">
-/**
- * 设置页的「周期记账」版块。
- *
- * 列表上每一行必须回答三个问题，缺一个用户就不信任这个功能：
- *   1. 什么时候发生 —— describeSchedule
- *   2. 下一次是哪天 —— nextOccurrence（在服务端算，见 contracts.ts 的说明）
- *   3. 已经生成了几笔 —— generatedCount
- *
- * 第 2 条尤其不能省。周期记账是唯一一种「用户不操作、数据也会变」的功能，
- * 看不到下一次的日期，用户就只能等某天突然发现账本里多了一笔，
- * 然后怀疑是这应用出了错。
- */
+/** 周期规则列表，展示频率、下次日期与已生成笔数。 */
 import { computed, ref, watch } from 'vue'
 import { Plus } from '@lucide/vue'
 import { toast } from 'vue-sonner'
@@ -31,7 +20,7 @@ const page = useResource(() => queries.recurringRules())
 
 const sheetOpen = ref(false)
 const editing = ref<RecurringRuleDto | null>(null)
-/** 正在切换启停的那条规则的 id —— 防止连点，也让按钮能显示「处理中」 */
+/** 当前启停请求的规则 ID，用于阻止重复提交。 */
 const toggling = ref<string | null>(null)
 
 watch(
@@ -47,26 +36,13 @@ function open(rule: RecurringRuleDto | null): void {
   sheetOpen.value = true
 }
 
-/**
- * 规则被保存或删除之后必须让整本账簿重新读取。
- *
- * 新建一条开始日期在过去的规则会立刻补出一批流水，而概览与流水页
- * 手里还是旧数据 —— 不 touch 的话它们会一直显示旧数字，
- * 直到用户手动切一次月份才「突然」变对。
- */
+/** 规则变更可能生成流水，须同步刷新账簿数据。 */
 function afterChange(): void {
   void page.load()
   ledger.touch()
 }
 
-/**
- * 停用与启用走同一个接口。
- *
- * 必须有 try/catch：这个按钮是乐观的（点完才去请求），
- *   而失败时如果只抛出去，列表不会刷新、用户看不到任何变化 ——
- *   他会以为自己点漏了，然后反复点。同类操作（BudgetSheet / RecurringSheet）
- *   都有 toast，只有这里是漏的。
- */
+/** 启停请求失败时提示错误，并保留原状态。 */
 async function toggle(rule: RecurringRuleDto): Promise<void> {
   toggling.value = rule.id
   try {
@@ -102,11 +78,11 @@ async function toggle(rule: RecurringRuleDto): Promise<void> {
 
     <div v-if="page.error.value" class="px-5 py-4">
       <p class="alert text-[0.8125rem]">{{ page.error.value }}</p>
-      <Button variant="outline" size="sm" class="mt-3" @click="page.load()">重新载入</Button>
+      <Button variant="outline" size="sm" class="mt-3" @click="page.load()">重试</Button>
     </div>
 
     <p v-else-if="page.initial.value" class="px-5 py-4 text-[0.8125rem] text-ink-faint">
-      正在载入规则…
+      正在加载规则…
     </p>
 
     <div v-else-if="rules.length > 0" class="divide-y divide-rule-soft px-5 py-1">
@@ -141,20 +117,11 @@ async function toggle(rule: RecurringRuleDto): Promise<void> {
             ·
             <template v-if="rule.nextOccurrence">下次 {{ shortDateKey(rule.nextOccurrence) }}</template>
             <template v-else-if="!rule.isActive">已停用</template>
-            <template v-else>没有下一次</template>
+            <template v-else>已结束</template>
             · 已生成 {{ rule.generatedCount }} 笔
           </p>
         </button>
 
-        <!--
-          停用 / 启用做成行内的小字，而不是另起一排按钮。
-          它不是这个列表的主要动作（主要动作是「点进去改规则」），
-          而一个与主要动作同样显眼的开关会让用户误以为「启用中」是个需要处理的状态。
-
-          但这行小字只有 18px 高，够不到 24px 的触摸目标下限，而且它不在句子里，
-          用不上行内例外。用伪元素把可点区域上下各撑 6px、左右各 8px：
-          视觉一点没变，能点到的地方从 52×18 变成 68×30。
-        -->
         <button
           type="button"
           class="machine relative mt-1.5 underline decoration-rule decoration-1 underline-offset-2 disabled:no-underline after:absolute after:-inset-x-2 after:-inset-y-1.5 after:content-['']"
@@ -167,11 +134,11 @@ async function toggle(rule: RecurringRuleDto): Promise<void> {
     </div>
 
     <p v-else class="px-5 py-4 text-[0.8125rem] text-ink-faint">
-      还没有周期规则。房租、话费、订阅这类每月固定的一笔，交给它自动记。
+      暂无规则，可添加房租、订阅等固定收支。
     </p>
 
     <p class="px-5 pb-4 text-[0.75rem] leading-relaxed text-ink-faint">
-      规则在被打开时补生成，不会重复计入
+      打开应用时自动补记，停用后保留已有账目
     </p>
 
     <RecurringSheet v-model:open="sheetOpen" :rule="editing" @saved="afterChange" @deleted="afterChange" />

@@ -1,17 +1,5 @@
 <script setup lang="ts">
-/**
- * 访问密钥页 —— 这本账簿唯一的一扇门。
- *
- * 它也是一张小票：从打印机里吐出来的第一张纸，上面印着「请输入密钥」。
- * 于是整本账簿从第一屏起就是同一套语言 —— 用户看到的第一个界面
- * 就已经是那叠纸的第一张。
- *
- * 两个保留的刻意选择：
- *   1. 输入框不是「框」，是一条墨线。写在这条线上的东西才像登录一本账簿，
- *      而不是登录一个后台系统。也刻意不放 placeholder：一条等着被写上的空线，
- *      比一句看起来像已填入内容的提示语更准确。
- *   2. 页脚把「数据在哪里」讲清楚。自部署的人最需要知道的就是这件事。
- */
+/** 访问密钥登录页，展示会话状态与数据存储说明。 */
 import { LoaderCircle } from '@lucide/vue'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -38,8 +26,7 @@ const errorText = computed(() => localError.value ?? session.errorMessage)
 
 onMounted(async () => {
   await nextTick()
-  // 从主屏图标点进来的人唯一想做的事就是输密钥，先把光标放好。
-  // iOS 上无用户手势的聚焦常被忽略，所以这只是锦上添花，不作为依赖。
+  // 尝试自动聚焦；iOS 无用户手势时可能忽略。
   inputEl.value?.focus()
 })
 
@@ -51,8 +38,7 @@ function clearErrors(): void {
 async function submit(): Promise<void> {
   if (submitting.value) return
 
-  // 空输入不做「按钮置灰」处理：置灰不告诉任何人原因，那是一个死胡同。
-  // 允许按下去，然后直接说是哪里不对。
+  // 允许空值提交，并显示明确校验提示。
   const value = key.value.trim()
   if (value === '') {
     localError.value = '请输入访问密钥'
@@ -68,9 +54,7 @@ async function submit(): Promise<void> {
 
   key.value = ''
 
-  // 被守卫拦下来时记住了原目的地，登录后直接送达，不再多走一步。
-  // 只接受站内绝对路径：next=//evil.com 这类值虽然不会被 vue-router
-  // 当作跳转（pushState 跨源会抛 SecurityError），但让它进到这里没有好处。
+  // 登录后返回原页面，仅接受站内绝对路径。
   const rawNext = route.query.next
   const next =
     typeof rawNext === 'string' && rawNext.startsWith('/') && !rawNext.startsWith('//')
@@ -100,7 +84,6 @@ async function submit(): Promise<void> {
         <form class="pt-4" novalidate @submit.prevent="submit">
           <label for="access-key" class="receipt-label block">访问密钥</label>
 
-          <!-- 一条墨线，而不是一个框。写在线上的东西才像登录一本账簿。 -->
           <input
             id="access-key"
             ref="inputEl"
@@ -122,12 +105,12 @@ async function submit(): Promise<void> {
             class="mt-3 text-[0.75rem] leading-relaxed"
             :class="errorText ? 'alert' : 'text-ink-faint'"
           >
-            {{ errorText ?? '登录状态会保存在这台设备上，之后不必重复输入。' }}
+            {{ errorText ?? '此设备会记住登录状态。' }}
           </p>
 
           <Button type="submit" size="lg" class="mt-6 w-full" :disabled="submitting">
             <LoaderCircle v-if="submitting" :size="16" class="animate-spin" aria-hidden="true" />
-            {{ submitting ? '正在核对' : '进入账簿' }}
+            {{ submitting ? '正在登录' : '进入账簿' }}
           </Button>
         </form>
 
@@ -137,7 +120,7 @@ async function submit(): Promise<void> {
 
         <div class="pt-3 text-center">
           <p class="machine leading-relaxed">账目保存在你自己的 PostgreSQL 数据库里</p>
-          <p class="machine leading-relaxed">访问密钥只在服务端比对，不会下发到浏览器</p>
+          <p class="machine leading-relaxed">访问密钥仅由服务端验证</p>
         </div>
 
         <div class="pt-4">

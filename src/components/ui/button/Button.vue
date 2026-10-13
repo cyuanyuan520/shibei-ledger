@@ -10,8 +10,7 @@ interface Props extends PrimitiveProps {
   class?: HTMLAttributes['class']
 }
 
-// as="button" 保证渲染成真正的 <button>：键盘、焦点、表单语义都靠它，
-// reka-ui 的 Primitive 会在需要时自动降级为其它标签。
+// 默认使用原生 button，保留键盘、焦点与表单语义。
 const props = withDefaults(defineProps<Props>(), { as: 'button' })
 </script>
 
