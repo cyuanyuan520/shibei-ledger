@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, test } from 'vitest'
-import { buildStats, type StatsGroup } from '../../api/_lib/stats.ts'
+import { buildStats, type StatsGroup } from '../../server/_lib/stats.ts'
 
 function group(
   date: string, kind: StatsGroup['kind'], amountCents: number,

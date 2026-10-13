@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { verifyAccessKey } from '../../api/_lib/auth.ts'
+import { verifyAccessKey } from '../../server/_lib/auth.ts'
 
 /** 未设置的变量统一置空，避免读到真实环境。 */
 function configure(plain?: string): void {

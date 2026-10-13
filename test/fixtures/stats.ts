@@ -1,5 +1,5 @@
 import type { BudgetDto, StatsResponse } from '@shared/contracts'
-import { buildStats, type StatsGroup } from '../../api/_lib/stats.ts'
+import { buildStats, type StatsGroup } from '../../server/_lib/stats.ts'
 import { shiftMonthKey } from '@/lib/date'
 
 export function statsGroup(

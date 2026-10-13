@@ -18,13 +18,13 @@
  * 这个文件就是为了把那条机制钉死。它用自己签发的 token 来构造「剩余寿命不足
  * 一半」的状态，因为等 200 天显然不现实。
  *
- * 注意耦合：JWT_ISSUER / JWT_AUDIENCE 是从 api/_lib/auth.ts 抄过来的字面量。
+ * 注意耦合：JWT_ISSUER / JWT_AUDIENCE 是从 server/_lib/auth.ts 抄过来的字面量。
  * 这是有意的 —— 如果哪天改了它们却没改这里，测试会立刻失败，那正是我想要的。
  */
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 import { SignJWT } from 'jose'
-import { json, route, type ApiRequest, type ApiResponse } from '../api/_lib/route.ts'
+import { json, route, type ApiRequest, type ApiResponse } from '../server/_lib/route.ts'
 
 const SECRET = 'b'.repeat(64)
 process.env.SESSION_SECRET = SECRET

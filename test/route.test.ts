@@ -4,7 +4,7 @@
 /** 验证路由方法、鉴权、同源保护与错误响应契约。 */
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import { ApiError, json, route, type ApiRequest, type ApiResponse } from '../api/_lib/route.ts'
+import { ApiError, json, route, type ApiRequest, type ApiResponse } from '../server/_lib/route.ts'
 
 interface ResState {
   statusCode: number

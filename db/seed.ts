@@ -1,7 +1,7 @@
 /** 按 seedKey 补齐预置项并同步图标、排序，不覆盖名称、归档状态或初始余额。 */
 import { existsSync } from 'node:fs'
 import { eq, isNotNull } from 'drizzle-orm'
-import { db, sql } from '../api/_lib/db.ts'
+import { db, sql } from '../server/_lib/db.ts'
 import {
   ACCOUNTS,
   EXPENSE_CATEGORIES,

@@ -11,6 +11,7 @@ describe('Function TypeScript 配置', () => {
   test('根配置和 API 专用配置都显式启用 Node 类型', () => {
     expect(json('tsconfig.json').compilerOptions.types).toContain('node')
     expect(json('api/tsconfig.json').compilerOptions.types).toContain('node')
+    expect(json('api/tsconfig.json').compilerOptions.rewriteRelativeImportExtensions).toBe(true)
     expect(json('api/tsconfig.json').extends).toBe('../tsconfig.node.json')
     expect(json('package.json').devDependencies['@types/node']).toBeTruthy()
   })
@@ -32,5 +33,29 @@ describe('Function TypeScript 配置', () => {
     const program = ts.createProgram([filename], parsed.options, host)
     const diagnostics = ts.getPreEmitDiagnostics(program)
     expect(diagnostics.map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'))).toEqual([])
+  })
+})
+
+describe('Vercel Function 拓扑', () => {
+  test('api 目录只保留一个可部署的 TypeScript 入口', () => {
+    const sourceFiles = ts.sys.readDirectory(path.join(root, 'api'), ['.ts']).map((file) => path.relative(root, file).replaceAll('\\', '/')).sort()
+    expect(sourceFiles).toEqual(['api/index.ts'])
+    expect(sourceFiles.length).toBeLessThanOrEqual(12)
+    expect(json('vercel.json').functions).toEqual({ 'api/index.ts': { maxDuration: 15 } })
+  })
+
+  test('API rewrite 优先于 SPA fallback，函数区域仍为新加坡', () => {
+    const config = json('vercel.json')
+    expect(config.rewrites[0]).toEqual({ source: '/api/:path*', destination: '/api/index' })
+    expect(config.rewrites[1].destination).toBe('/index.html')
+    expect(config.regions).toEqual(['sin1'])
+  })
+
+  test('本地开发与部署共用入口，业务和请求参数只由共享路由处理', () => {
+    const dev = readFileSync(path.join(root, 'tools/dev-api.ts'), 'utf8')
+    const entry = readFileSync(path.join(root, 'api/index.ts'), 'utf8')
+    expect(dev).toContain("path.join(root, 'api/index.ts')")
+    expect(dev).not.toContain('function resolveIn(')
+    expect(entry).toContain("from '../server/router.ts'")
   })
 })

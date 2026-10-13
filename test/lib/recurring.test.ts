@@ -5,7 +5,7 @@ import {
   occurrences,
   planFor,
   type RecurringRuleShape,
-} from '../../api/_lib/recurring.ts'
+} from '../../server/_lib/recurring.ts'
 
 function rule(overrides: Partial<RecurringRuleShape> = {}): RecurringRuleShape {
   return {

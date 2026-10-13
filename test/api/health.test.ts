@@ -1,10 +1,10 @@
 // @vitest-environment node
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import type { ApiRequest, ApiResponse } from '../../api/_lib/route.ts'
-import handler from '../../api/health.ts'
+import type { ApiRequest, ApiResponse } from '../../server/_lib/route.ts'
+import handler from '../../server/health.ts'
 
-vi.mock('../../api/_lib/db.ts', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../../api/_lib/db.ts')>(),
+vi.mock('../../server/_lib/db.ts', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../server/_lib/db.ts')>(),
   sql: () => async () => [],
 }))
 

@@ -37,6 +37,7 @@
     "drizzle.config.ts",
     "neon.ts",
     "api/**/*.ts",
+    "server/**/*.ts",
     "db/**/*.ts",
     "tools/**/*.ts",
     "shared/**/*.ts"

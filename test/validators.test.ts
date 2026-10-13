@@ -30,7 +30,7 @@ import {
   categoryUpdateSchema,
   transactionCreateSchema,
   transactionUpdateSchema,
-} from '../api/_lib/validators.ts'
+} from '../server/_lib/validators.ts'
 
 const UPDATE_SCHEMAS = {
   accountUpdateSchema,

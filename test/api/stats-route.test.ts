@@ -1,15 +1,15 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { StatsResponse } from '../../shared/contracts.ts'
-import type { ApiRequest, ApiResponse } from '../../api/_lib/route.ts'
-import handler from '../../api/stats.ts'
+import type { ApiRequest, ApiResponse } from '../../server/_lib/route.ts'
+import handler from '../../server/stats.ts'
 
 const { sqlTag, session } = vi.hoisted(() => ({ sqlTag: vi.fn(), session: vi.fn() }))
-vi.mock('../../api/_lib/db.ts', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../../api/_lib/db.ts')>(),
+vi.mock('../../server/_lib/db.ts', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../server/_lib/db.ts')>(),
   sql: () => sqlTag,
 }))
-vi.mock('../../api/_lib/auth.ts', () => ({ requireSession: session }))
+vi.mock('../../server/_lib/auth.ts', () => ({ requireSession: session }))
 
 async function request(query: ApiRequest['query']) {
   let body = ''

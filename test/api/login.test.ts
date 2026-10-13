@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import type { ApiRequest, ApiResponse } from '../../api/_lib/route.ts'
-import handler from '../../api/auth/login.ts'
+import type { ApiRequest, ApiResponse } from '../../server/_lib/route.ts'
+import handler from '../../server/auth/login.ts'
 
 const KEY = 'plain-access-key-0001'
 
