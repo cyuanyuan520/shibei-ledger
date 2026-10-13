@@ -2,7 +2,6 @@
 /** 应用布局，内容最大宽度为 400px，记账面板常驻。 */
 import { RouterView } from 'vue-router'
 import AppNav from '@/components/AppNav.vue'
-import StaleHint from '@/components/StaleHint.vue'
 import TxnSheet from '@/components/TxnSheet.vue'
 </script>
 
@@ -13,7 +12,6 @@ import TxnSheet from '@/components/TxnSheet.vue'
       <RouterView />
     </main>
     <AppNav />
-    <StaleHint />
 
     <!-- 记账面板常驻，切页时保留输入。 -->
     <TxnSheet />

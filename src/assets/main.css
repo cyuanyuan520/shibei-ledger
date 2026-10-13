@@ -147,38 +147,32 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  /* 固定背景图层承载点阵、纹理与光照，不随内容高度拉伸。 */
+  /* 48px 纹样平铺在固定背景上，小票间隙与窄边缘也能显示细节。 */
   body::before {
     content: '';
     position: fixed;
     inset: 0;
-    /* 位于页面内容之下 */
     z-index: -1;
     pointer-events: none;
-
     background-color: var(--counter);
     background-image:
-      /* 粗点阵 */
-      radial-gradient(circle, rgb(10 10 10 / 11%) 1.4px, transparent 1.9px),
-      /* 细点阵 */
-      radial-gradient(circle, rgb(10 10 10 / 6.8%) 1px, transparent 1.4px),
-      /* 颗粒纹理 */
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='0.34'/%3E%3C/svg%3E"),
-      /* 左上光照 */
-      linear-gradient(152deg, rgb(255 255 255 / 62%) 0%, rgb(255 255 255 / 0%) 46%),
-      /* 顶部柔光 */
-      radial-gradient(ellipse 120% 70% at 42% -8%, rgb(255 255 255 / 46%) 0%, transparent 58%),
-      /* 边缘压暗 */
-      radial-gradient(ellipse 96% 78% at 50% 34%, rgb(10 10 10 / 0%) 40%, rgb(10 10 10 / 4%) 66%, rgb(10 10 10 / 8%) 100%);
-    background-size:
-      100px 100px,
-      20px 20px,
-      200px 200px,
-      100% 100%,
-      100% 100%,
-      100% 100%;
+      url('./ledger-pattern.svg'),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    background-size: 48px 48px, 160px 160px;
+    background-position: -2px -3px, 0 0;
+    background-repeat: repeat;
+    animation: backdrop-flow 3.2s linear infinite paused;
   }
 
+  html[data-updating] body::before {
+    animation-play-state: running;
+  }
+
+  /* 每次移动一个纹样单元，循环接缝与暂停位置保持连续。 */
+  @keyframes backdrop-flow {
+    from { background-position: -2px -3px, 0 0; }
+    to { background-position: 46px -51px, 0 0; }
+  }
   /* 键盘焦点使用实线描边。 */
   :focus-visible {
     outline: 2px solid var(--ring);
@@ -194,6 +188,9 @@
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
+    }
+    body::before {
+      animation: none !important;
     }
   }
 }
