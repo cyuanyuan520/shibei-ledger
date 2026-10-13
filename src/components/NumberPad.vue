@@ -52,7 +52,7 @@ onBeforeUnmount(cancelHold)
 </script>
 
 <template>
-  <div class="grid grid-cols-3 border-t border-ink">
+  <div class="touch-pan-x touch-pan-y grid grid-cols-3 border-t border-ink">
     <button
       v-for="(key, index) in KEYS"
       :key="key"
@@ -74,6 +74,7 @@ onBeforeUnmount(cancelHold)
       :class="clearing ? 'bg-ink text-paper' : ''"
       :aria-label="clearing ? '正在清空' : '退格，长按清空'"
       @pointerdown="startHold"
+      @pointerup="cancelHold"
       @click="onBackspace"
       @pointerleave="cancelHold"
       @pointercancel="cancelHold"

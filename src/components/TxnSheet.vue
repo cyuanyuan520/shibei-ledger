@@ -361,7 +361,7 @@ async function remove(): Promise<void> {
           maxlength="60"
           placeholder="备注"
           aria-label="备注"
-          class="w-full bg-transparent py-2.5 text-[0.875rem] text-ink placeholder:text-ink-faint focus-visible:shadow-[inset_0_-2px_0_var(--ink)] focus-visible:outline-none"
+          class="w-full bg-transparent py-2.5 text-base text-ink placeholder:text-ink-faint focus-visible:shadow-[inset_0_-2px_0_var(--ink)] focus-visible:outline-none"
           @keydown.enter="save"
         />
       </div>

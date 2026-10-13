@@ -65,7 +65,7 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <div class="flex min-h-dvh flex-col px-3">
+  <div class="flex min-h-dvh flex-col px-[max(0.75rem,env(safe-area-inset-left),env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
     <div class="mx-auto flex w-full max-w-[25rem] flex-1 flex-col justify-center py-10">
       <ReceiptPaper>
         <!-- 票头：贝形标记 + 店名 -->

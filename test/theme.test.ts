@@ -201,8 +201,8 @@ describe('iOS 沉浸式：状态栏归内容或归系统，两个值必须成对
       expect(shell, '沉浸式下 AppShell 必须自己让出状态栏高度').toContain(
         'pt-[env(safe-area-inset-top)]',
       )
-      expect(boot, '沉浸式下首屏也得让 —— 不然挂载时会往下跳 47px').toContain(
-        'env(safe-area-inset-top)',
+      expect(boot, '首屏与应用必须使用同一顶部安全区，避免挂载时跳动').toMatch(
+        /env\(safe-area-inset-top(?:,\s*0px)?\)/,
       )
     } else {
       expect(shell, '非沉浸式下系统已经让过位了，这里不该再让一次').not.toContain(

@@ -137,6 +137,8 @@
   html {
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
+    /* 触摸仅用于滚动，连按按钮和捏合不改变应用视口缩放。 */
+    touch-action: pan-x pan-y;
     background-color: var(--ink);
     /* 预留固定导航高度，与 AppShell 底部间距一致，避免遮挡键盘焦点。 */
     scroll-padding-bottom: calc(3.5rem + 1.5rem + env(safe-area-inset-bottom));
@@ -149,6 +151,7 @@
     font-family: var(--font-sans);
     /* 这是应用而不是网页：禁用橡皮筋回弹，避免整页跟着手指位移 */
     overscroll-behavior-y: none;
+    touch-action: pan-x pan-y;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
   }
@@ -358,6 +361,14 @@
 
 /* 无层级主题样式覆盖组件库工具类，保持纸面与运动规则一致。 */
 
+/* 触屏输入至少为 16px，避免 WebKit 聚焦时自动放大视口。 */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: max(1rem, 16px);
+  }
+}
 /* 半透明遮罩保留当前页面背景。 */
 [data-slot='dialog-overlay'],
 [data-slot='alert-dialog-overlay'],
@@ -496,7 +507,7 @@
 /* 子路由共享台面与导航，离场页面不参与布局和点击。 */
 .route-stage {
   position: relative;
-  min-height: calc(100dvh - 5rem - env(safe-area-inset-bottom));
+  min-height: calc(100dvh - env(safe-area-inset-top) - 5rem - env(safe-area-inset-bottom));
   overflow-x: clip;
 }
 

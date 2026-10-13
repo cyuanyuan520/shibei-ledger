@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5"
+      content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
     <title>拾贝记账</title>
     <meta name="description" content="拾贝记账 —— 开源、个人自部署的记账应用" />
@@ -17,7 +17,7 @@
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="拾贝" />
     <meta name="format-detection" content="telephone=no" />
   </head>
@@ -38,7 +38,11 @@
        */
       .boot {
         min-height: 100dvh;
-        padding: 1rem 0.75rem;
+        box-sizing: border-box;
+        padding: calc(1rem + env(safe-area-inset-top, 0px))
+          max(0.75rem, env(safe-area-inset-right, 0px))
+          calc(1rem + env(safe-area-inset-bottom, 0px))
+          max(0.75rem, env(safe-area-inset-left, 0px));
         /* 禁用橡皮筋回弹，与应用主体一致 */
         overscroll-behavior-y: none;
       }
