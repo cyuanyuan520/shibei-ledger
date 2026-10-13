@@ -1,18 +1,4 @@
-/**
- * 本地开发时的 API 运行时。
- *
- * 把 `api/**\/*.ts` 里那些「(req, res) => void」的 Vercel 风格处理函数挂到
- * Vite dev server 上，于是 `npm run dev` 一条命令就能前后端联调，
- * 不需要 vercel CLI、不需要第二个端口、也不需要代理配置。
- *
- * 设计约束（与线上一致性）：
- *   只有标准 Node `http` 能力会被注入 —— req.query / req.body / req.cookies。
- *   处理函数里禁止使用 `res.json()`、`res.status()` 这类 Vercel 专有 helper，
- *   统一走 `api/_lib/http.ts` 里的封装。这样本地与线上行为完全一致。
- *
- * 文件路由规则对齐 Vercel：支持 `xxx.ts`、`xxx/index.ts`、`[param].ts`、
- * `[param]/index.ts` 与 `[...slug]` 捕获全段；动态段会合并进 req.query。
- */
+/** 将文件路由 API 挂载到 Vite，使用标准 Node HTTP 能力，静态路由优先于动态路由。 */
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import type { Dirent } from 'node:fs'
 import type { IncomingMessage } from 'node:http'
@@ -131,13 +117,7 @@ const DYNAMIC_SEGMENT = /^\[([A-Za-z0-9_]+)\]$/
 /** `[...xxx]` 形式的捕获全段 */
 const CATCH_ALL_SEGMENT = /^\[\.\.\.([A-Za-z0-9_]+)\]$/
 
-/**
- * 把路径段解析成 api/ 下的文件，同时收集动态段的参数。
- *
- * 优先级：精确目录 → 精确文件（仅末段）→ `[param]` 动态段 → `[...slug]` 捕获全段。
- * 这个顺序很重要：静态路由必须永远胜过动态路由，否则
- * `api/transactions/stats.ts` 会被 `api/transactions/[id].ts` 抢走。
- */
+/** 按精确目录、精确文件、动态段、剩余路径的顺序解析路由。 */
 function resolveIn(root: string, segments: string[]): Resolved | null {
   if (segments.length === 0) {
     const index = path.join(root, 'index.ts')
@@ -159,9 +139,7 @@ function resolveIn(root: string, segments: string[]): Resolved | null {
 
   const entries = readdirSafe(root)
 
-  // `[param]`：单个路径段。
-  // 文件名要先去掉 `.ts` 再匹配 —— 拿 `[id].ts` 去匹配 `^\[[\w]+\]$` 永远不会命中，
-  // 而症状是「路由明明存在却返回 404」，很难一眼看出来。
+  // 去掉扩展名后匹配单路径动态参数。
   for (const entry of entries) {
     if (entry.isDirectory()) {
       const matched = DYNAMIC_SEGMENT.exec(entry.name)
@@ -214,14 +192,7 @@ export function devApi(): Plugin {
     configResolved(config) {
       root = config.root
 
-      // 把 .env.local / .env 注入 process.env，供 api/ 下的处理函数读取。
-      //
-      // 为什么不用 Vite 默认行为：Vite 只会把 VITE_ 前缀的变量交给客户端，
-      // 而服务端代码需要的是 DATABASE_URL 这类不该带前缀的变量。
-      //
-      // 为什么空前缀是安全的：Vite 在框架层就拒绝空前缀进入 envPrefix
-      //（会直接抛错），且 config.env 的解析时机早于任何 configResolved，
-      // 所以这次写入只影响 process.env，不会进入 import.meta.env。
+      // 服务端配置仅注入 process.env，不暴露到客户端 import.meta.env。
       const fileEnv = loadEnv(config.mode, config.envDir ?? root, '')
       for (const [name, value] of Object.entries(fileEnv)) {
         if (process.env[name] === undefined) process.env[name] = value
@@ -251,9 +222,7 @@ export function devApi(): Plugin {
           res.end(JSON.stringify({ error: '接口不存在', code: 'not_found' }))
         }
 
-        // 以 `_` 开头的路径段是内部模块，Vercel 不会为其建立路由。
-        // 这里必须同样拒掉：否则 GET /api/_lib/auth.ts 会把服务端源码
-        // 交给 Vite 的静态中间件直接返回（配合 host:true 就是局域网源码泄露）。
+        // 拒绝内部模块路径，防止服务端源码被静态中间件返回。
         if (segments.some((s) => s.startsWith('_'))) return notFound()
 
         const resolved = resolveIn(path.join(root, 'api'), segments)
@@ -276,9 +245,7 @@ export function devApi(): Plugin {
             }
 
             const augmented = req as IncomingMessage & Record<string, unknown>
-            // 路由参数与查询串**分开保存**，不混成一个袋子。
-            // 合并的话 ?id= 会盖掉路径里的 id，而 Vercel 的优先级恰好相反 ——
-            // 那就成了「本地删 A、线上删 B」这类最难查的分叉。
+            // 路径参数独立保存，防止查询串覆盖资源 ID。
             augmented.params = resolved.params
             augmented.query = parseQuery(url)
             augmented.cookies = parseCookies(req.headers.cookie)

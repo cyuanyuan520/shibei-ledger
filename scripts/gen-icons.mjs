@@ -1,15 +1,4 @@
-/**
- * 从 public/icon.svg 生成 PWA 需要的全部 PNG 图标。
- *
- *   npm run icons
- *
- * 为什么要脚本而不是手工导图：图标是构建输入，必须能被任何人复现。
- * 向量源文件（public/icon.svg）是唯一真源，PNG 只是它的产物。
- *
- * maskable 版本的处理：把「贝」围绕画布中心缩到 80%，底色墨块保持满幅。
- * Android 会把 maskable 图标裁成圆形、方圆形或水滴形，安全区是内切圆（直径 80%）；
- * 缩小主体是唯一能保证被任意形状裁切后笔画仍然完整的手段。
- */
+/** 从 SVG 生成 PWA 图标，maskable 主体限制在中心 80% 安全区。 */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { Resvg } from '@resvg/resvg-js'
@@ -18,17 +7,7 @@ const ROOT = path.resolve(import.meta.dirname, '..')
 const SOURCE = path.join(ROOT, 'public', 'icon.svg')
 const OUT_DIR = path.join(ROOT, 'public', 'icons')
 
-/**
- * 与 --ink 一致。写死是必要的：SVG 里读不到 CSS 变量。
- *
- * 它曾经写的是 #1A1D1C，而注释就写着「与 --ink 一致」——
- *   而 --ink 是 #0A0A0A。一句写着「一致」的注释比没有注释更坏：
- *   下一个人读到这里就不会去核对。
- *
- *   现在 test/theme.test.ts 里有一条测试盯着这个常量与 --ink 相等。
- *   （它同时也盯着 public/icon.svg 与 favicon.svg 里的色值 ——
- *    那两个才是图标真正的颜色来源，这个常量只用于 maskable 的底。）
- */
+/** 图标背景须与主题 ink 色值一致，SVG 无法读取 CSS 变量。 */
 const INK = '#0A0A0A'
 
 const svg = readFileSync(SOURCE, 'utf8')

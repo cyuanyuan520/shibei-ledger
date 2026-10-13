@@ -1,19 +1,4 @@
-/**
- * 生成访问密钥与哈希。
- *
- *   npm run secrets              → 生成一个随机强密钥，并给出它的哈希
- *   npm run secrets -- "我的口令"  → 把你自己的口令算成哈希
- *
- * 生成端与校验端（api/_lib/auth.ts）的唯一契约是自描述的哈希格式
- * scrypt:N:r:p:salt:hash：参数写在字符串里，所以两边永远不会漂移。
- *
- * 用 : 而不是 PHC 惯例的 $：这个值要经过 .env + dotenv、Docker --env-file
- * 等一堆解析器，而 dotenv 系会把 $VAR 当变量展开，把哈希静默截断。
- * : 在所有环节里都是字面量。
- *
- * 哈希参数刻意取得比 Node 默认值更重：密钥是这台服务器的唯一入口，
- * 多花 100ms 换来「在线爆破每秒只能试个位数次」是划算的。
- */
+/** 生成随机或指定访问密钥的 scrypt 哈希，冒号分隔避免环境变量展开。 */
 import { randomBytes, scrypt as scryptCallback } from 'node:crypto'
 import { promisify } from 'node:util'
 

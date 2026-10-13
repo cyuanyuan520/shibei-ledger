@@ -1,20 +1,4 @@
-/**
- * 从 shadcn-vue 注册表拉取组件源码。
- *
- *   node scripts/fetch-shadcn.mjs [组件名...]
- *
- * ── 为什么不用 npx shadcn-vue add
- * shadcn 的组件本质就是「复制进你项目的源文件」，CLI 只负责把注册表里的
- * JSON 解开落盘。而 CLI 内部的 HTTP 客户端不认 HTTP_PROXY（Node 的原生 fetch
- * 在 v24 需要 NODE_USE_ENV_PROXY=1 才认，但 CLI 用的不是原生 fetch），
- * 于是在需要代理的网络环境下它只会报一句「Failed to fetch from registry」。
- *
- * 与其和环境较劲，不如自己取 JSON —— 注册表本来就是公开的静态资源，
- * 流程反而更透明：拉了什么、放了哪些文件、带了哪些 npm 依赖，全部打印出来。
- *
- * 同时它会递归解析 registryDependencies，所以只写业务组件名即可。
- * 已经手写并改造过的组件列在 KEEP 里，绝不被覆盖。
- */
+/** 使用 curl 拉取 shadcn-vue 组件及依赖，保留 KEEP 中的自定义组件。 */
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
@@ -22,10 +6,7 @@ const ROOT = path.resolve(import.meta.dirname, '..')
 const REGISTRY = 'https://shadcn-vue.com/r/styles/new-york-v4'
 const PREFIX = 'registry/new-york-v4/'
 
-/**
- * 已按「贝账」设计语言手写、不允许被注册表版本覆盖的组件。
- * Button 的变体定义（靛墨实底、禁用态用空线框而不是半透明）是整套设计的落点之一。
- */
+/** 自定义组件不可被注册表版本覆盖。 */
 const KEEP = new Set(['button'])
 
 /** 目标目录映射。注册表里的路径前缀决定文件该落到哪里。 */
@@ -46,13 +27,7 @@ const npmDependencies = new Set()
 const written = []
 const visited = new Set()
 
-/**
- * 注册表里的文件互相引用时写的是 @/registry/new-york-v4/ui/button 这种路径
- * （那是它们的发布目录）。落盘前必须改写成项目自己的别名，
- * 否则每个用到 Button 的组件都会报 TS2307。
- *
- * 这里就是 shadcn-vue add 自己做的那一步变换，漏掉它组件一个也编译不过。
- */
+/** 将注册表内部引用路径转换为项目别名。 */
 function rewriteAliases(content) {
   return content
     .replaceAll('@/registry/new-york-v4/ui/', '@/components/ui/')

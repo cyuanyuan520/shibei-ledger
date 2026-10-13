@@ -1,27 +1,4 @@
-/**
- * 演示数据。
- *
- *   npm run seed:demo              # 库里已经有数据时会拒绝
- *   npm run seed:demo -- --force   # 清掉流水/预算/周期规则后重新灌
- *   npm run seed:demo -- --force --months=12
- *
- * 空账本看不出任何东西：统计页全是 0，日历全是空格，趋势是一条平线。
- * 而手动记二十笔来试界面是没人会做的事，于是「这个功能到底好不好用」
- * 永远没有答案。这个脚本把账本一次性填到一个有说服力的状态。
- *
- * 三条设计约束。确定性：用固定的伪随机种子，每次跑出来一模一样的账本，
- * 否则「昨天那张截图和今天这张不一样」会让人怀疑是不是代码变了。
- * 有缺口：当月刻意空掉几天，日历的「哪几天没记」是它的核心价值，满格的
- * 日历看不出这件事。可清理：--force 走的是删光再灌，不做局部回滚，
- * 一个半清半留的状态比两种极端都难解释。
- */
-/*
- * 环境变量由 Node 原生的 --env-file 载入（见 package.json 的 seed:demo），
- * 不引 dotenv —— 为了读一个文件而多一个运行时依赖不划算，
- * 而 Node 从 20.6 起就内置了这件事。
- *
- * 数据库客户端只在清理时用得上（且是可选路径）；写入全部走 HTTP。
- */
+/** 生成可复现的演示数据；force 会清空流水、预算与周期规则，环境变量由 Node 载入。 */
 const BASE = process.env.BASE_URL ?? 'http://127.0.0.1:5173'
 const KEY = process.env.APP_ACCESS_KEY ?? ''
 
@@ -48,10 +25,7 @@ if (!KEY) {
   process.exit(1)
 }
 
-// 确定性伪随机
-//
-// 用 mulberry32：一行实现、周期够长、分布够均匀。
-// 关键是同一种子每次给同一串数，而 Math.random 做不到。
+// 固定种子的伪随机数保证数据可复现。
 let seed = 0x5eed_1ed6
 function rand() {
   seed |= 0
@@ -150,23 +124,11 @@ const WEEKEND = [
   ['餐饮', '夜宵', [2000, 6000], '微信钱包', ['', '烧烤']],
 ]
 
-/**
- * 算出这个月要空掉哪几天。
- *
- * 先算出确定数量的缺口（约 16%），再按权重抽哪几天，权重偏向周末 ——
- * 真实使用里周末更容易忘。
- *
- * 不要改成每天独立掷骰子：随机造数据最容易犯的错是造得太完美，
- * 当月一根缺口都没有，而日历要看的恰恰是「哪几天忘了记」。
- *
- * 固定支出占的日子（房租 1 号、工资 10 号、还款 15 号）永远不算缺口：
- * 那些不是记的，是规则生成的。
- */
+/** 按权重选择约 16% 的未记账日期，排除固定收支与周期规则占用日。 */
 function chooseSkips(month, lastDay, occupied) {
   const candidates = []
   for (let day = 1; day <= lastDay; day += 1) {
-    // 周期规则已经在那天生成过账的日子要排除。周期补生成跑在流水生成之后，
-    // 它会把这些日子填回来，于是一份「保证有缺口」的数据跑出来一个缺口都没有。
+    // 排除周期规则已生成账目的日期，保留演示日历的空缺。
     if (occupied.has(day)) continue
     if (day === 1 || day === 10 || day === 15) continue
     const weekday = weekdayOf(dateKey(month, day))
@@ -205,13 +167,7 @@ async function main() {
   console.log('  ✓ 已登录')
 
   // 安全检查
-  /*
-   * 一定要带全史区间。不带 from/to 时 /api/transactions 默认只返回当月，
-   * 于是当月没有流水时 totalCount 为 0，脚本既不拦也不清，直接往已有的
-   * 全史数据上追加一轮，而日志仍然打印得像一切正常。
-   *
-   * 只取 1 条就够了，这里只需要知道「有」还是「没有」。
-   */
+  /* 检查全部历史记录是否为空，避免仅检查当月后向旧数据追加。 */
   const FULL_HISTORY = 'from=1970-01-01&to=2999-12-31&limit=1'
   const before = await api(`/api/transactions?${FULL_HISTORY}`)
   if (before.totalCount > 0 && !force) {
@@ -226,15 +182,7 @@ async function main() {
   if (before.totalCount > 0) {
     console.log(`\n  清空既有数据…`)
 
-    /*
-     * 必须带一个覆盖全史的区间。
-     *
-     * GET /api/transactions 不给 from/to 时默认只返回当月 ——
-     * 于是第一版只删掉了当月，前几个月的全部留下，再灌一次就变成累积
-     * （跑两次得到约两倍的数据），而输出里「累计 349 笔」看起来完全正常。
-     *
-     * 接口一次最多 1000 条，所以循环删到空为止。
-     */
+    /* 清理须覆盖全部历史，按接口条数上限分批删除直到为空。 */
     for (let round = 0; round < 60; round += 1) {
       const page = await api(`/api/transactions?from=1970-01-01&to=2999-12-31&limit=1000`)
       if (page.days.length === 0) break
@@ -275,16 +223,7 @@ async function main() {
   // 当月键。规则、预算、汇总都要用，所以先算出来。
   const thisMonth = monthKey(0)
 
-  // 周期规则（必须在生成日常流水之前）
-  //
-  // 顺序很关键。
-  //
-  // 第一版把规则放在最后，于是它把我刻意空掉的日子又填了回来
-  // （每天一瓶水、周六的健身房、12 号的音乐会员），
-  // 一份「保证有缺口」的数据跑出来一个缺口都没有。
-  //
-  // 先把规则跑完，再问「这个月哪些天已经有账了」，然后只从剩下的日子里挑缺口 ——
-  // 这样「有缺口」这个约束才真的成立。
+  // 先生成周期账目，再从未占用日期中选择日历空缺。
   const rules = [
     {
       kind: 'expense',
@@ -334,12 +273,7 @@ async function main() {
   const run = await api('/api/recurring/run', { method: 'POST' })
   console.log(`  ✓ 周期规则 ${rules.length} 条，补生成 ${run.created} 笔`)
 
-  /*
-   * 规则占用了当月哪几天。
-   *
-   * 取自实际生成的流水，而不是把规则里的日期再算一遍：后者等于把日期推算
-   * 复制一份，两份实现迟早不一致。
-   */
+  /* 直接读取已生成流水确定占用日，不重复实现周期计算。 */
   const occupied = new Set()
   const june = await api(`/api/stats?month=${thisMonth}&months=2`)
   for (const day of june.daily) {
@@ -450,9 +384,7 @@ async function main() {
   console.log(`\n完成。`)
   console.log(`  本月   ${stats.totals.count} 笔 · 支出 ${(stats.totals.expenseCents / 100).toFixed(2)} · 收入 ${(stats.totals.incomeCents / 100).toFixed(2)}`)
   console.log(`  分类   ${stats.expenseByCategory.map((c) => `${c.name} ${(c.amountCents / 100).toFixed(0)}`).join(' · ')}`)
-  // daily 是「当月每一天一格」，不是「已过几天」。
-  //   这两个数在月中能差一倍，而把它们说成同一个东西，看输出的人会以为
-  //   数据造错了（「才 12 号怎么就 31 天了」）。
+  // daily 包含整月日期，统计已过天数时须排除未来日期。
   const elapsed = stats.daily.filter((d) => d.date <= TODAY).length
   const recorded = stats.daily.filter((d) => d.expenseCents > 0 || d.incomeCents > 0).length
   console.log(`  日历   本月 ${stats.daily.length} 天，已过 ${elapsed} 天，其中 ${recorded} 天有记录（${elapsed - recorded} 天是缺口）`)

@@ -1,21 +1,4 @@
-/**
- * 执行迁移。
- *
- *   npm run db:migrate
- *
- * ── 为什么不用 drizzle-kit migrate
- * 在本项目的实际环境里（Windows + Neon 的 HTTP 驱动），它会在打印完
- * 「Using '@neondatabase/serverless' driver」之后，以退出码 1 结束，
- * 而一个字都不打印：spinner 转完就停，既不建表也不报错。
- * 只能靠反查 information_schema 才知道它什么都没做。
- *
- * 迁移文件的 SQL 本身是正确的 —— 实测「把全部语句放进一个事务里执行」成功。
- * 所以这里只把「执行 + 记账」这一段自己实现：约一百行，行为可预期，报错可见。
- * 迁移文件仍然由 npm run db:generate（drizzle-kit）生成，那部分工作得很好。
- *
- * 记账表的结构与哈希算法与 drizzle 保持一致，将来若切回 drizzle-kit，
- * 它仍然认得这些记录，不会重复执行。
- */
+/** 通过 WebSocket 事务执行迁移，记录表与哈希算法兼容 Drizzle。 */
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
@@ -29,11 +12,7 @@ if (!process.env.DATABASE_URL && existsSync(path.join(ROOT, '.env.local'))) {
   process.loadEnvFile(path.join(ROOT, '.env.local'))
 }
 
-/**
- * 写入迁移记录需要一条能执行 DDL 的连接。
- * 用直连串（unpooled）—— DDL 走连接池容易踩到会话状态问题；
- * 没有的话退回 DATABASE_URL，在 Neon 上也能工作。
- */
+/** DDL 优先使用直连地址，未配置时回退到运行时连接地址。 */
 const url = process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL
 
 if (!url) {
@@ -47,16 +26,7 @@ if (!existsSync(JOURNAL)) {
   process.exit(1)
 }
 
-/**
- * ── 为什么用 WebSocket 的 Pool 而不是 HTTP 的 neon()
- * 这是本次排查最关键的发现：HTTP 驱动一次只能发一条语句，
- * 而 sql.unsafe(多语句字符串) 不会报错，只是静默不执行。
- * 这就是 drizzle-kit 的 migrate 为什么会「退出码 1 但一个字不打印」——
- * 它的迁移器把多条语句当一个请求发出去，对方不执行，它自己也看不到错误。
- *
- * 换句话说：迁移这种事需要真正的事务，而只有 WebSocket 连接才提供。
- * 运行时仍然用 HTTP 驱动（无连接开销，更适合 Serverless），两者互不影响。
- */
+/** WebSocket 连接支持迁移所需的多语句事务。 */
 const pool = new Pool({ connectionString: url })
 
 /** @typedef {{ idx: number, when: number, tag: string }} JournalEntry */
@@ -92,9 +62,7 @@ const appliedResult = await client.query('select hash from "drizzle"."__drizzle_
 const appliedHashes = new Set(appliedResult.rows.map((row) => row.hash))
 
 /**
- * 与 drizzle 相同的哈希算法：整份文件内容的 sha256。
- * 保持一致是为了将来切回 drizzle-kit 时它认得这些记录，不会重复执行。
- *
+ * 使用迁移文件的 SHA-256 与 Drizzle 记录保持兼容。
  * @param {string} content
  * @returns {string}
  */
@@ -136,12 +104,10 @@ for (const entry of [...journal.entries].sort((a, b) => a.idx - b.idx)) {
     await finish(1)
   }
 
-  // 真事务：DDL 与迁移记录一起提交。
-  // 半截的 DDL 是最难收拾的状态 —— 表建了一半，而迁移记录说没跑过。
+  // DDL 与迁移记录在同一事务提交。
   try {
     await client.query('begin')
-    // 逐条发送。HTTP 驱动一次只认一条，WebSocket 虽然可以发多语句，
-    // 但逐条发才能知道具体哪一条出错。
+    // 逐条执行，便于定位失败语句。
     for (const statement of statements) await client.query(statement)
     await client.query(
       'insert into "drizzle"."__drizzle_migrations" (hash, created_at) values ($1, $2)',
