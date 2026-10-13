@@ -52,11 +52,11 @@ export function accessKey(): string | null {
   return value
 }
 
-/** 旧版 scrypt 哈希，仅用于平滑升级；设置 APP_ACCESS_KEY 后不再读取。 */
-export function accessKeyHash(): string | null {
-  return readOptional('APP_ACCESS_KEY_HASH')
-}
 
+/*
+ * 会话 Cookie 由 SESSION_SECRET 签名，泄漏它等于可以伪造登录状态。
+ * 与访问密钥不同，更换它只是让所有设备重新登录。
+ */
 /** 会话签名密钥，必须与访问密钥不同 */
 export function sessionSecret(): string {
   const secret = read('SESSION_SECRET')

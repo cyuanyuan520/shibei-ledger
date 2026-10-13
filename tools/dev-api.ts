@@ -180,16 +180,12 @@ function resolveIn(root: string, segments: string[]): Resolved | null {
 }
 
 /** 缺失配置会让接口返回 500 —— 早点在终端里说出来比让用户看白屏好 */
-const REQUIRED_SERVER_ENV = ['DATABASE_URL', 'SESSION_SECRET'] as const
+const REQUIRED_SERVER_ENV = ['DATABASE_URL', 'SESSION_SECRET', 'APP_ACCESS_KEY'] as const
 
-/** 访问密钥明文与旧版哈希二者其一即可。 */
 function missingServerEnv(): string[] {
-  const missing: string[] = REQUIRED_SERVER_ENV.filter((name) => !process.env[name]?.trim())
-  if (!process.env.APP_ACCESS_KEY?.trim() && !process.env.APP_ACCESS_KEY_HASH?.trim()) {
-    missing.push('APP_ACCESS_KEY')
-  }
-  return missing
+  return REQUIRED_SERVER_ENV.filter((name) => !process.env[name]?.trim())
 }
+
 
 export function devApi(): Plugin {
   let root = process.cwd()

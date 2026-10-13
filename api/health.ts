@@ -7,18 +7,11 @@ const DB_PING_TTL_MS = 12_000
 
 let cachedPing: { at: number; ok: boolean } | undefined
 
-/** 访问密钥明文与旧版哈希二者其一即可，缺失才算未配置。 */
+/** 必需配置：数据库、会话签名密钥与访问密钥。 */
 function missingEnvVars(): string[] {
-  const missing: string[] = []
-  if (!process.env.DATABASE_URL?.trim()) missing.push('DATABASE_URL')
-  if (!process.env.SESSION_SECRET?.trim()) missing.push('SESSION_SECRET')
-  if (
-    !process.env.APP_ACCESS_KEY?.trim() &&
-    !process.env.APP_ACCESS_KEY_HASH?.trim()
-  ) {
-    missing.push('APP_ACCESS_KEY')
-  }
-  return missing
+  return ['DATABASE_URL', 'SESSION_SECRET', 'APP_ACCESS_KEY'].filter(
+    (name) => !process.env[name]?.trim(),
+  )
 }
 
 async function pingDatabase(): Promise<boolean> {

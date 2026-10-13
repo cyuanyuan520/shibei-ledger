@@ -22,18 +22,18 @@ async function health(): Promise<{ status: number; body: Record<string, unknown>
   return { status: res.statusCode, body: JSON.parse(body) as Record<string, unknown> }
 }
 
-function configure(plain: string, legacy: string): void {
+/** 默认给出除访问密钥以外的必需配置。 */
+function configure(plain: string): void {
   vi.stubEnv('DATABASE_URL', 'postgresql://user:pass@example.test/db')
   vi.stubEnv('SESSION_SECRET', 's'.repeat(48))
   vi.stubEnv('APP_ACCESS_KEY', plain)
-  vi.stubEnv('APP_ACCESS_KEY_HASH', legacy)
 }
 
 afterEach(() => vi.unstubAllEnvs())
 
 describe('部署自检的访问密钥配置', () => {
-  test('只配置明文密钥即可就绪', async () => {
-    configure('plain-access-key-0001', '')
+  test('配置齐全时报告已就绪', async () => {
+    configure('plain-access-key-0001')
     const result = await health()
     expect(result.status).toBe(200)
     expect(result.body.ready).toBe(true)
@@ -41,21 +41,13 @@ describe('部署自检的访问密钥配置', () => {
     expect(result.body.missingEnvVars).toEqual([])
   })
 
-  test('仅保留旧哈希时仍视为已配置，便于平滑升级', async () => {
-    configure('', 'scrypt:16384:8:1:c2FsdHNhbHQ:aGFzaGhhc2hoYXNoaGFzaGhhc2g')
-    const result = await health()
-    expect(result.status).toBe(200)
-    expect(result.body.accessConfigured).toBe(true)
-    expect(result.body.missingEnvVars).toEqual([])
-  })
-
-  test('两种配置都缺失时报告 APP_ACCESS_KEY，且只报变量名', async () => {
-    configure('', '')
+  test('缺少访问密钥时报告变量名，且响应只包含名字', async () => {
+    configure('')
     const result = await health()
     expect(result.status).toBe(503)
     expect(result.body.ready).toBe(false)
     expect(result.body.accessConfigured).toBe(false)
     expect(result.body.missingEnvVars).toEqual(['APP_ACCESS_KEY'])
-    expect(JSON.stringify(result.body)).not.toContain('scrypt')
+    expect(JSON.stringify(result.body)).not.toContain('ACCESS_KEY=')
   })
 })

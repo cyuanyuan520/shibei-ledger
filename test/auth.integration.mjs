@@ -59,7 +59,7 @@ test('错误密钥返回 401 invalid_key', { skip }, async () => {
   assert.equal((await res.json()).code, 'invalid_key')
 })
 
-test('空密钥返回 400（不消耗 scrypt 算力）', { skip }, async () => {
+test('空密钥返回 400（在比较前被拒）', { skip }, async () => {
   const { res } = await login('')
   assert.equal(res.status, 400)
 })

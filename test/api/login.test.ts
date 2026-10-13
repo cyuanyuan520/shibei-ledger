@@ -37,12 +37,11 @@ function payload(state: State): { code?: string; authenticated?: boolean } {
   return JSON.parse(state.body) as { code?: string; authenticated?: boolean }
 }
 
-/** 会话签名密钥与旧哈希默认清空，每条用例只关心访问密钥配置。 */
+
+/** 会话签名密钥是接口必需的第二个配置，这里只需固定一个测试值。 */
 beforeEach(() => {
   vi.stubEnv('SESSION_SECRET', 's'.repeat(48))
-  vi.stubEnv('APP_ACCESS_KEY_HASH', '')
 })
-
 afterEach(() => vi.unstubAllEnvs())
 
 describe('登录接口', () => {
