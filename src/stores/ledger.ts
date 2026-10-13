@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { ApiError } from '@/lib/api'
 import { queries } from '@/lib/queries'
+import { clearResourceCache } from '@/lib/resource-cache'
 import type { AccountDto, CategoryDto, CategoryTreeDto } from '@shared/contracts'
 
 export const useLedgerStore = defineStore('ledger', () => {
@@ -19,6 +20,7 @@ export const useLedgerStore = defineStore('ledger', () => {
   const revision = ref(0)
 
   function touch(): void {
+    clearResourceCache('budgets:')
     revision.value += 1
   }
 

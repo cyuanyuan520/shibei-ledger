@@ -129,11 +129,13 @@ function trimTo(store: Storage, max: number): void {
   evictOldest(store)
 }
 
-/** 退出登录时清空所有资源缓存。 */
-export function clearResourceCache(): void {
+/** 按资源前缀清理缓存，省略前缀时清空全部资源。 */
+export function clearResourceCache(prefix = ''): void {
   const store = storage()
   if (!store) return
-  for (const key of listKeys(store)) store.removeItem(key)
+  for (const key of listKeys(store)) {
+    if (key.startsWith(PREFIX + prefix)) store.removeItem(key)
+  }
 }
 
 /** 只给测试用：当前缓存了几条 */

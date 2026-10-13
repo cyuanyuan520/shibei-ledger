@@ -1,5 +1,5 @@
 /** 异步资源状态与缓存管理，仅允许最新请求更新结果。 */
-import { computed, ref, shallowRef, type ComputedRef, type Ref } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, ref, shallowRef, type ComputedRef, type Ref } from 'vue'
 import { ApiError } from '@/lib/api'
 import { readCache, writeCache } from '@/lib/resource-cache'
 
@@ -21,6 +21,9 @@ export type CacheKey = string | (() => string)
 const staleIds = ref<ReadonlySet<symbol>>(new Set())
 export const staleCount: ComputedRef<number> = computed(() => staleIds.value.size)
 
+const loadingIds = ref<ReadonlySet<symbol>>(new Set())
+export const loadingCount: ComputedRef<number> = computed(() => loadingIds.value.size)
+
 /** 提供缓存键时先展示缓存，再请求最新数据。 */
 export function useResource<T>(fetcher: () => Promise<T>, cacheKey?: CacheKey): Resource<T> {
   const data = shallowRef<T | null>(null)
@@ -31,6 +34,7 @@ export function useResource<T>(fetcher: () => Promise<T>, cacheKey?: CacheKey): 
 
   // 每次请求递增。只有最后一次发出的请求有权写入结果。
   let sequence = 0
+  let disposed = false
 
   // 仅在键变化或无数据时读取缓存，避免刷新时覆盖新数据。
   let dataKey: string | null = null
@@ -45,6 +49,15 @@ export function useResource<T>(fetcher: () => Promise<T>, cacheKey?: CacheKey): 
     if (on) next.add(id)
     else next.delete(id)
     staleIds.value = next
+  }
+
+  const setLoading = (on: boolean): void => {
+    loading.value = on
+    if (loadingIds.value.has(id) === on) return
+    const next = new Set(loadingIds.value)
+    if (on) next.add(id)
+    else next.delete(id)
+    loadingIds.value = next
   }
 
   /** 键函数报错一律当成「没有缓存」—— 缓存是加速手段，不该让应用打不开。 */
@@ -69,13 +82,22 @@ export function useResource<T>(fetcher: () => Promise<T>, cacheKey?: CacheKey): 
     initial.value = false
     setStale(true)
   }
+  if (getCurrentScope()) {
+    onScopeDispose(() => {
+      disposed = true
+      sequence += 1
+      setLoading(false)
+      setStale(false)
+    })
+  }
 
   fillFromCache()
 
   async function load(): Promise<void> {
+    if (disposed) return
     const key = resolveKey()
     const current = ++sequence
-    loading.value = true
+    setLoading(true)
     error.value = null
 
     // 每次加载都先填一帧 —— 月份切换会换一个键，切回来时要能立即出内容。
@@ -96,7 +118,7 @@ export function useResource<T>(fetcher: () => Promise<T>, cacheKey?: CacheKey): 
       setStale(false)
       // 无数据时保留 initial；视图必须优先显示错误分支。
     } finally {
-      if (current === sequence) loading.value = false
+      if (current === sequence) setLoading(false)
     }
   }
 
