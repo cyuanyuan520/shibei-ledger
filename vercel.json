@@ -5,11 +5,15 @@
   "outputDirectory": "dist",
   "regions": ["sin1"],
   "functions": {
-    "api/**/*.ts": {
+    "api/index.ts": {
       "maxDuration": 15
     }
   },
   "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "/api/index"
+    },
     {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
