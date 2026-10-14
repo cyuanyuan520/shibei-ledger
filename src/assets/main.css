@@ -133,13 +133,13 @@
     border-color: var(--border);
   }
 
-  /* 根背景与底部导航同色，使 iOS 底部系统区域颜色一致。 */
+  /* 根背景使用台面色，iOS 系统手势区域与页面背景衔接。 */
   html {
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
     /* 触摸仅用于滚动，连按按钮和捏合不改变应用视口缩放。 */
     touch-action: pan-x pan-y;
-    background-color: var(--ink);
+    background-color: var(--counter);
     /* 预留固定导航高度，与 AppShell 底部间距一致，避免遮挡键盘焦点。 */
     scroll-padding-bottom: calc(3.5rem + 1.5rem + env(safe-area-inset-bottom));
   }
@@ -357,6 +357,13 @@
   }
   .page-x {
     padding-inline: 1.25rem;
+  }
+
+  /* 手势区绘制台面纹样，避免滚动中的小票文字透到 Home Indicator 后面。 */
+  .app-nav {
+    background-image: url('./ledger-pattern.svg');
+    background-size: 48px 48px;
+    background-position: -2px -3px;
   }
 }
 

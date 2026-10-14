@@ -53,11 +53,15 @@ describe('iOS 主屏幕应用安全区', () => {
     expect(css).toContain('100dvh - env(safe-area-inset-top) - 5rem')
   })
 
-  test('导航自身绘制底部安全区，固定控件高度，正文与滚动焦点预留相同间距', () => {
+  test('导航按钮避开底部手势区，手势区保留台面背景，正文与滚动焦点预留相同间距', () => {
     const element = nav.match(/<nav\s[\s\S]*?>/)?.[0] ?? ''
     expect(element).toContain('bottom-0')
-    expect(element).toContain('bg-ink')
+    expect(element).not.toContain('bg-ink')
+    expect(element).toContain('bg-counter')
     expect(element).toContain('pb-[env(safe-area-inset-bottom,0px)]')
+    expect(nav).toContain('class="bg-ink pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"')
+    const canvas = css.match(/\bhtml\s*\{([^}]+)\}/)?.[1] ?? ''
+    expect(canvas).toContain('background-color: var(--counter)')
     expect(nav).toContain('h-14')
     expect(nav).not.toMatch(/<div[^>]*h-\[env\(safe-area-inset-bottom\)/)
     expect(shell).toContain('pb-[calc(3.5rem+1.5rem+env(safe-area-inset-bottom))]')

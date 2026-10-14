@@ -27,38 +27,41 @@ const itemClass = [
 
 <template>
   <nav
-    class="fixed inset-x-0 bottom-0 z-40 bg-ink pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
+    class="app-nav fixed inset-x-0 bottom-0 z-40 bg-counter pb-[env(safe-area-inset-bottom,0px)]"
     aria-label="主导航"
   >
-    <ul class="mx-auto grid max-w-[25rem] grid-cols-5">
-      <li v-for="item in left" :key="item.name">
-        <RouterLink :to="{ name: item.name }" :class="itemClass">
-          <component :is="item.icon" :size="19" :stroke-width="1.75" aria-hidden="true" />
-          <span class="text-[0.75rem] leading-none">{{ item.label }}</span>
-        </RouterLink>
-      </li>
+    <!-- 手势安全区延续台面背景，黑色背景只覆盖按钮栏。 -->
+    <div class="bg-ink pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+      <ul class="mx-auto grid max-w-[25rem] grid-cols-5">
+        <li v-for="item in left" :key="item.name">
+          <RouterLink :to="{ name: item.name }" :class="itemClass">
+            <component :is="item.icon" :size="19" :stroke-width="1.75" aria-hidden="true" />
+            <span class="text-[0.75rem] leading-none">{{ item.label }}</span>
+          </RouterLink>
+        </li>
 
-      <li>
-        <button
-          type="button"
-          class="nav-action flex h-14 w-full flex-col items-center justify-center gap-1 text-paper transition-colors active:text-paper/70"
-          @click="openTxnSheet"
-        >
-          <span
-            class="flex size-[30px] items-center justify-center rounded-full border-[1.5px] border-paper"
+        <li>
+          <button
+            type="button"
+            class="nav-action flex h-14 w-full flex-col items-center justify-center gap-1 text-paper transition-colors active:text-paper/70"
+            @click="openTxnSheet"
           >
-            <Plus :size="17" :stroke-width="2.25" aria-hidden="true" />
-          </span>
-          <span class="text-[0.75rem] leading-none">记一笔</span>
-        </button>
-      </li>
+            <span
+              class="flex size-[30px] items-center justify-center rounded-full border-[1.5px] border-paper"
+            >
+              <Plus :size="17" :stroke-width="2.25" aria-hidden="true" />
+            </span>
+            <span class="text-[0.75rem] leading-none">记一笔</span>
+          </button>
+        </li>
 
-      <li v-for="item in right" :key="item.name">
-        <RouterLink :to="{ name: item.name }" :class="itemClass">
-          <component :is="item.icon" :size="19" :stroke-width="1.75" aria-hidden="true" />
-          <span class="text-[0.75rem] leading-none">{{ item.label }}</span>
-        </RouterLink>
-      </li>
-    </ul>
+        <li v-for="item in right" :key="item.name">
+          <RouterLink :to="{ name: item.name }" :class="itemClass">
+            <component :is="item.icon" :size="19" :stroke-width="1.75" aria-hidden="true" />
+            <span class="text-[0.75rem] leading-none">{{ item.label }}</span>
+          </RouterLink>
+        </li>
+      </ul>
+    </div>
   </nav>
 </template>
