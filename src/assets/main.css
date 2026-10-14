@@ -44,7 +44,7 @@
   --radius-control: 6px;
   --radius-pill: 999px;
 
-  /* 撕边宽高比须保持 2:1，与三角遮罩一致。 */
+  /* 撕边宽高比须保持 2:1，与三角图形一致。 */
   --tooth-w: 10px;
   --tooth-h: 5px;
 
@@ -243,7 +243,7 @@
     color: var(--ink-faint);
   }
 
-  /* 撕边遮罩仅保留纸色三角，齿间透明，宽高比须为 2:1。 */
+  /* SVG 三角平铺形成撕边，齿间透明，填充须与纸色一致。 */
 
   /* 上沿：齿朝上，底边贴在纸边上 */
   .tear::before,
@@ -254,17 +254,10 @@
     right: 0;
     bottom: 100%;
     height: var(--tooth-h);
-    background-color: var(--paper);
-    mask-image: conic-gradient(from 135deg at 50% 0%, #000 0 90deg, transparent 90deg);
-    -webkit-mask-image: conic-gradient(
-      from 135deg at 50% 0%,
-      #000 0 90deg,
-      transparent 90deg
-    );
-    mask-size: var(--tooth-w) var(--tooth-h);
-    -webkit-mask-size: var(--tooth-w) var(--tooth-h);
-    mask-repeat: repeat-x;
-    -webkit-mask-repeat: repeat-x;
+    background-image: url('/receipt-tooth-top.svg');
+    background-size: var(--tooth-w) var(--tooth-h);
+    background-repeat: repeat-x;
+    background-position: 0 0;
     pointer-events: none;
   }
 
@@ -277,17 +270,10 @@
     right: 0;
     top: 100%;
     height: var(--tooth-h);
-    background-color: var(--paper);
-    mask-image: conic-gradient(from -45deg at 50% 100%, #000 0 90deg, transparent 90deg);
-    -webkit-mask-image: conic-gradient(
-      from -45deg at 50% 100%,
-      #000 0 90deg,
-      transparent 90deg
-    );
-    mask-size: var(--tooth-w) var(--tooth-h);
-    -webkit-mask-size: var(--tooth-w) var(--tooth-h);
-    mask-repeat: repeat-x;
-    -webkit-mask-repeat: repeat-x;
+    background-image: url('/receipt-tooth-bottom.svg');
+    background-size: var(--tooth-w) var(--tooth-h);
+    background-repeat: repeat-x;
+    background-position: 0 0;
     pointer-events: none;
   }
 
@@ -390,7 +376,7 @@
   background-color: var(--paper);
 }
 
-/* 底部面板使用与纸面一致的撕边遮罩。 */
+/* 底部面板使用与纸面一致的撕边图形。 */
 [data-slot='sheet-content'][data-side='bottom'] {
   border-top: none;
 }
@@ -402,14 +388,10 @@
   right: 0;
   bottom: 100%;
   height: var(--tooth-h);
-  /* 只画纸色的三角，齿间是真透明 */
-  background-color: var(--paper);
-  mask-image: conic-gradient(from 135deg at 50% 0%, #000 0 90deg, transparent 90deg);
-  -webkit-mask-image: conic-gradient(from 135deg at 50% 0%, #000 0 90deg, transparent 90deg);
-  mask-size: var(--tooth-w) var(--tooth-h);
-  -webkit-mask-size: var(--tooth-w) var(--tooth-h);
-  mask-repeat: repeat-x;
-  -webkit-mask-repeat: repeat-x;
+  background-image: url('/receipt-tooth-top.svg');
+  background-size: var(--tooth-w) var(--tooth-h);
+  background-repeat: repeat-x;
+  background-position: 0 0;
   pointer-events: none;
 }
 

@@ -63,23 +63,20 @@
         left: 0;
         right: 0;
         height: var(--tooth-h);
-        background: conic-gradient(
-          from -45deg at 50% 100%,
-          #fcfaf6 0deg 90deg,
-          transparent 90deg 360deg
-        );
         background-size: var(--tooth-w) var(--tooth-h);
         background-repeat: repeat-x;
+        background-position: 0 0;
       }
       .boot__paper {
         position: relative;
       }
       .boot__paper::before {
         top: calc(var(--tooth-h) * -1);
-        transform: scaleY(-1);
+        background-image: url('/receipt-tooth-top.svg');
       }
       .boot__paper::after {
         bottom: calc(var(--tooth-h) * -1);
+        background-image: url('/receipt-tooth-bottom.svg');
       }
       .boot__title {
         margin: 0;
