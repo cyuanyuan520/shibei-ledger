@@ -1,10 +1,12 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
+import { PWA_MANIFEST } from '../pwa-manifest.ts'
 
 const html = readFileSync('index.html', 'utf8')
 const css = readFileSync('src/assets/main.css', 'utf8')
 const shell = readFileSync('src/components/AppShell.vue', 'utf8')
+const nav = readFileSync('src/components/AppNav.vue', 'utf8')
 const login = readFileSync('src/views/UnlockView.vue', 'utf8')
 const note = readFileSync('src/components/TxnSheet.vue', 'utf8')
 const pad = readFileSync('src/components/NumberPad.vue', 'utf8')
@@ -49,5 +51,22 @@ describe('iOS 主屏幕应用安全区', () => {
     expect(background).toContain('position: fixed')
     expect(html).toContain('box-sizing: border-box')
     expect(css).toContain('100dvh - env(safe-area-inset-top) - 5rem')
+  })
+
+  test('导航自身绘制底部安全区，固定控件高度，正文与滚动焦点预留相同间距', () => {
+    const element = nav.match(/<nav\s[\s\S]*?>/)?.[0] ?? ''
+    expect(element).toContain('bottom-0')
+    expect(element).toContain('bg-ink')
+    expect(element).toContain('pb-[env(safe-area-inset-bottom,0px)]')
+    expect(nav).toContain('h-14')
+    expect(nav).not.toMatch(/<div[^>]*h-\[env\(safe-area-inset-bottom\)/)
+    expect(shell).toContain('pb-[calc(3.5rem+1.5rem+env(safe-area-inset-bottom))]')
+    expect(css).toContain('scroll-padding-bottom: calc(3.5rem + 1.5rem + env(safe-area-inset-bottom))')
+  })
+
+  test('安装模式保留系统栏，不使用隐藏时间与电量的全屏模式', () => {
+    expect(PWA_MANIFEST.display).toBe('standalone')
+    expect(PWA_MANIFEST).not.toHaveProperty('display_override')
+    expect(html).not.toContain('requestFullscreen')
   })
 })

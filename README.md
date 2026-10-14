@@ -144,6 +144,8 @@ APP_ACCESS_KEY="你的访问密钥" npm run test:e2e
 
 移动设备模拟器可能显示撕边阴影横线，请以真机显示为准。iOS 主屏应用使用透明状态栏，内容延伸到屏幕边缘，顶部文字与按钮避开安全区。
 
+底部导航的黑色背景覆盖 Home Indicator 安全区，按钮仍保持在系统手势区上方。Android 保留状态栏中的时间与电量；状态栏和系统导航栏能否透明、允许内容绘制在其下方，取决于浏览器、安装方式与系统版本。台面色的 `theme-color` 仅用于不支持透明系统栏时的配色，不会强制启用透明状态栏。应用不使用隐藏系统栏的 `fullscreen` 模式。
+
 ## 技术与许可
 
 Vue 3、TypeScript、Vite、Tailwind CSS v4、shadcn-vue、Pinia、Vue Router、Drizzle ORM、Neon PostgreSQL、Workbox 和 Vitest。

@@ -26,7 +26,10 @@ const itemClass = [
 </script>
 
 <template>
-  <nav class="fixed inset-x-0 bottom-0 z-40 bg-ink pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]" aria-label="主导航">
+  <nav
+    class="fixed inset-x-0 bottom-0 z-40 bg-ink pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
+    aria-label="主导航"
+  >
     <ul class="mx-auto grid max-w-[25rem] grid-cols-5">
       <li v-for="item in left" :key="item.name">
         <RouterLink :to="{ name: item.name }" :class="itemClass">
@@ -57,7 +60,5 @@ const itemClass = [
         </RouterLink>
       </li>
     </ul>
-    <!-- iPhone 底部横条区域：黑带必须延伸进去，否则会露出台面色 -->
-    <div class="h-[env(safe-area-inset-bottom)]"></div>
   </nav>
 </template>
