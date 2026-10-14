@@ -36,8 +36,8 @@ describe('小票撕边', () => {
     const sheet = rule(css, "[data-slot='sheet-content'][data-side='bottom']::before")
     expect(sheet).toContain("url('/receipt-tooth-top.svg')")
     expect(sheet).not.toContain('mask-')
-    expect(rule(css, '.tear-t::before')).toContain('bottom: 100%')
-    expect(rule(css, '.tear-b::after')).toContain('top: 100%')
+    expect(rule(css, '.tear-t::before')).toContain('top: 0')
+    expect(rule(css, '.tear-b::after')).toContain('bottom: 0')
   })
 
   test('1、2、3倍像素密度下齿尖收窄，齿缝透明，上下轮廓对称', () => {

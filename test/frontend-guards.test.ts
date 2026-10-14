@@ -360,7 +360,7 @@ test('「本月」不能写死在描述所看月份的文案里', () => {
 })
 
 test('承载撕边的元素不能被裁切', () => {
-  // 撕边位于宿主外部，动画仅裁切内容层。
+  // 纸面图层包含完整撕边，动画仅裁切内容层。
   const css = readFileSync(path.join(SRC, 'assets/main.css'), 'utf8')
   const lines = css.split('\n')
 

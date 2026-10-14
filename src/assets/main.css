@@ -245,14 +245,14 @@
 
   /* SVG 三角平铺形成撕边，齿间透明，填充须与纸色一致。 */
 
-  /* 上沿：齿朝上，底边贴在纸边上 */
+  /* 上沿：齿朝上，完整放在纸面图层预留的透明区域内。 */
   .tear::before,
   .tear-t::before {
     content: '';
     position: absolute;
     left: 0;
     right: 0;
-    bottom: 100%;
+    top: 0;
     height: var(--tooth-h);
     background-image: url('/receipt-tooth-top.svg');
     background-size: var(--tooth-w) var(--tooth-h);
@@ -268,7 +268,7 @@
     position: absolute;
     left: 0;
     right: 0;
-    top: 100%;
+    bottom: 0;
     height: var(--tooth-h);
     background-image: url('/receipt-tooth-bottom.svg');
     background-size: var(--tooth-w) var(--tooth-h);
@@ -322,13 +322,28 @@
 
   .receipt-paper {
     position: absolute;
-    inset: 0;
+    --paper-tear-top: 0px;
+    --paper-tear-bottom: 0px;
+    /* iOS WebKit 的滤镜合成可能裁切边界外的齿尖，图层须包含完整撕边。 */
+    inset: calc(-1 * var(--paper-tear-top)) 0 calc(-1 * var(--paper-tear-bottom));
+    padding-block: var(--paper-tear-top) var(--paper-tear-bottom);
     z-index: 0;
     background-color: var(--paper);
+    background-clip: content-box;
     border-radius: var(--radius-paper);
     /* 叠加接触阴影与柔和投影。 */
     filter: drop-shadow(0 1px 1px rgb(10 10 10 / 0.11))
       drop-shadow(0 4px 10px rgb(10 10 10 / 0.085));
+  }
+
+  .receipt-paper.tear,
+  .receipt-paper.tear-t {
+    --paper-tear-top: var(--tooth-h);
+  }
+
+  .receipt-paper.tear,
+  .receipt-paper.tear-b {
+    --paper-tear-bottom: var(--tooth-h);
   }
 
   /* 内容层须位于绝对定位的纸面之上。 */
