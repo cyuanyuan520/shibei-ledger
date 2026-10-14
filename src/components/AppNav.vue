@@ -27,10 +27,10 @@ const itemClass = [
 
 <template>
   <nav
-    class="app-nav fixed inset-x-0 bottom-0 z-40 bg-counter pb-[env(safe-area-inset-bottom,0px)]"
+    class="app-nav fixed inset-x-0 bottom-0 z-40 bg-ink"
     aria-label="主导航"
   >
-    <!-- 手势安全区延续台面背景，黑色背景只覆盖按钮栏。 -->
+    <!-- 导航和手势区共用黑色背景，按钮随安全区下沉。 -->
     <div class="bg-ink pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
       <ul class="mx-auto grid max-w-[25rem] grid-cols-5">
         <li v-for="item in left" :key="item.name">
