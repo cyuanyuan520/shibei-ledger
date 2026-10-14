@@ -4,7 +4,7 @@ import type { ManifestOptions } from 'vite-plugin-pwa'
 export const PWA_MANIFEST = {
   id: '/',
   name: '拾贝记账',
-  short_name: '拾贝',
+  short_name: '拾贝记账',
   description: '开源、个人自部署的记账应用',
   lang: 'zh-CN',
   dir: 'ltr',

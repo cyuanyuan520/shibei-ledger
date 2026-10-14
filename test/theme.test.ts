@@ -19,6 +19,15 @@ function cssColor(css: string, name: string): string {
 }
 
 describe('PWA manifest 与视觉体系不能漂移', () => {
+  it('安装名称在 manifest、主屏幕短名与 iOS 标签中统一为拾贝记账', () => {
+    const html = readFileSync(join(ROOT, 'index.html'), 'utf8')
+    const appleTitle = html.match(/name="apple-mobile-web-app-title"\s+content="([^"]+)"/)?.[1]
+    expect(PWA_MANIFEST.name).toBe('拾贝记账')
+    expect(PWA_MANIFEST.short_name).toBe(PWA_MANIFEST.name)
+    expect(appleTitle).toBe(PWA_MANIFEST.name)
+    expect(html.match(/name="apple-mobile-web-app-title"/g)).toHaveLength(1)
+  })
+
   it('启动画面底色 = 台面色（--counter）', () => {
     const counter = cssColor(readCss(), 'counter')
     expect(PWA_MANIFEST.background_color?.toLowerCase()).toBe(counter)
