@@ -61,6 +61,10 @@ test('PWA 离线重开、记账、同步和动画无障碍', { timeout: 90000 },
     const grip = page.locator('[data-sheet-handle]')
     const sheet = page.locator('[data-slot="sheet-content"]')
     await expect(grip).toBeVisible()
+    await expect.poll(() => page.getByRole('tablist', { name: '记账类型' }).evaluate((element) => {
+      const last = element.querySelector('button:last-child')
+      return Math.abs(element.getBoundingClientRect().right - last.getBoundingClientRect().right)
+    })).toBeLessThanOrEqual(2)
     await grip.click({ trial: true })
     let box = await grip.boundingBox()
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)

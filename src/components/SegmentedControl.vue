@@ -51,7 +51,7 @@ onScopeDispose(() => { observer?.disconnect(); stopAnimation(animation) })
 </script>
 
 <template>
-  <div ref="container" role="tablist" :aria-label="label" class="segmented-control relative inline-flex overflow-hidden rounded-md border border-ink/25">
+  <div ref="container" role="tablist" :aria-label="label" class="segmented-control relative inline-flex w-fit max-w-full self-start overflow-hidden rounded-md border border-ink/25">
     <span ref="indicator" class="pointer-events-none absolute inset-y-0 left-0 bg-ink" aria-hidden="true" data-segment-indicator />
     <button
       v-for="(option, index) in options" :id="`${idPrefix}-${option.value}-tab`" :key="option.value"
