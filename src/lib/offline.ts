@@ -16,6 +16,7 @@ export const syncError = ref<string | null>(null)
 export const pendingCount = ref(0)
 export const offlineReady = ref(false)
 let inFlight: Promise<void> | null = null
+let syncRequested = false
 
 interface LocalData { accounts: AccountDto[]; categories: CategoryDto[]; transactions: TransactionDto[]; today: string }
 
@@ -158,6 +159,17 @@ export async function queueTransaction(method: PendingChange['method'], input?: 
         categoryIcon: null, accountId: null, accountName: null, toAccountId: null, toAccountName: null,
         recurringRuleId: null, createdAt: new Date().toISOString(), ...existing, ...input,
       }, data.accounts, data.categories)
+      const pending = await localDb.outbox.where('id').equals(id).sortBy('sequence')
+      const rejected = pending.some((change) => change.errorStatus === 400 || change.errorStatus === 422
+        || (method === 'DELETE' && change.errorStatus === 404))
+      if (rejected && method !== 'POST') {
+        // 新操作使用新序号，在途旧请求即使成功也不能删除这次修正。
+        await localDb.outbox.bulkDelete(pending.map((change) => change.sequence!))
+        if (method === 'PATCH' && pending[0]?.method === 'POST') {
+          await localDb.outbox.add({ id, method: 'POST', transaction: result })
+          // 旧创建请求可能已成功但响应丢失；随后 PATCH 确保修正后的值真正落库。
+        }
+      }
       await localDb.outbox.add({ id, method, transaction: result })
     })
   } catch (error) {
@@ -169,20 +181,33 @@ export async function queueTransaction(method: PendingChange['method'], input?: 
   return { transaction: result }
 }
 
-/** 同步租约的检查和获取在同一个 IDB 事务中，兼容没有 Web Locks 的浏览器。 */
+/** Web Locks 随页面关闭自动释放；旧浏览器使用 IDB 原子租约兜底。 */
 export async function syncOffline(): Promise<void> {
-  if (inFlight) return inFlight
   if (!navigator.onLine) return
-  inFlight = performSync().catch(() => { syncError.value = '无法访问本机存储，请检查设备存储空间。' }).finally(() => { inFlight = null })
+  if (inFlight) { syncRequested = true; return inFlight }
+  inFlight = (async () => {
+    do {
+      syncRequested = false
+      const run = navigator.locks
+        ? navigator.locks.request('shibei-ledger-sync', () => performSync(true))
+        : performSync()
+      await run.catch(() => { syncError.value = '无法访问本机存储，请检查设备存储空间。' })
+      // 拉取快照期间可能有新写入或重新联网，接着处理，不能吞掉这次同步请求。
+    } while (syncRequested && navigator.onLine)
+  })().finally(() => {
+    inFlight = null
+    if (syncRequested && navigator.onLine) void syncOffline()
+  })
   return inFlight
 }
 
-async function performSync(): Promise<void> {
+async function performSync(nativeLock = false): Promise<void> {
   const owner = crypto.randomUUID()
   const session = (await localDb.meta.get('session'))?.value
   if (!session) return
   const lease = async () => localDb.transaction('rw', localDb.meta, async () => {
     if ((await localDb.meta.get('session'))?.value !== session) throw new Error('session changed')
+    if (nativeLock) return true
     const active = await localDb.meta.get('sync-lock')
     if (active) {
       const lock = JSON.parse(active.value) as { owner: string; until: number }
@@ -211,7 +236,10 @@ async function performSync(): Promise<void> {
         else if (change.method === 'PATCH') saved = (await api.patch<{ transaction: TransactionDto }>(`/api/transactions/${change.id}`, body)).transaction
         else await api.delete(`/api/transactions/${change.id}`)
       } catch (error) {
-        if (!(change.method === 'DELETE' && error instanceof ApiError && error.status === 404)) throw error
+        if (!(change.method === 'DELETE' && error instanceof ApiError && error.status === 404)) {
+          await localDb.outbox.update(change.sequence!, { errorStatus: error instanceof ApiError ? error.status : 0 })
+          throw error
+        }
       }
       await localDb.transaction('rw', localDb.meta, localDb.transactions, localDb.outbox, async () => {
         if ((await localDb.meta.get('session'))?.value !== session) throw new Error('session changed')
@@ -254,10 +282,12 @@ async function performSync(): Promise<void> {
     syncError.value = error instanceof ApiError ? error.message : '同步失败，账目已保留在本机。'
   } finally {
     syncing.value = false
-    await localDb.transaction('rw', localDb.meta, async () => {
-      const active = await localDb.meta.get('sync-lock')
-      if (active && (JSON.parse(active.value) as { owner: string }).owner === owner) await localDb.meta.delete('sync-lock')
-    })
+    if (!nativeLock) {
+      await localDb.transaction('rw', localDb.meta, async () => {
+        const active = await localDb.meta.get('sync-lock')
+        if (active && (JSON.parse(active.value) as { owner: string }).owner === owner) await localDb.meta.delete('sync-lock')
+      })
+    }
   }
 }
 

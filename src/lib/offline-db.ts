@@ -6,6 +6,8 @@ export interface PendingChange {
   id: string
   method: 'POST' | 'PATCH' | 'DELETE'
   transaction: TransactionDto
+  /** 服务端明确拒绝的操作可由用户修正；断线不能当作未写入。 */
+  errorStatus?: number
 }
 
 export interface LocalMeta {

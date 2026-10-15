@@ -115,6 +115,40 @@ test('业务校验失败保留账目和队列，不声称同步成功', async ()
   expect((await offlineData())!.transactions).toHaveLength(1)
 })
 
+test('用户修正被拒绝的新账目后可继续同步，即使旧创建实际已成功也会保存修正值', async () => {
+  const created = (await queueTransaction('POST', input)).transaction
+  server()
+  vi.mocked(api.post).mockRejectedValueOnce(new ApiError(400, '分类不可用'))
+  await syncOffline()
+  vi.stubGlobal('navigator', { onLine: false })
+  await queueTransaction('PATCH', { amountCents: 500, categoryId: null }, created.id)
+  const queue = await localDb.outbox.orderBy('sequence').toArray()
+  expect(queue.map((change) => change.method)).toEqual(['POST', 'PATCH'])
+  expect(queue.every((change) => change.transaction.amountCents === 500)).toBe(true)
+  const corrected = { ...created, amountCents: 500, categoryId: null }
+  server([corrected])
+  vi.mocked(api.post).mockResolvedValue({ transaction: created })
+  vi.mocked(api.patch).mockResolvedValue({ transaction: corrected })
+  await syncOffline()
+  expect(await localDb.outbox.count()).toBe(0)
+  expect((await localQueries.summary('2026-10', 5))!.totals.expenseCents).toBe(500)
+})
+
+test('可删除被服务器拒绝的账目，不再让失败操作堵住队列', async () => {
+  const created = (await queueTransaction('POST', input)).transaction
+  server()
+  vi.mocked(api.post).mockRejectedValue(new ApiError(400, '分类不可用'))
+  await syncOffline()
+  vi.stubGlobal('navigator', { onLine: false })
+  await queueTransaction('DELETE', undefined, created.id)
+  expect((await localDb.outbox.toArray()).map((change) => change.method)).toEqual(['DELETE'])
+  server()
+  vi.mocked(api.delete).mockRejectedValue(new ApiError(404, '尚未创建'))
+  await syncOffline()
+  expect(await localDb.outbox.count()).toBe(0)
+  expect((await offlineData())!.transactions).toHaveLength(0)
+})
+
 test('下载第二页失败保留上次完整快照，下次继续重新下载', async () => {
   const row = (await queueTransaction('POST', input)).transaction
   await localDb.transactions.put(row)
@@ -130,15 +164,22 @@ test('下载第二页失败保留上次完整快照，下次继续重新下载',
   expect((await offlineData())!.transactions[0]!.id).toBe(row.id)
 })
 
-test('快照下载期间新增的本机账目保留在队列和界面', async () => {
+test('快照下载期间新增的本机账目在下一轮立即发送，不被旧快照覆盖', async () => {
   server()
   const normal = vi.mocked(api.get).getMockImplementation()!
+  const remote: TransactionDto[] = []
+  let created: TransactionDto | undefined
+  vi.mocked(api.post).mockImplementation(async () => { remote.push(created!); return { transaction: created } })
   vi.mocked(api.get).mockImplementation(async (path) => {
-    if (path === '/api/offline') await queueTransaction('POST', input)
+    if (path === '/api/offline') {
+      if (!created) created = (await queueTransaction('POST', input)).transaction
+      return { items: [...remote], next: null, timeZone: 'Asia/Shanghai' }
+    }
     return normal(path)
   })
   await syncOffline()
-  expect(await localDb.outbox.count()).toBe(1)
+  expect(await localDb.outbox.count()).toBe(0)
+  expect(api.post).toHaveBeenCalledTimes(1)
   expect((await localQueries.summary('2026-10', 5))!.totals.count).toBe(1)
 })
 
@@ -149,6 +190,18 @@ test('另一个标签页持有租约时不发送任何请求', async () => {
   await syncOffline()
   expect(api.post).not.toHaveBeenCalled()
   expect(api.get).not.toHaveBeenCalled()
+})
+
+test('支持浏览器锁时不受刷新页面遗留的旧 IDB 租约阻塞', async () => {
+  const created = (await queueTransaction('POST', input)).transaction
+  await localDb.meta.put({ key: 'sync-lock', value: JSON.stringify({ owner: 'closed-page', until: Date.now() + 60000 }) })
+  server([created])
+  const request = vi.fn(async (_name: string, callback: () => Promise<void>) => callback())
+  vi.stubGlobal('navigator', { onLine: true, locks: { request } })
+  vi.mocked(api.post).mockResolvedValue({ transaction: created })
+  await syncOffline()
+  expect(request).toHaveBeenCalledWith('shibei-ledger-sync', expect.any(Function))
+  expect(await localDb.outbox.count()).toBe(0)
 })
 
 test('离线已登录设备能重新打开，服务器明确拒绝登录时不放行', async () => {
@@ -162,7 +215,7 @@ test('离线已登录设备能重新打开，服务器明确拒绝登录时不�
   expect(await hasOfflineSession()).toBe(false)
 })
 
-test('未同步时阻止退出，空队列退出会清除本机账目', async () => {
+test('未同步时阻止退出并保留本机队列', async () => {
   await queueTransaction('POST', input)
   const session = useSessionStore()
   await expect(session.logout()).rejects.toThrow('还有账目未同步')

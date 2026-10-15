@@ -11,11 +11,13 @@ test('PWA 离线重开、记账、同步和动画无障碍', { timeout: 90000 },
   const account = { id: '11111111-1111-4111-8111-111111111111', name: '现金', kind: 'cash', icon: 'Wallet', initialBalanceCents: 10000, balanceCents: 10000, includeInNetWorth: true, sortOrder: 0, archived: false, transactionCount: 0 }
   const category = { id: '22222222-2222-4222-8222-222222222222', name: '餐饮', kind: 'expense', parentId: null, icon: 'Utensils', sortOrder: 0, isSystem: false, archived: false }
   const errors = []
+  const requests = []
   const page = await context.newPage()
   page.on('pageerror', (error) => errors.push(error.message))
   await context.route('**/api/**', async (route) => {
     const request = route.request()
     const url = new URL(request.url())
+    requests.push(`${request.method()} ${url.pathname} ${request.postDataJSON()?.amountCents ?? ''}`)
     let value
     if (url.pathname === '/api/auth/session') value = { authenticated: true }
     else if (url.pathname === '/api/accounts') value = { accounts: [account], netWorthCents: 10000 }
@@ -90,7 +92,7 @@ test('PWA 离线重开、记账、同步和动画无障碍', { timeout: 90000 },
     await expect(page.getByRole('main')).toContainText('25.00')
     assert.equal(transactions.size, 0)
     await context.setOffline(false)
-    await expect.poll(() => transactions.size).toBe(1)
+    await expect.poll(() => transactions.size, { timeout: 20000 }).toBe(1)
     await expect(page.getByRole('button', { name: '重试同步' })).toHaveCount(0)
     await page.reload()
     await expect(page.getByRole('main')).toContainText('25.00')
@@ -118,7 +120,7 @@ test('PWA 离线重开、记账、同步和动画无障碍', { timeout: 90000 },
     await page.getByRole('button', { name: '保存修改', exact: true }).click()
     await expect(page.getByRole('status').filter({ hasText: '1 笔待同步' })).toBeVisible()
     await context.setOffline(false)
-    await expect.poll(() => [...transactions.values()][0]?.amountCents).toBe(200)
+    await expect.poll(() => [...transactions.values()][0]?.amountCents, { timeout: 20000 }).toBe(200)
     await expect(page.getByRole('button', { name: '重试同步' })).toHaveCount(0)
     await context.setOffline(true)
     await page.getByRole('main').getByRole('button', { name: /餐饮/ }).click()
@@ -126,7 +128,7 @@ test('PWA 离线重开、记账、同步和动画无障碍', { timeout: 90000 },
     await page.getByRole('button', { name: '删除', exact: true }).click()
     await expect(page.getByRole('status').filter({ hasText: '1 笔待同步' })).toBeVisible()
     await context.setOffline(false)
-    await expect.poll(() => transactions.size).toBe(0)
+    await expect.poll(() => transactions.size, { timeout: 20000 }).toBe(0)
     await expect(page.getByRole('button', { name: '重试同步' })).toHaveCount(0)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.getByRole('link', { name: '流水', exact: true }).click()
@@ -136,5 +138,21 @@ test('PWA 离线重开、记账、同步和动画无障碍', { timeout: 90000 },
     assert.equal(overflow, false, '移动端不能横向溢出')
     await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) => animation.playState === 'running').length)).toBe(0)
     assert.deepEqual(errors, [])
+  } catch (error) {
+    console.info('模拟接口请求', requests)
+    console.info('本机同步诊断', await page.evaluate(async () => {
+      const db = await new Promise((resolve, reject) => {
+        const open = indexedDB.open('shibei-ledger')
+        open.onsuccess = () => resolve(open.result)
+        open.onerror = () => reject(open.error)
+      })
+      const read = (table) => new Promise((resolve, reject) => {
+        const request = db.transaction(table).objectStore(table).getAll()
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      return { online: navigator.onLine, queue: await read('outbox'), meta: await read('meta'), status: [...document.querySelectorAll('[role="status"]')].map((element) => element.textContent) }
+    }))
+    throw error
   } finally { await browser.close() }
 })

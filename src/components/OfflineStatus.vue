@@ -19,7 +19,8 @@ const label = computed(() => syncing.value ? '正在同步' : !online.value
   : syncError.value ? pendingCount.value ? `${pendingCount.value} 笔待同步` : '同步未完成'
     : pendingCount.value ? `${pendingCount.value} 笔待同步` : '')
 const subscription = liveQuery(async () => ({
-  pending: await localDb.outbox.count(), ready: (await localDb.meta.get('ready'))?.value,
+  pending: new Set((await localDb.outbox.toArray()).map((change) => change.id)).size,
+  ready: (await localDb.meta.get('ready'))?.value,
 })).subscribe({ next: (state) => {
   pendingCount.value = state.pending
   offlineReady.value = Boolean(state.ready)
@@ -27,18 +28,22 @@ const subscription = liveQuery(async () => ({
   void ledger.refresh()
 }, error: () => { syncError.value = '无法访问本机存储。' } })
 
+let lastPull = 0
 async function refresh() {
   online.value = navigator.onLine
   if (online.value && session.authenticated) {
     await ensureRecurringCaughtUp()
     await syncOffline()
+    lastPull = Date.now()
   }
 }
 const visible = () => { if (document.visibilityState === 'visible') void refresh() }
 window.addEventListener('online', refresh)
 window.addEventListener('offline', refresh)
 document.addEventListener('visibilitychange', visible)
-const timer = window.setInterval(() => { if (document.visibilityState === 'visible') void refresh() }, 30_000)
+const timer = window.setInterval(() => {
+  if (document.visibilityState === 'visible' && (pendingCount.value > 0 || syncError.value || Date.now() - lastPull >= 300_000)) void refresh()
+}, 30_000)
 onMounted(() => { void refresh(); void navigator.storage?.persist?.() })
 onScopeDispose(() => {
   subscription.unsubscribe()
