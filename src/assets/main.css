@@ -517,7 +517,7 @@
 }
 
 .route-page-enter-active {
-  transition: transform var(--motion-page) var(--ease-out), opacity 180ms ease-out;
+  transition: transform var(--spring-page, 320ms var(--ease-out)), opacity 180ms ease-out;
 }
 
 .route-page-leave-active {
@@ -559,7 +559,7 @@
 }
 
 .nav-action svg {
-  transition: transform var(--motion-quick) var(--ease-out);
+  transition: transform var(--spring-control, 240ms var(--ease-out));
 }
 
 .nav-action:active svg {
@@ -577,7 +577,7 @@
 }
 
 [data-slot='sheet-content'][data-side='bottom'][data-state='open'] {
-  animation: sheet-rise var(--motion-panel) var(--ease-out) both;
+  animation: sheet-rise var(--spring-panel, 440ms var(--ease-out)) both;
 }
 
 [data-slot='sheet-content'][data-side='bottom'][data-state='closed'] {
@@ -599,4 +599,77 @@
   .nav-action:active svg {
     transform: none;
   }
+}
+
+/* 可直接操控的面板：只有握柄接管纵向手势，正文仍正常滚动。 */
+[data-slot='sheet-content'][data-side='bottom'] {
+  max-height: calc(100dvh - env(safe-area-inset-top) - 1rem);
+}
+
+.sheet-scroll { display: flex; flex-direction: column; gap: inherit; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+
+.sheet-grip {
+  display: flex;
+  flex: 0 0 24px;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.sheet-grip:active { cursor: grabbing; }
+.sheet-grip span { width: 32px; height: 3px; border-radius: 2px; background: var(--rule); }
+
+/* 导航指示与选中内容一起移动，导航本身始终固定。 */
+.nav-indicator {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: flex;
+  justify-content: center;
+  width: 20%;
+  pointer-events: none;
+  transition: transform var(--spring-control, 280ms var(--ease-out));
+}
+
+.nav-indicator span { width: 22px; height: 2px; border-radius: 2px; background: var(--paper); }
+.nav-action[aria-current='page'] svg { transform: translateY(-1px); }
+.nav-action > span:has(> svg) { transition: transform var(--spring-control, 280ms var(--ease-out)); }
+.nav-compose-open { transform: rotate(45deg); }
+
+/* 按压反馈保持格线不动，金额立即显示最终值。 */
+button, a, summary { -webkit-tap-highlight-color: transparent; }
+.number-pad .num { display: inline-block; transition: transform var(--spring-control, 220ms var(--ease-out)); }
+.number-pad button:active .num { transform: scale(0.86); }
+[data-slot='button'] { transition: scale 120ms var(--ease-out), background-color 160ms ease-out, opacity 160ms ease-out; }
+[data-slot='button']:active:not(:disabled) { scale: 0.97; }
+.segmented-control button { transition-duration: 140ms; }
+
+/* 列表增删与图表变化都有连续的落点。 */
+.receipt-list-move,
+.receipt-list-enter-active,
+.receipt-list-leave-active { transition: transform var(--spring-page, 320ms var(--ease-out)), opacity 180ms ease-out; }
+.receipt-list-enter-from,
+.receipt-list-leave-to { opacity: 0; transform: translateY(12px); }
+.receipt-list-leave-active { position: absolute; width: calc(100% - 1.5rem); pointer-events: none; }
+.stats-bar { transition: height var(--spring-page, 320ms var(--ease-out)), background-color 180ms ease-out; }
+[data-stats-donut] circle[stroke-dasharray] {
+  transition: stroke-dasharray 320ms var(--ease-out), stroke-dashoffset 320ms var(--ease-out), stroke-opacity 200ms ease-out;
+  animation: donut-ink 280ms ease-out;
+}
+@keyframes donut-ink { from { stroke-opacity: 0; } }
+
+[data-slot='dialog-content'][data-state='open'],
+[data-slot='alert-dialog-content'][data-state='open'] { animation: modal-arrive var(--spring-control, 280ms var(--ease-out)) both; }
+[data-slot='dialog-content'][data-state='closed'],
+[data-slot='alert-dialog-content'][data-state='closed'] { animation: modal-depart 160ms ease-in both; }
+@keyframes modal-arrive { from { opacity: 0; scale: 0.95; } to { opacity: 1; scale: 1; } }
+@keyframes modal-depart { from { opacity: 1; scale: 1; } to { opacity: 0; scale: 0.97; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .number-pad button:active .num,
+  .nav-action[aria-current='page'] svg,
+  .nav-compose-open { transform: none; }
+  [data-slot='button']:active:not(:disabled) { scale: none; }
 }

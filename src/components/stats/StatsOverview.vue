@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { StatsResponse } from '@shared/contracts'
 import { formatYuan } from '@/lib/money'
+import { vAmountChange } from '@/lib/motion'
 import { analyzeDays, formatPercent, type StatsSide } from '@/lib/statistics'
 import { monthPeriodLabel, receiptCode } from '@/lib/date'
 import ReceiptHead from '@/components/receipt/ReceiptHead.vue'
@@ -33,12 +34,12 @@ function emphasis(active: boolean): string {
         :class="emphasis(side === 'expense')"
       >
         <dt class="text-[0.75rem]" :class="side === 'expense' ? 'font-medium' : ''">支出</dt>
-        <dd class="num mt-1 break-all text-[0.875rem]">{{ formatYuan(stats.totals.expenseCents) }}</dd>
+        <dd v-amount-change="stats.totals.expenseCents" class="num mt-1 break-all text-[0.875rem]">{{ formatYuan(stats.totals.expenseCents) }}</dd>
         <dd class="machine mt-1 text-[0.6875rem] tracking-normal">{{ stats.counts.expense }} 笔</dd>
       </div>
       <div class="border-b-2 pb-1 text-center" :class="emphasis(side === 'income')">
         <dt class="text-[0.75rem]" :class="side === 'income' ? 'font-medium' : ''">收入</dt>
-        <dd class="num mt-1 break-all text-[0.875rem]">{{ formatYuan(stats.totals.incomeCents) }}</dd>
+        <dd v-amount-change="stats.totals.incomeCents" class="num mt-1 break-all text-[0.875rem]">{{ formatYuan(stats.totals.incomeCents) }}</dd>
         <dd class="machine mt-1 text-[0.6875rem] tracking-normal">{{ stats.counts.income }} 笔</dd>
       </div>
       <div class="border-b-2 border-transparent pb-1 text-right text-ink-soft">

@@ -7,8 +7,10 @@ import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import App from './App.vue'
 import { router } from './router'
+import { installMotion } from './lib/motion'
 
 const app = createApp(App)
+installMotion()
 
 // 顺序要求：pinia 必须先于 router —— 路由守卫里会用到 session store。
 app.use(createPinia())

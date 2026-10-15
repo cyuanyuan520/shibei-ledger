@@ -96,7 +96,8 @@ describe('统计页首屏', () => {
     expect(flat(category)).toContain('工资')
     expect(donutLabel(wrapper)).toContain('工资 100.0%')
     expect(donutLabel(wrapper)).not.toContain('餐饮')
-    expect(wrapper.find('#stats-income-tab').classes()).toContain('bg-ink')
+    expect(wrapper.find('#stats-income-tab').classes()).toContain('text-paper')
+    expect(wrapper.find('[data-segment-indicator]').exists()).toBe(true)
   })
 
   test('小票顺序为总额、分类、每日', async () => {

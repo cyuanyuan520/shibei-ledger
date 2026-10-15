@@ -41,6 +41,7 @@
     "dexie": "^4.4.6",
     "drizzle-orm": "^0.45.4",
     "jose": "^6.2.12",
+    "motion": "^14.2.0",
     "pinia": "^4.0.3",
     "reka-ui": "^2.11.0",
     "tailwind-merge": "^3.7.0",

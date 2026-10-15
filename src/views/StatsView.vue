@@ -18,8 +18,9 @@ import StatsOverview from '@/components/stats/StatsOverview.vue'
 import TrendStats from '@/components/stats/TrendStats.vue'
 import WeekdayStats from '@/components/stats/WeekdayStats.vue'
 import { Button } from '@/components/ui/button'
+import SegmentedControl from '@/components/SegmentedControl.vue'
 
-const sides = ['expense', 'income'] as const
+const sides = [{ value: 'expense', label: '支出' }, { value: 'income', label: '收入' }] as const
 const month = ref(toMonthKey(new Date()))
 const side = ref<StatsSide>('expense')
 const trendMonths = ref(6)
@@ -46,40 +47,13 @@ const code = computed(() => receiptCode(month.value))
 watch([month, trendMonths], () => void page.load(), { immediate: true })
 watch(() => ledger.revision, () => void page.load())
 
-function onSideKeydown(event: KeyboardEvent): void {
-  const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End']
-  if (!keys.includes(event.key)) return
-  event.preventDefault()
-  side.value = event.key === 'Home' ? 'expense' : event.key === 'End' ? 'income'
-    : side.value === 'expense' ? 'income' : 'expense'
-  const parent = (event.currentTarget as HTMLElement).parentElement
-  parent?.querySelector<HTMLButtonElement>(`#stats-${side.value}-tab`)?.focus()
-}
 </script>
 
 <template>
   <div class="px-3 pt-4 pb-6">
     <header class="mb-3 flex items-center justify-between gap-3 px-2">
       <h1 class="sr-only">统计</h1>
-      <div class="flex items-center overflow-hidden rounded-md border border-ink/25" role="tablist" aria-label="收支类型">
-        <template v-for="(option, index) in sides" :key="option">
-          <span v-if="index === 1" class="h-5 w-px bg-ink/15" aria-hidden="true" />
-          <button
-            :id="`stats-${option}-tab`"
-            type="button"
-            role="tab"
-            :aria-selected="side === option"
-            aria-controls="stats-content"
-            :tabindex="side === option ? 0 : -1"
-            class="h-8 px-2.5 text-[0.75rem] leading-none transition-colors focus-visible:[outline-offset:-2px]"
-            :class="side === option ? 'bg-ink font-medium text-paper' : 'text-ink-soft'"
-            @click="side = option"
-            @keydown="onSideKeydown"
-          >
-            {{ option === 'expense' ? '支出' : '收入' }}
-          </button>
-        </template>
-      </div>
+      <SegmentedControl v-model="side" :options="sides" label="收支类型" id-prefix="stats" controls="stats-content" />
       <MonthSwitcher v-model="month" />
     </header>
 
@@ -111,7 +85,7 @@ function onSideKeydown(event: KeyboardEvent): void {
               <li>结余率 = 结余 ÷ 收入；无收入时不计算。</li>
               <li>日均和天数只算已过日期。</li>
               <li v-if="side === 'expense'">最低消费日不含零支出。</li>
-              <li>本月与上月按相同天数比较；历史月按整月比较。</li>
+              <li>当前月按相同天数比较；历史月按整月比较。</li>
             </ul>
           </details>
           <ReceiptFoot

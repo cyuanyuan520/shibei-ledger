@@ -313,7 +313,9 @@ function showMore(): void {
 
       </DisclosurePanel>
       <!-- 相邻账单间距大于两侧撕边高度之和，展开时由收起按钮提供间距。 -->
-      <div
+      <TransitionGroup
+        name="receipt-list"
+        tag="div"
         v-if="current.list.totalCount > 0"
         class="space-y-6"
         :class="calendarOpen ? 'mt-0' : 'mt-5'"
@@ -325,7 +327,7 @@ function showMore(): void {
           :group="group"
           @pick="openTxnSheetForEdit"
         />
-      </div>
+      </TransitionGroup>
 
       <div v-if="current.list.hasMore" class="mt-6 px-2">
         <Button v-if="!atLimit" variant="outline" class="w-full" @click="showMore">

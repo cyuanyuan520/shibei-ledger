@@ -156,6 +156,8 @@ APP_ACCESS_KEY="你的访问密钥" npm run test:e2e
 
 Vue 3、TypeScript、Vite、Tailwind CSS v4、shadcn-vue、Pinia、Vue Router、Drizzle ORM、Neon PostgreSQL、Workbox 和 Vitest。
 
+交互动画使用 MIT 许可的 [Motion](https://motion.dev/)：统一弹簧曲线、方向切页、分段选项滑块、面板下拉与回弹、小票和图表过渡。系统开启“减少动态效果”时跳过位移与弹簧动画，金额始终立即显示实际数值。
+
 数字与拉丁字母使用 [IBM Plex Mono](https://github.com/IBM/plex)，中文使用 [缝合像素字体](https://github.com/TakWolf/fusion-pixel-font)的子集。字体许可为 OFL-1.1，见 `src/assets/fonts/OFL.txt`。
 
 项目采用 MIT 许可，见 [LICENSE](./LICENSE)。

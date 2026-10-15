@@ -7,6 +7,7 @@ import AccountPicker from '@/components/AccountPicker.vue'
 import CategoryPicker from '@/components/CategoryPicker.vue'
 import DateField from '@/components/DateField.vue'
 import NumberPad from '@/components/NumberPad.vue'
+import SegmentedControl from '@/components/SegmentedControl.vue'
 import {
   Dialog,
   DialogContent,
@@ -25,6 +26,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/lib/api'
 import { online } from '@/lib/offline'
+import { vAmountChange } from '@/lib/motion'
 import { toDateKey } from '@/lib/date'
 import { centsToInputValue, parseYuanToCents, sanitizeAmountInput } from '@/lib/money'
 import { queries } from '@/lib/queries'
@@ -277,24 +279,7 @@ async function remove(): Promise<void> {
         <SheetTitle class="sr-only">{{ editing ? '修改这笔' : '记一笔' }}</SheetTitle>
         <SheetDescription class="sr-only">填写金额与分类，然后保存到账簿</SheetDescription>
 
-        <div v-if="!editing" class="flex items-center gap-5" role="tablist" aria-label="记账类型">
-          <button
-            v-for="item in KINDS"
-            :key="item.value"
-            type="button"
-            role="tab"
-            :aria-selected="kind === item.value"
-            class="border-b-2 pb-2 font-mono text-[0.875rem] tracking-wide transition-colors"
-            :class="
-              kind === item.value
-                ? 'border-ink font-medium text-ink'
-                : 'border-transparent text-ink-faint'
-            "
-            @click="kind = item.value"
-          >
-            {{ item.label }}
-          </button>
-        </div>
+        <SegmentedControl v-if="!editing" v-model="kind" :options="KINDS" label="记账类型" id-prefix="txn" />
 
         <p v-else class="pb-2 font-mono text-[0.875rem] tracking-wide text-ink">
           修改{{ KINDS.find((k) => k.value === kind)?.label }}
@@ -345,6 +330,7 @@ async function remove(): Promise<void> {
           </button>
 
           <span
+            v-amount-change="amountDisplay"
             class="num shrink-0 text-[2rem] leading-none font-medium tracking-tight"
             :class="amountEmpty ? 'text-ink-faint' : 'text-ink'"
             aria-live="polite"

@@ -31,7 +31,7 @@ const weekdayTop = computed(() => activity.value.weekdays.reduce((best, day) =>
       <div
         v-for="day in activity.weekdays"
         :key="day.label"
-        class="flex min-h-[2px] flex-1 items-end"
+        class="stats-bar flex min-h-[2px] flex-1 items-end"
         :style="{ height: `max(2px, ${day.averageCents / weekdayPeak * 100}%)` }"
       >
         <span class="h-full w-full" :class="day.amountCents > 0 ? 'bg-ink' : 'bg-rule-soft'" />

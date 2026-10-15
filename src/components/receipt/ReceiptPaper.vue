@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** 账单背景与内容分层，投影仅作用于背景，避免文字模糊。 */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { useReceiptReveal } from '@/lib/motion'
 
 const props = withDefaults(
   defineProps<{
@@ -15,11 +16,13 @@ const tearClass = computed(
   () =>
     ({ both: 'tear', top: 'tear-t', bottom: 'tear-b', none: '' })[props.tear],
 )
+const element = ref<HTMLElement | null>(null)
+useReceiptReveal(element)
 
 </script>
 
 <template>
-  <section class="receipt">
+  <section ref="element" class="receipt">
     <!-- 纸。对辅助技术隐藏：它是背景，不承载任何信息。 -->
     <div class="receipt-paper" :class="tearClass" aria-hidden="true"></div>
 

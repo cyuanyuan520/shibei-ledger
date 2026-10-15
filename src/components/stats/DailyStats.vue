@@ -58,7 +58,7 @@ function onDayKeydown(event: KeyboardEvent, index: number): void {
         @keydown="onDayKeydown($event, index)"
       >
         <span
-          class="min-h-[2px] w-full"
+          class="stats-bar min-h-[2px] w-full"
           :class="[
             sideAmount(day, side) > 0 ? 'bg-ink' : 'bg-rule-soft',
             selectedDay?.date === day.date ? 'outline outline-1 outline-offset-2 outline-ink' : '',

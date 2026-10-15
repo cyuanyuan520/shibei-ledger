@@ -52,7 +52,7 @@ onBeforeUnmount(cancelHold)
 </script>
 
 <template>
-  <div class="touch-pan-x touch-pan-y grid grid-cols-3 border-t border-ink">
+  <div class="number-pad touch-pan-x touch-pan-y grid grid-cols-3 border-t border-ink">
     <button
       v-for="(key, index) in KEYS"
       :key="key"

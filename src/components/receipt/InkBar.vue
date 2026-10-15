@@ -18,7 +18,7 @@ withDefaults(
     <div class="ink-bar__track" />
     <div
       class="ink-bar__fill"
-      :style="{ width: `${Math.max(0, Math.min(1, value)) * 100}%` }"
+      :style="{ transform: `scaleX(${Math.max(0, Math.min(1, value))})` }"
       role="img"
       :aria-label="label || undefined"
     />
@@ -44,7 +44,9 @@ withDefaults(
   position: absolute;
   inset-block: 0;
   left: 0;
+  width: 100%;
+  transform-origin: left center;
   background: var(--ink);
-  /* 不对宽度设置过渡，保证切换数据时可直接读数。 */
+  transition: transform var(--spring-page, 320ms var(--ease-out));
 }
 </style>
