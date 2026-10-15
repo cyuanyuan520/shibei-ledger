@@ -322,15 +322,16 @@ async function remove(): Promise<void> {
             />
           </button>
 
-          <!-- 转账：选转出账户 -->
+          <!-- 转账：上方选转入，下方仅保留转出与日期，与收支共用相同版面。 -->
           <button
             v-else
             type="button"
             class="flex min-w-0 items-baseline gap-1 pb-1.5 text-left"
-            @click="accountPickerOpen = true"
+            :aria-label="`转入账户：${toAccountName ?? '未选择'}`"
+            @click="transferPickerOpen = true"
           >
-            <span class="truncate text-[1rem]" :class="accountName ? 'text-ink' : 'text-ink-faint'">
-              {{ accountName ?? '选择转出账户' }}
+            <span class="truncate text-[1rem]" :class="toAccountName ? 'text-ink' : 'text-ink-faint'">
+              {{ toAccountName ?? '选择转入账户' }}
             </span>
             <ChevronRight
               :size="14"
@@ -382,27 +383,12 @@ async function remove(): Promise<void> {
           </span>
         </button>
 
-        <div class="px-5 py-2.5" :class="kind === 'transfer' ? 'border-r border-rule-soft' : ''">
+        <div class="px-5 py-2.5">
           <span class="receipt-label block">日期</span>
           <div class="mt-1">
             <DateField v-model="occurredOn" />
           </div>
         </div>
-
-        <button
-          v-if="kind === 'transfer'"
-          type="button"
-          class="col-span-2 border-t border-rule-soft px-5 py-2.5 text-left transition-colors active:bg-paper-sunk"
-          @click="transferPickerOpen = true"
-        >
-          <span class="receipt-label block">转入</span>
-          <span
-            class="mt-1 block truncate text-[0.9375rem] leading-snug"
-            :class="toAccountName ? 'text-ink' : 'text-ink-faint'"
-          >
-            {{ toAccountName ?? '选择转入账户' }}
-          </span>
-        </button>
       </div>
 
       <!-- 收银机键盘-->
@@ -439,6 +425,7 @@ async function remove(): Promise<void> {
     v-model:open="accountPickerOpen"
     :title="kind === 'transfer' ? '选择转出账户' : '选择账户'"
     :selected-id="accountId"
+    :exclude-id="kind === 'transfer' ? toAccountId : null"
     @select="kind === 'transfer' ? onTransferOutPicked($event) : (accountId = $event)"
   />
 

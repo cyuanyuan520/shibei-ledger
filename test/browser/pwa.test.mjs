@@ -9,6 +9,7 @@ test('PWA 离线重开、记账、同步和动画无障碍', { timeout: 90000 },
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   const transactions = new Map()
   const account = { id: '11111111-1111-4111-8111-111111111111', name: '现金', kind: 'cash', icon: 'Wallet', initialBalanceCents: 10000, balanceCents: 10000, includeInNetWorth: true, sortOrder: 0, archived: false, transactionCount: 0 }
+  const bank = { ...account, id: '33333333-3333-4333-8333-333333333333', name: '银行卡', initialBalanceCents: 0, balanceCents: 0, sortOrder: 1 }
   const category = { id: '22222222-2222-4222-8222-222222222222', name: '餐饮', kind: 'expense', parentId: null, icon: 'Utensils', sortOrder: 0, isSystem: false, archived: false }
   const errors = []
   const requests = []
@@ -20,7 +21,7 @@ test('PWA 离线重开、记账、同步和动画无障碍', { timeout: 90000 },
     requests.push(`${request.method()} ${url.pathname} ${request.postDataJSON()?.amountCents ?? ''}`)
     let value
     if (url.pathname === '/api/auth/session') value = { authenticated: true }
-    else if (url.pathname === '/api/accounts') value = { accounts: [account], netWorthCents: 10000 }
+    else if (url.pathname === '/api/accounts') value = { accounts: [account, bank], netWorthCents: 10000 }
     else if (url.pathname === '/api/categories') value = { all: [category], tree: { expense: [{ ...category, children: [] }], income: [] } }
     else if (url.pathname === '/api/recurring/run') value = { rules: 0, created: 0, pending: false }
     else if (url.pathname === '/api/offline') value = { items: [...transactions.values()], next: null, timeZone: 'Asia/Shanghai' }
@@ -28,8 +29,11 @@ test('PWA 离线重开、记账、同步和动画无障碍', { timeout: 90000 },
     else if (url.pathname === '/api/transactions' && request.method() === 'POST') {
       const input = request.postDataJSON()
       if (!transactions.has(input.id)) transactions.set(input.id, {
-        ...input, categoryName: '餐饮', categoryIcon: 'Utensils', parentCategoryId: null, parentCategoryName: null,
-        accountName: '现金', toAccountName: null, recurringRuleId: null, createdAt: new Date().toISOString(),
+        ...input, categoryName: input.categoryId ? '餐饮' : null, categoryIcon: input.categoryId ? 'Utensils' : null,
+        parentCategoryId: null, parentCategoryName: null,
+        accountName: [account, bank].find((row) => row.id === input.accountId)?.name ?? null,
+        toAccountName: [account, bank].find((row) => row.id === input.toAccountId)?.name ?? null,
+        recurringRuleId: null, createdAt: new Date().toISOString(),
       })
       value = { transaction: transactions.get(input.id) }
     } else if (url.pathname.startsWith('/api/transactions/') && request.method() === 'PATCH') {
@@ -82,6 +86,23 @@ test('PWA 离线重开、记账、同步和动画无障碍', { timeout: 90000 },
     await page.mouse.up()
     await expect(sheet).toHaveCount(0)
     await page.getByRole('button', { name: '记一笔', exact: true }).click()
+    await grip.click({ trial: true })
+    for (const viewport of [{ width: 320, height: 667 }, { width: 390, height: 844 }, { width: 430, height: 932 }]) {
+      await page.setViewportSize(viewport)
+      const metrics = []
+      for (const mode of ['支出', '收入', '转账']) {
+        await page.getByRole('tab', { name: mode, exact: true }).click()
+        metrics.push(await sheet.evaluate((element) => {
+          const keyboard = element.querySelector('.number-pad').getBoundingClientRect()
+          return { top: keyboard.top, height: keyboard.height, panelHeight: element.getBoundingClientRect().height }
+        }))
+      }
+      for (const field of ['top', 'height', 'panelHeight']) {
+        assert.ok(Math.max(...metrics.map((item) => item[field])) - Math.min(...metrics.map((item) => item[field])) <= 1,
+          `${viewport.width}px 三种模式的键盘位置、高度及面板高度一致：${JSON.stringify(metrics)}`)
+      }
+    }
+    await page.setViewportSize({ width: 390, height: 844 })
     await page.getByRole('tab', { name: '转账', exact: true }).click()
     await expect(sheet.locator('p').filter({ hasText: '转账需要选择转入账户。' })).toHaveCount(0)
     await page.getByRole('button', { name: '记下这笔', exact: true }).click()
@@ -89,6 +110,15 @@ test('PWA 离线重开、记账、同步和动画无障碍', { timeout: 90000 },
     await expect(blockedDialog).toContainText('转账需要选择转入账户。')
     await blockedDialog.getByRole('button', { name: '知道了', exact: true }).click()
     await expect(blockedDialog).toHaveCount(0)
+    await sheet.getByRole('button', { name: '转入账户：未选择', exact: true }).click()
+    const incoming = page.getByRole('dialog', { name: '选择转入账户', exact: true })
+    await expect(incoming.getByRole('button', { name: /现金/ })).toBeDisabled()
+    await incoming.getByRole('button', { name: /银行卡/ }).click()
+    await expect(sheet.getByRole('button', { name: '转入账户：银行卡', exact: true })).toBeVisible()
+    await sheet.getByRole('button', { name: /^转出/ }).click()
+    const outgoing = page.getByRole('dialog', { name: '选择转出账户', exact: true })
+    await expect(outgoing.getByRole('button', { name: /银行卡/ })).toBeDisabled()
+    await outgoing.getByRole('button', { name: /现金/ }).click()
     await page.getByRole('tab', { name: '支出', exact: true }).click()
     await page.getByRole('button', { name: '选择分类', exact: true }).click()
     await page.getByRole('button', { name: /餐饮/ }).click()
@@ -142,6 +172,21 @@ test('PWA 离线重开、记账、同步和动画无障碍', { timeout: 90000 },
     await context.setOffline(false)
     await expect.poll(() => transactions.size, { timeout: 20000 }).toBe(0)
     await expect(page.getByRole('button', { name: '重试同步' })).toHaveCount(0)
+
+    await context.setOffline(true)
+    await page.getByRole('button', { name: '记一笔', exact: true }).click()
+    await page.getByRole('tab', { name: '转账', exact: true }).click()
+    await sheet.getByRole('button', { name: '转入账户：未选择', exact: true }).click()
+    await page.getByRole('dialog', { name: '选择转入账户', exact: true }).getByRole('button', { name: /银行卡/ }).click()
+    await sheet.getByRole('button', { name: '5', exact: true }).click()
+    await sheet.getByRole('button', { name: '记下这笔', exact: true }).click()
+    await expect(page.getByRole('status').filter({ hasText: '1 笔待同步' })).toBeVisible()
+    await context.setOffline(false)
+    await expect.poll(() => transactions.size, { timeout: 20000 }).toBe(1)
+    assert.equal([...transactions.values()][0].kind, 'transfer')
+    assert.equal([...transactions.values()][0].accountId, account.id)
+    assert.equal([...transactions.values()][0].toAccountId, bank.id)
+    assert.equal([...transactions.values()][0].amountCents, 500)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.getByRole('link', { name: '流水', exact: true }).click()
     await page.getByRole('link', { name: '统计', exact: true }).click()
