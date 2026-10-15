@@ -29,6 +29,7 @@ function writeChecked(day: string): void {
 }
 
 export async function ensureRecurringCaughtUp(): Promise<void> {
+  if (!navigator.onLine) return
   const today = toDateKey(new Date())
 
   if (readChecked() === today) return

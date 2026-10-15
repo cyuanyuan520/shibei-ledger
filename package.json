@@ -15,6 +15,7 @@
     "preview": "vite preview",
     "typecheck": "vue-tsc -p tsconfig.json && tsc -p tsconfig.node.json && tsc -p api/tsconfig.json && vue-tsc -p tsconfig.test.json",
     "test": "vitest run",
+    "test:browser": "node --test test/browser/*.test.mjs",
     "test:e2e": "node --test --test-concurrency=1 \"test/*.integration.mjs\"",
     "secrets": "node scripts/secrets.mjs",
     "icons": "node scripts/gen-icons.mjs",
@@ -37,6 +38,7 @@
     "@vueuse/core": "^15.0.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "dexie": "^4.4.6",
     "drizzle-orm": "^0.45.4",
     "jose": "^6.2.12",
     "pinia": "^4.0.3",
@@ -49,6 +51,7 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
+    "@playwright/test": "^1.64.1",
     "@resvg/resvg-js": "^2.6.2",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^24.0.0",
@@ -56,6 +59,7 @@
     "@vue/compiler-sfc": "^3.5.43",
     "@vue/test-utils": "^2.5.1",
     "drizzle-kit": "^0.31.11",
+    "fake-indexeddb": "^6.2.5",
     "happy-dom": "^20.14.6",
     "pngjs": "^7.0.0",
     "subset-font": "^2.9.0",

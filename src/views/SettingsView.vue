@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, LogOut, Plus } from '@lucide/vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
+import { ApiError } from '@/lib/api'
 import AccountSheet from '@/components/AccountSheet.vue'
 import CategorySheet from '@/components/CategorySheet.vue'
 import ReceiptPaper from '@/components/receipt/ReceiptPaper.vue'
@@ -127,9 +128,12 @@ const runtimeOk = computed(
 
 async function logout(): Promise<void> {
   loggingOut.value = true
-  await session.logout()
-  loggingOut.value = false
-  await router.replace({ name: 'unlock' })
+  try {
+    await session.logout()
+    await router.replace({ name: 'unlock' })
+  } catch (error) {
+    toast.error(error instanceof ApiError ? error.message : '退出失败，请重试。')
+  } finally { loggingOut.value = false }
 }
 </script>
 
@@ -429,7 +433,7 @@ async function logout(): Promise<void> {
         </div>
 
         <p class="pt-3 text-[0.75rem] leading-relaxed text-ink-soft">
-          退出后需重新登录，账目保留。
+          退出会清除本机账目，已同步的账目保留。
         </p>
 
         <Button variant="outline" size="lg" class="mt-3.5 w-full" :disabled="loggingOut" @click="logout">
@@ -462,7 +466,7 @@ async function logout(): Promise<void> {
         </div>
 
         <p class="pt-3 text-center text-[0.75rem] leading-relaxed text-ink-faint">
-          账目只存放在你自己的数据库里
+          账目保存在本机和你自己的数据库里
         </p>
 
         <p v-if="runtimeOk" class="machine pt-3 text-center">谢谢惠顾</p>

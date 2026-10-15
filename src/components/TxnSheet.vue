@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/lib/api'
+import { online } from '@/lib/offline'
 import { toDateKey } from '@/lib/date'
 import { centsToInputValue, parseYuanToCents, sanitizeAmountInput } from '@/lib/money'
 import { queries } from '@/lib/queries'
@@ -233,10 +234,10 @@ async function save(): Promise<void> {
         toAccountId: payload.toAccountId,
         note: payload.note,
       })
-      toast.success('已修改')
+      toast.success(online.value ? '已修改' : '已修改，联网后同步')
     } else {
       await queries.createTransaction(payload)
-      toast.success('已记下')
+      toast.success(online.value ? '已记下' : '已记下，联网后同步')
     }
 
     ledger.touch()

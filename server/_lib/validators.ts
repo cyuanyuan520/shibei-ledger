@@ -95,6 +95,7 @@ export const categoryUpdateSchema = z.object({
 /** 校验收支与转账形态，数据库 CHECK 约束提供最终保护。 */
 export const transactionCreateSchema = z
   .object({
+    id: uuid.optional(),
     kind: z.enum(TRANSACTION_KINDS),
     amountCents,
     occurredOn: dateKey,

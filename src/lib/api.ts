@@ -38,6 +38,7 @@ function messageForStatus(status: number): string {
 }
 
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  if (!navigator.onLine) throw new ApiError(0, '当前离线，联网后可重试。', 'network_error')
   const headers = new Headers(init.headers)
   if (init.body !== undefined && !headers.has('content-type')) {
     headers.set('content-type', 'application/json')
@@ -50,6 +51,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
       headers,
       // 同源请求默认就会带 Cookie，显式写出来是为了让意图可读
       credentials: 'same-origin',
+      signal: init.signal ?? AbortSignal.timeout(15_000),
     })
   } catch {
     throw new ApiError(0, '无法连接服务器，请检查网络后重试。', 'network_error')

@@ -10,6 +10,7 @@ import categories from './categories/index.ts'
 import category from './categories/[id].ts'
 import exportData from './export.ts'
 import health from './health.ts'
+import offline from './offline.ts'
 import recurring from './recurring/index.ts'
 import recurringRule from './recurring/[id].ts'
 import runRecurring from './recurring/run.ts'
@@ -28,6 +29,7 @@ const exactRoutes = new Map<string, Handler>([
   ['categories', categories],
   ['export', exportData],
   ['health', health],
+  ['offline', offline],
   ['recurring', recurring],
   ['recurring/run', runRecurring],
   ['stats', stats],

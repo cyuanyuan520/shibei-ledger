@@ -1,5 +1,7 @@
 /** 数据访问层，集中管理接口路径与请求参数。 */
 import { api } from '@/lib/api'
+import { localDb } from '@/lib/offline-db'
+import { localQueries, onlineMutation, queueTransaction } from '@/lib/offline'
 import type { RecurrenceFrequency, TransactionKind } from '@shared/domain'
 import type {
   AccountDto,
@@ -13,7 +15,6 @@ import type {
   RecurringRunResponse,
   StatsResponse,
   SummaryResponse,
-  TransactionDto,
   TransactionListResponse,
 } from '@shared/contracts'
 
@@ -77,15 +78,29 @@ export const queries = {
   session: () => api.get<{ authenticated: boolean }>('/api/auth/session'),
 
   summary: (month: string, recent = 0) =>
-    api.get<SummaryResponse>(`/api/summary?month=${month}&recent=${recent}`),
+    localQueries.summary(month, recent).then((local) => local ?? api.get<SummaryResponse>(`/api/summary?month=${month}&recent=${recent}`)),
 
   stats: (month: string, months = 6) =>
-    api.get<StatsResponse>(`/api/stats?month=${month}&months=${months}`),
+    localQueries.stats(month, months).then((local) => local ?? api.get<StatsResponse>(`/api/stats?month=${month}&months=${months}`)),
 
-  budgets: (month: string) => api.get<BudgetsResponse>(`/api/budgets?month=${month}`),
+  budgets: async (month: string) => {
+    if (navigator.onLine) {
+      try {
+        const value = await api.get<BudgetsResponse>(`/api/budgets?month=${month}`)
+        await localDb.resources.put({ key: `offline-budgets:${month}`, value, at: Date.now() })
+        return (await localQueries.budgets(month)) ?? value
+      } catch (error) {
+        const local = await localQueries.budgets(month)
+        if (local) return local
+        throw error
+      }
+    }
+    const local = await localQueries.budgets(month)
+    return local ?? api.get<BudgetsResponse>(`/api/budgets?month=${month}`)
+  },
 
   saveBudget: (input: BudgetInput) =>
-    api.post<{ budget: BudgetDto }>('/api/budgets', clean(input)),
+    onlineMutation(api.post<{ budget: BudgetDto }>('/api/budgets', clean(input))),
 
   deleteBudget: (id: string) => api.delete<{ ok: true }>(`/api/budgets/${id}`),
 
@@ -114,34 +129,34 @@ export const queries = {
     for (const [key, value] of Object.entries(params)) {
       if (value !== undefined) search.set(key, String(value))
     }
-    return api.get<TransactionListResponse>(`/api/transactions?${search.toString()}`)
+    return localQueries.transactions(params).then((local) => local ?? api.get<TransactionListResponse>(`/api/transactions?${search.toString()}`))
   },
 
-  accounts: () => api.get<AccountsResponse>('/api/accounts'),
+  accounts: () => localQueries.accounts().then((local) => local ?? api.get<AccountsResponse>('/api/accounts')),
 
-  categories: () => api.get<CategoriesResponse>('/api/categories'),
+  categories: () => localQueries.categories().then((local) => local ?? api.get<CategoriesResponse>('/api/categories')),
 
   createTransaction: (input: TransactionInput) =>
-    api.post<{ transaction: TransactionDto }>('/api/transactions', clean(input)),
+    queueTransaction('POST', input),
 
   updateTransaction: (id: string, input: Partial<TransactionInput>) =>
-    api.patch<{ transaction: TransactionDto }>(`/api/transactions/${id}`, clean(input)),
+    queueTransaction('PATCH', input, id),
 
-  deleteTransaction: (id: string) => api.delete<{ ok: true }>(`/api/transactions/${id}`),
+  deleteTransaction: async (id: string) => { await queueTransaction('DELETE', undefined, id); return { ok: true as const } },
 
   createAccount: (input: AccountInput) =>
-    api.post<{ account: AccountDto }>('/api/accounts', clean(input)),
+    onlineMutation(api.post<{ account: AccountDto }>('/api/accounts', clean(input))),
 
   updateAccount: (id: string, input: Partial<AccountInput> & { archived?: boolean }) =>
-    api.patch<{ account: AccountDto }>(`/api/accounts/${id}`, clean(input)),
+    onlineMutation(api.patch<{ account: AccountDto }>(`/api/accounts/${id}`, clean(input))),
 
-  deleteAccount: (id: string) => api.delete<{ ok: true }>(`/api/accounts/${id}`),
+  deleteAccount: (id: string) => onlineMutation(api.delete<{ ok: true }>(`/api/accounts/${id}`)),
 
   createCategory: (input: CategoryInput) =>
-    api.post<{ category: CategoryDto }>('/api/categories', clean(input)),
+    onlineMutation(api.post<{ category: CategoryDto }>('/api/categories', clean(input))),
 
   updateCategory: (id: string, input: { name?: string; icon?: string | null; archived?: boolean }) =>
-    api.patch<{ category: CategoryDto }>(`/api/categories/${id}`, clean(input)),
+    onlineMutation(api.patch<{ category: CategoryDto }>(`/api/categories/${id}`, clean(input))),
 
-  deleteCategory: (id: string) => api.delete<{ ok: true }>(`/api/categories/${id}`),
+  deleteCategory: (id: string) => onlineMutation(api.delete<{ ok: true }>(`/api/categories/${id}`)),
 }

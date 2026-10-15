@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import { ApiError, SESSION_EXPIRED_EVENT, api } from '@/lib/api'
 import { clearResourceCache } from '@/lib/resource-cache'
 import { useLedgerStore } from '@/stores/ledger'
+import { hasOfflineSession, localDb } from '@/lib/offline-db'
 
 export type SessionStatus = 'unknown' | 'checking' | 'authenticated' | 'anonymous'
 
@@ -33,9 +34,13 @@ export const useSessionStore = defineStore('session', () => {
       try {
         const data = await api.get<SessionResponse>('/api/auth/session')
         status.value = data.authenticated ? 'authenticated' : 'anonymous'
-      } catch {
-        // 会话检查失败时视为未登录，由登录页处理后续验证。
-        status.value = 'anonymous'
+        if (data.authenticated) {
+          if (!await hasOfflineSession()) await localDb.meta.put({ key: 'session', value: crypto.randomUUID() })
+        } else await localDb.meta.delete('session')
+      } catch (error) {
+        // 只有连接失败可使用本机已登录状态，401/403 不得离线放行。
+        status.value = error instanceof ApiError && error.isNetworkError && await hasOfflineSession()
+          ? 'authenticated' : 'anonymous'
       } finally {
         inFlight = null
       }
@@ -48,6 +53,7 @@ export const useSessionStore = defineStore('session', () => {
     errorMessage.value = null
     try {
       await api.post<LoginResponse>('/api/auth/login', { key })
+      await localDb.meta.put({ key: 'session', value: crypto.randomUUID() })
       status.value = 'authenticated'
       return true
     } catch (err) {
@@ -62,6 +68,11 @@ export const useSessionStore = defineStore('session', () => {
 
   async function logout(): Promise<void> {
     errorMessage.value = null
+    // 先撤销本机访问，防止在途同步在退出后恢复私人数据。
+    await localDb.transaction('rw', localDb.meta, localDb.outbox, async () => {
+      if (await localDb.outbox.count() > 0) throw new ApiError(0, '还有账目未同步，请联网同步后再退出。')
+      await localDb.meta.delete('session')
+    })
     try {
       await api.post('/api/auth/logout')
     } catch {
@@ -72,6 +83,10 @@ export const useSessionStore = defineStore('session', () => {
     useLedgerStore().reset()
     // 清除未加密的本地资源缓存，避免退出后泄露账目。
     clearResourceCache()
+    await localDb.transaction('rw', localDb.tables, async () => {
+      for (const table of localDb.tables) await table.clear()
+    })
+    localStorage.removeItem('shibei.recurring.checked-on')
   }
 
   function clearError(): void {
@@ -82,6 +97,9 @@ export const useSessionStore = defineStore('session', () => {
   function handleExpired(): void {
     if (status.value === 'authenticated') status.value = 'anonymous'
     useLedgerStore().reset()
+    // 未同步队列保留，重新验证密钥后继续同步。
+    void localDb.meta.delete('session')
+    clearResourceCache()
   }
 
   window.addEventListener(SESSION_EXPIRED_EVENT, handleExpired)

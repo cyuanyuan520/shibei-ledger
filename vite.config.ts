@@ -26,7 +26,7 @@ export default defineConfig({
         // 预缓存应用资源与字体，不缓存 API 响应。
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,woff2}'],
         navigateFallback: '/index.html',
-        // 账目数据绝不能进缓存：私人账本经不起「看到过期数字」
+        // 私人数据由 IndexedDB 和同步队列管理，API 不进入 HTTP 缓存。
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [],
         cleanupOutdatedCaches: true,

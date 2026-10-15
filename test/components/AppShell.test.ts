@@ -19,7 +19,7 @@ async function shell() {
   await router.push('/')
   await router.isReady()
   const wrapper = mount(defineComponent({ setup: () => () => h(RouterView) }), {
-    global: { plugins: [router], stubs: { AppNav: { template: '<nav>固定导航</nav>' }, TxnSheet: true } },
+    global: { plugins: [router], stubs: { AppNav: { template: '<nav>固定导航</nav>' }, TxnSheet: true, OfflineStatus: true } },
   })
   wrappers.push(wrapper)
   await flushPromises()

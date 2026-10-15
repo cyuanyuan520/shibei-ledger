@@ -8,11 +8,11 @@ import { categoryDtoFrom, loadCategory } from '../_lib/queries.ts'
 import { ApiError, json, parseBody, route } from '../_lib/route.ts'
 import { categoryCreateSchema } from '../_lib/validators.ts'
 
-export async function loadAllCategories(): Promise<CategoryDto[]> {
+export async function loadAllCategories(includeArchived = false): Promise<CategoryDto[]> {
   const rows = await db()
     .select()
     .from(categories)
-    .where(isNull(categories.archivedAt))
+    .where(includeArchived ? undefined : isNull(categories.archivedAt))
     .orderBy(categories.sortOrder, categories.createdAt)
 
   // 映射器在 _lib/queries.ts，与 loadCategory 放在一起：
@@ -55,8 +55,8 @@ export function buildTree(all: CategoryDto[]): { expense: CategoryNodeDto[]; inc
 
 export default route({
   GET: async (_req, res) => {
-    const all = await loadAllCategories()
-    const payload: CategoriesResponse = { tree: buildTree(all), all }
+    const all = await loadAllCategories(true)
+    const payload: CategoriesResponse = { tree: buildTree(all.filter((row) => !row.archived)), all }
     json(res, 200, payload)
   },
 

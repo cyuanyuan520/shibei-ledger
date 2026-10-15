@@ -94,6 +94,7 @@ export default route({
     const [created] = await db()
       .insert(transactions)
       .values({
+        id: input.id,
         kind: input.kind,
         amountCents: input.amountCents,
         occurredOn: input.occurredOn,
@@ -102,12 +103,15 @@ export default route({
         toAccountId: input.kind === 'transfer' ? (input.toAccountId ?? null) : null,
         note: input.note,
       })
+      .onConflictDoNothing({ target: transactions.id })
       .returning({ id: transactions.id })
 
-    if (!created) throw new ApiError(500, '账目写入失败', 'insert_failed')
+    // 客户端先持久化 UUID；成功响应丢失后重试仍返回原账目。
+    if (!created && !input.id) throw new ApiError(500, '账目写入失败', 'insert_failed')
 
     // 回读完整 DTO，供客户端直接使用。
-    const dto = await loadTransaction(created.id)
-    json(res, 201, { transaction: dto })
+    const dto = await loadTransaction(created?.id ?? input.id!)
+    if (!dto) throw new ApiError(500, '账目写入失败', 'insert_failed')
+    json(res, created ? 201 : 200, { transaction: dto })
   },
 })

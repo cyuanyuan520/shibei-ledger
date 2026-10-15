@@ -4,6 +4,7 @@ import { ref, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import AppNav from '@/components/AppNav.vue'
 import TxnSheet from '@/components/TxnSheet.vue'
+import OfflineStatus from '@/components/OfflineStatus.vue'
 
 const route = useRoute()
 const pageOffset = ref(24)
@@ -28,6 +29,7 @@ function restorePage(element: Element): void {
 <template>
   <!-- 背景由 body 伪元素绘制，外壳保持透明。 -->
   <div class="min-h-dvh pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+    <OfflineStatus />
     <main
       class="route-stage mx-auto w-full max-w-[25rem] pb-[calc(3.5rem+1.5rem+env(safe-area-inset-bottom))]"
       :style="{ '--page-offset': `${pageOffset}px` }"

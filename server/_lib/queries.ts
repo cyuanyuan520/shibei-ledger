@@ -1,5 +1,5 @@
 /** 联表读取流水及分类、父分类、账户信息，供列表与写入后回读复用。 */
-import { and, desc, eq, gte, lte, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, gte, lte, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { accounts, categories, transactions } from '../../db/schema.ts'
 import type { AccountDto, CategoryDto, TransactionDto } from '../../shared/contracts.ts'
@@ -132,6 +132,14 @@ export async function loadTransaction(id: string): Promise<TransactionDto | null
   const rows = await baseQuery().where(eq(transactions.id, id)).limit(1)
   const row = rows[0]
   return row ? toDto(row) : null
+}
+
+/** UUID 游标分页，不因新增/删除导致 offset 位移而跳过记录。 */
+export async function loadOfflinePage(after?: string) {
+  const rows = await baseQuery().where(after ? gt(transactions.id, after) : undefined)
+    .orderBy(asc(transactions.id)).limit(1001)
+  const items = rows.slice(0, 1000).map(toDto)
+  return { items, next: rows.length > 1000 ? items.at(-1)!.id : null }
 }
 
 /** 供描述性报错使用：把 kind 报成中文 */
