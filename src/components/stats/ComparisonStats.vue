@@ -32,19 +32,23 @@ const balanceRow = computed(() => {
     difference: current.current.balanceCents - current.previous.balanceCents,
   }
 })
+
+function period(from: string, to: string): string {
+  const year = from.slice(0, 4) === props.stats.month.slice(0, 4) ? '' : `${from.slice(0, 4)}年`
+  return `${year}${Number(from.slice(5, 7))}月${Number(from.slice(8, 10))}–${Number(to.slice(8, 10))}日`
+}
 </script>
 
 <template>
   <ReceiptPaper>
-    <ReceiptHead :title="comparison?.mode === 'same-period' ? `与上月同期对比` : `与上月对比`" align="between" />
+    <ReceiptHead :title="stats.month === stats.today.slice(0, 7) ? '上月同期对比' : '上月对比'" align="between" />
     <ReceiptRule class="mt-4" variant="perf" />
 
     <template v-if="comparison && sideRow">
-      <p class="machine pt-3 leading-relaxed">
-        {{ name }} {{ comparison.currentFrom }} 至 {{ comparison.currentTo }}<br />
-        对比 {{ comparison.previousFrom }} 至 {{ comparison.previousTo }}
-      </p>
-      <p v-if="comparison.mode === 'same-period'" class="machine mt-1">按相同天数比较，不含之后日期的账目。</p>
+      <div class="machine flex flex-wrap justify-between gap-x-3 gap-y-1 pt-3">
+        <span>本期 {{ period(comparison.currentFrom, comparison.currentTo) }}</span>
+        <span>上期 {{ period(comparison.previousFrom, comparison.previousTo) }}</span>
+      </div>
 
       <div class="pt-4">
         <div class="flex items-baseline justify-between gap-3">
@@ -61,7 +65,7 @@ const balanceRow = computed(() => {
       <ReceiptRule class="mt-4" variant="solid" />
       <dl class="space-y-2 pt-3 text-[0.8125rem]">
         <div class="flex justify-between gap-3">
-          <dt class="text-ink-soft">同期结余</dt>
+          <dt class="text-ink-soft">{{ comparison.mode === 'same-period' ? '同期结余' : '当月结余' }}</dt>
           <dd class="num text-ink">{{ formatSignedYuan(balanceRow!.now) }}</dd>
         </div>
         <div class="flex justify-between gap-3">
@@ -71,7 +75,7 @@ const balanceRow = computed(() => {
       </dl>
 
       <ReceiptRule class="mt-4" variant="solid" />
-      <p class="pt-3 text-[0.8125rem] text-ink">{{ name }}变化最大的分类</p>
+      <p class="pt-3 text-[0.8125rem] text-ink">{{ name }}变化排行</p>
       <ul v-if="changes.length > 0" class="space-y-3 pt-3">
         <li
           v-for="item in changes"
@@ -85,12 +89,12 @@ const balanceRow = computed(() => {
           </div>
         </li>
       </ul>
-      <p v-else class="machine pt-3">各分类金额与上月一致。</p>
+      <p v-else class="machine pt-3">分类金额无变化</p>
     </template>
 
 
     <p v-else class="machine pt-4 leading-relaxed">
-      {{ stats.month > stats.today.slice(0, 7) ? '未来月份暂不做上月对比。' : '上月可比期间没有收支记录，暂不计算增减。' }}
+      {{ stats.month > stats.today.slice(0, 7) ? '月份未开始，暂无对比' : stats.month === stats.today.slice(0, 7) ? '上月同期无收支记录' : '上月无收支记录' }}
     </p>
   </ReceiptPaper>
 </template>

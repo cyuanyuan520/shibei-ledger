@@ -119,7 +119,7 @@ watch(() => [props.side, props.stats.month], () => {
         </template>
       </ul>
 
-      <p class="machine mt-3 leading-relaxed">墨色越深表示占比越大，点分类可与圆环对照。</p>
+      <p class="machine mt-3">点分类查看占比</p>
 
       <Button
         v-if="members.length > 0"

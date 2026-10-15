@@ -44,7 +44,7 @@ function emphasis(active: boolean): string {
       <div class="border-b-2 border-transparent pb-1 text-right text-ink-soft">
         <dt class="text-[0.75rem]">结余</dt>
         <dd class="num mt-1 break-all text-[0.875rem] text-ink">{{ stats.totals.balanceCents < 0 ? '−' : '+' }}{{ formatYuan(stats.totals.balanceCents) }}</dd>
-        <dd class="machine mt-1 text-[0.6875rem] tracking-normal">占比 {{ savingRate === null ? '—' : formatPercent(savingRate, true) }}</dd>
+        <dd class="machine mt-1 text-[0.6875rem] tracking-normal">结余率 {{ savingRate === null ? '—' : formatPercent(savingRate, true) }}</dd>
       </div>
     </dl>
 
@@ -52,7 +52,7 @@ function emphasis(active: boolean): string {
       {{ side === 'expense' ? '支出' : '收入' }}日均 {{ dailyCents === null ? '—' : formatYuan(dailyCents) }}
       · 转账 {{ stats.counts.transfer }} 笔
     </p>
-    <p v-if="stats.futureRecordCount > 0" class="machine mt-1">月合计含 {{ stats.futureRecordCount }} 笔未来日期账目</p>
-    <p v-if="stats.totals.count === 0" class="machine mt-1">暂无账目，记一笔后即可查看统计</p>
+    <p v-if="stats.futureRecordCount > 0" class="machine mt-1">含 {{ stats.futureRecordCount }} 笔未来日期账目</p>
+    <p v-if="stats.totals.count === 0" class="machine mt-1">暂无账目</p>
   </ReceiptPaper>
 </template>

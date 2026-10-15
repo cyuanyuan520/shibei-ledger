@@ -38,11 +38,11 @@ const pace = computed(() => overall.value && isCurrentMonth.value ? budgetPace(
 
 <template>
   <ReceiptPaper>
-    <ReceiptHead title="预算执行" :subtitle="monthPeriodLabel(stats.month)" align="between" />
+    <ReceiptHead title="预算进度" :subtitle="monthPeriodLabel(stats.month)" align="between" />
     <ReceiptRule class="mt-4" variant="perf" />
 
     <div v-if="page.error.value" class="pt-4">
-      <p class="alert text-[0.8125rem]">预算加载失败，其他统计不受影响。</p>
+      <p class="alert text-[0.8125rem]">预算暂时无法加载</p>
       <Button variant="outline" size="sm" class="mt-3" @click="page.load()">重试预算</Button>
     </div>
 
@@ -70,17 +70,17 @@ const pace = computed(() => overall.value && isCurrentMonth.value ? budgetPace(
             <dd class="num text-ink">{{ formatYuanWithSymbol(pace.remainingDailyCents) }}</dd>
           </div>
           <div v-if="pace && pace.estimatedMonthCents !== null" class="flex justify-between gap-3 text-ink-soft">
-            <dt>日均估算月底支出</dt>
+            <dt>预计月底支出</dt>
             <dd class="num text-ink">{{ formatYuanWithSymbol(pace.estimatedMonthCents) }}</dd>
           </div>
         </dl>
         <p v-if="pace && pace.estimatedMonthCents !== null" class="machine mt-3 leading-relaxed">
-          {{ pace.estimatedMonthCents > overall.amountCents ? '按当前日均支出，月底可能超预算。' : '按截至今日的日均支出估算，仅供参考。' }}
+          {{ pace.estimatedMonthCents > overall.amountCents ? '预计月底超预算' : '按当前日均估算' }}
         </p>
       </div>
 
       <p v-else class="pt-4 text-[0.8125rem] leading-relaxed text-ink-soft">
-        {{ rows.length > 0 ? '未设置总预算，以下分类预算独立统计。' : '这个月尚未设置预算。设置后可对比支出、查看剩余额度和超支情况。' }}
+        {{ rows.length > 0 ? '未设总预算' : '这个月未设预算' }}
       </p>
 
       <template v-if="overBudget.length > 0">
@@ -98,7 +98,7 @@ const pace = computed(() => overall.value && isCurrentMonth.value ? budgetPace(
           </li>
         </ul>
       </template>
-      <p v-else-if="rows.length > 0" class="machine mt-3">分类预算均未超支。</p>
+      <p v-else-if="rows.length > 0" class="machine mt-3">分类预算未超支</p>
 
       <a href="/settings" class="mt-4 inline-block text-[0.75rem] text-ink underline underline-offset-4">
         {{ overall || rows.length > 0 ? '调整预算' : '设置预算' }}

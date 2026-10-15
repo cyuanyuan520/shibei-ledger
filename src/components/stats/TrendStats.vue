@@ -65,19 +65,19 @@ const completedAverage = computed(() => completed.value.length === 0 ? null
         </li>
       </ul>
 
-      <p class="machine mt-3 leading-relaxed">
-        近 {{ stats.monthlyTrend.length }} 个月，最长条对应最高月金额 {{ formatYuanWithSymbol(peak) }}
+      <p class="machine mt-3">
+        最高月金额 {{ formatYuanWithSymbol(peak) }}
       </p>
-      <p v-if="isCurrentMonth" class="machine mt-1">所选月份尚未结束，请结合上月同期对比查看。</p>
+      <p v-if="isCurrentMonth" class="machine mt-1">本月尚未结束</p>
 
       <div v-if="completedAverage !== null" class="mt-3 flex justify-between gap-3 text-[0.8125rem]">
-        <span class="text-ink-soft">完整月份平均{{ name }}</span>
+        <span class="text-ink-soft">月均{{ name }}</span>
         <span class="num text-ink">{{ formatYuan(completedAverage) }}</span>
       </div>
-      <p v-if="completedAverage !== null" class="machine mt-1">按范围内已结束月份计算，含无账目月份。</p>
 
       <details class="mt-4 text-[0.75rem] text-ink-soft">
-        <summary class="min-h-8 cursor-pointer">查看各月收支与结余</summary>
+        <summary class="min-h-8 cursor-pointer">查看月度明细</summary>
+        <p v-if="completedAverage !== null" class="machine pb-2">月均仅算已结束月份，含无账目月份。</p>
         <div class="overflow-x-auto pt-2">
           <table class="w-full whitespace-nowrap text-right">
             <thead class="machine">

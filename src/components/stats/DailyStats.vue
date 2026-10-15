@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import type { StatsResponse } from '@shared/contracts'
 import { analyzeDays, sideAmount, type StatsSide } from '@/lib/statistics'
 import { formatSignedYuan, formatYuan, formatYuanWithSymbol } from '@/lib/money'
-import { monthPeriodLabel, receiptCode } from '@/lib/date'
+import { monthPeriodLabel, receiptCode, shortDateKey } from '@/lib/date'
 import ReceiptHead from '@/components/receipt/ReceiptHead.vue'
 import ReceiptPaper from '@/components/receipt/ReceiptPaper.vue'
 import ReceiptRule from '@/components/receipt/ReceiptRule.vue'
@@ -72,7 +72,7 @@ function onDayKeydown(event: KeyboardEvent, index: number): void {
       <span>1 日</span>
       <span>{{ stats.daily.length }} 日</span>
     </div>
-    <p class="machine mt-2">点击柱形查看当天收支，柱高按最高日金额缩放。</p>
+    <p class="machine mt-2">点柱形查看当天收支</p>
 
     <div v-if="selectedDay" id="stats-day-detail" class="mt-3 bg-paper-sunk px-3 py-3" aria-live="polite" aria-atomic="true">
       <div class="flex items-center justify-between gap-3">
@@ -101,7 +101,7 @@ function onDayKeydown(event: KeyboardEvent, index: number): void {
           <dd class="num text-ink">{{ formatSignedYuan(selectedDay.incomeCents - selectedDay.expenseCents) }}</dd>
         </div>
       </dl>
-      <p v-if="selectedDay.date > stats.today" class="machine mt-2">未来日期，显示已提前记录的账目。</p>
+      <p v-if="selectedDay.date > stats.today" class="machine mt-2">未来日期账目</p>
     </div>
 
     <ReceiptRule class="mt-4" variant="solid" />
@@ -115,7 +115,7 @@ function onDayKeydown(event: KeyboardEvent, index: number): void {
         <dd class="num text-ink">{{ activity.averageDailyCents === null ? '—' : formatYuan(activity.averageDailyCents) }}</dd>
       </div>
       <div v-if="activity.averageActiveDayCents !== null" class="flex justify-between gap-3">
-        <dt class="text-ink-soft">有{{ name }}日的平均金额</dt>
+        <dt class="text-ink-soft">有{{ name }}时的日均</dt>
         <dd class="num text-ink">{{ formatYuan(activity.averageActiveDayCents) }}</dd>
       </div>
       <div class="flex justify-between gap-3">
@@ -125,7 +125,7 @@ function onDayKeydown(event: KeyboardEvent, index: number): void {
         </dd>
       </div>
       <div v-if="side === 'expense' && activity.activeDays >= 2 && activity.leastDay" class="flex justify-between gap-3">
-        <dt class="text-ink-soft">最低日支出（不含零）</dt>
+        <dt class="text-ink-soft">最低消费日</dt>
         <dd class="num text-ink">{{ Number(activity.leastDay.date.slice(8, 10)) }} 日 · {{ formatYuan(activity.leastDay.value) }}</dd>
       </div>
       <template v-if="side === 'expense'">
@@ -139,7 +139,7 @@ function onDayKeydown(event: KeyboardEvent, index: number): void {
         </div>
       </template>
     </dl>
-    <p v-else class="machine pt-3">未来月份暂不统计消费天数。</p>
-    <p v-if="isCurrentMonth" class="machine mt-3">天数和日均统计截至 {{ stats.today }}，不含未来日期。</p>
+    <p v-else class="machine pt-3">月份未开始，暂无天数统计</p>
+    <p v-if="isCurrentMonth" class="machine mt-3">天数统计截至 {{ shortDateKey(stats.today) }}</p>
   </ReceiptPaper>
 </template>

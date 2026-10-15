@@ -83,7 +83,7 @@ describe('统计与导出文案', () => {
     expect(wrapper.text()).toContain('每日支出')
     expect(wrapper.text()).toContain('按星期统计支出')
     expect(wrapper.text()).toContain('平均每笔支出')
-    expect(wrapper.text()).toContain('最低日支出（不含零）')
+    expect(wrapper.text()).toContain('最低消费日')
     expect(wrapper.text()).toContain('占比')
 
     await wrapper.findAll('[role="tab"]')[1]!.trigger('click')
@@ -92,7 +92,7 @@ describe('统计与导出文案', () => {
     expect(wrapper.text()).toContain('每日收入')
     expect(wrapper.text()).toContain('按星期统计收入')
     expect(wrapper.text()).toContain('平均每笔收入')
-    expect(wrapper.text()).not.toContain('最低日支出')
+    expect(wrapper.text()).not.toContain('最低消费日')
     expect(wrapper.find('[role="group"][aria-label*="每日收入"]').attributes('aria-label')).toContain('1 天有收入')
   })
 
@@ -100,8 +100,8 @@ describe('统计与导出文案', () => {
     const wrapper = await showStats()
     expect(wrapper.text()).toContain('2025 年 十二月')
     expect(wrapper.text()).toContain('截至 2026 年 三月')
-    expect(wrapper.text()).toContain('近 4 个月，最长条对应最高月金额 ¥30.00')
-    expect(wrapper.text()).toContain('按星期汇总当月金额')
+    expect(wrapper.text()).toContain('最高月金额 ¥30.00')
+    expect(wrapper.text()).toContain('柱高为各星期的日均金额')
   })
 
   test('无账目时最高月金额为零，不显示用于缩放的最小值', async () => {

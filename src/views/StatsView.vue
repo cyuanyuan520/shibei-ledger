@@ -104,10 +104,20 @@ function onSideKeydown(event: KeyboardEvent): void {
         <WeekdayStats :stats="stats" :side="side" />
         <BudgetStats :stats="stats" />
         <ReceiptPaper>
+          <details class="mb-4 text-[0.75rem] text-ink-soft">
+            <summary class="min-h-8 cursor-pointer">统计说明</summary>
+            <ul class="space-y-2 py-2 leading-relaxed">
+              <li>分类合并子分类；转账不计入收支。</li>
+              <li>结余率 = 结余 ÷ 收入；无收入时不计算。</li>
+              <li>日均和天数只算已过日期。</li>
+              <li v-if="side === 'expense'">最低消费日不含零支出。</li>
+              <li>本月与上月按相同天数比较；历史月按整月比较。</li>
+            </ul>
+          </details>
           <ReceiptFoot
             :code="`STATS-${code}`"
             greeting="统计结束"
-            :lines="[`统计区间 ${stats.from} 至 ${stats.to}`, '分类按一级汇总，转账不计入收支', '金额单位：元']"
+            :lines="['金额单位：元']"
           />
         </ReceiptPaper>
       </div>

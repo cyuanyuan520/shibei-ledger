@@ -42,13 +42,14 @@ const weekdayTop = computed(() => activity.value.weekdays.reduce((best, day) =>
       <span v-for="day in activity.weekdays" :key="day.label" class="flex-1 text-center">{{ day.label }}</span>
     </div>
 
-    <p class="machine mt-3 leading-relaxed">按星期汇总当月金额，柱高表示日均金额，各星期按各自已过天数计算。</p>
+    <p class="machine mt-3">柱高为各星期的日均金额</p>
     <p v-if="weekdayTop.amountCents > 0" class="mt-3 text-[0.8125rem] text-ink">
       周{{ weekdayTop.label }}日均{{ name }}最高：{{ formatYuanWithSymbol(weekdayTop.averageCents) }}
     </p>
 
     <details class="mt-3 text-[0.75rem] text-ink-soft">
       <summary class="min-h-8 cursor-pointer">查看星期明细</summary>
+      <p class="machine pb-2">日均 = 合计 ÷ 该星期已过天数</p>
       <table class="mt-2 w-full text-left">
         <thead class="machine">
           <tr>
