@@ -44,7 +44,7 @@ test('PWA 离线重开、记账、同步和动画无障碍', { timeout: 90000 },
     await route.fulfill({ json: value })
   })
   try {
-    await page.goto('http://127.0.0.1:4173')
+    await page.goto(process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:4173')
     console.info('已打开生产预览')
     await expect(page.getByRole('navigation', { name: '主导航' })).toBeVisible()
     await page.evaluate(async () => {
@@ -78,6 +78,14 @@ test('PWA 离线重开、记账、同步和动画无障碍', { timeout: 90000 },
     await page.mouse.up()
     await expect(sheet).toHaveCount(0)
     await page.getByRole('button', { name: '记一笔', exact: true }).click()
+    await page.getByRole('tab', { name: '转账', exact: true }).click()
+    await expect(sheet.locator('p').filter({ hasText: '转账需要选择转入账户。' })).toHaveCount(0)
+    await page.getByRole('button', { name: '记下这笔', exact: true }).click()
+    const blockedDialog = page.getByRole('dialog', { name: '还不能保存', exact: true })
+    await expect(blockedDialog).toContainText('转账需要选择转入账户。')
+    await blockedDialog.getByRole('button', { name: '知道了', exact: true }).click()
+    await expect(blockedDialog).toHaveCount(0)
+    await page.getByRole('tab', { name: '支出', exact: true }).click()
     await page.getByRole('button', { name: '选择分类', exact: true }).click()
     await page.getByRole('button', { name: /餐饮/ }).click()
     await page.getByRole('button', { name: '直接记入「餐饮」' }).click()
@@ -152,7 +160,7 @@ test('PWA 离线重开、记账、同步和动画无障碍', { timeout: 90000 },
         request.onerror = () => reject(request.error)
       })
       return { online: navigator.onLine, queue: await read('outbox'), meta: await read('meta'), status: [...document.querySelectorAll('[role="status"]')].map((element) => element.textContent) }
-    }))
+    }).catch(() => ({ unavailable: true })))
     throw error
   } finally { await browser.close() }
 })

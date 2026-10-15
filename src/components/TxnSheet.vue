@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 账目编辑面板，金额、分类、账户与日期分栏显示。 */
-import { AlarmClock, ChevronRight, Trash2 } from '@lucide/vue'
+import { ChevronRight, Trash2 } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import AccountPicker from '@/components/AccountPicker.vue'
@@ -47,6 +47,7 @@ const note = ref('')
 
 const saving = ref(false)
 const confirmingDelete = ref(false)
+const blockedDialogOpen = ref(false)
 
 const categoryPickerOpen = ref(false)
 const accountPickerOpen = ref(false)
@@ -89,6 +90,7 @@ watch(open, (isOpen) => {
     accountPickerOpen.value = false
     transferPickerOpen.value = false
     confirmingDelete.value = false
+    blockedDialogOpen.value = false
     return
   }
 
@@ -200,7 +202,7 @@ const canSave = computed(() => {
   return categoryId.value !== null
 })
 
-/** 仅提示未在表单字段中直观体现的提交限制。 */
+/** 提交被拦下的原因，改由弹窗说明。 */
 const blockedReason = computed(() => {
   if (kind.value === 'transfer') {
     if (!toAccountName.value) return '转账需要选择转入账户。'
@@ -209,10 +211,19 @@ const blockedReason = computed(() => {
   return null
 })
 
+/** 有原因可说明时按钮保持可点，点击后弹窗说明。 */
+const saveDisabled = computed(
+  () => saving.value || (!canSave.value && blockedReason.value === null),
+)
+
 // 提交
 
 async function save(): Promise<void> {
-  if (!canSave.value || saving.value) return
+  if (saving.value) return
+  if (!canSave.value) {
+    if (blockedReason.value !== null) blockedDialogOpen.value = true
+    return
+  }
   saving.value = true
 
   const payload = {
@@ -410,18 +421,10 @@ async function remove(): Promise<void> {
           <Trash2 :size="18" :stroke-width="1.75" aria-hidden="true" />
         </Button>
 
-        <Button class="flex-1" size="lg" :disabled="!canSave || saving" @click="save">
+        <Button class="flex-1" size="lg" :disabled="saveDisabled" @click="save">
           {{ saving ? '正在保存' : editing ? '保存修改' : '记下这笔' }}
         </Button>
       </div>
-
-      <p
-        v-if="blockedReason && !saving"
-        class="flex items-center gap-1.5 px-5 pb-3 text-[0.75rem] text-ink-faint"
-      >
-        <AlarmClock :size="12" :stroke-width="1.6" aria-hidden="true" />
-        {{ blockedReason }}
-      </p>
     </SheetContent>
   </Sheet>
 
@@ -458,6 +461,20 @@ async function remove(): Promise<void> {
       <DialogFooter class="flex-row justify-end gap-2">
         <Button variant="outline" @click="confirmingDelete = false">取消</Button>
         <Button variant="destructive" :disabled="saving" @click="remove">删除</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>
+
+  <Dialog v-model:open="blockedDialogOpen">
+    <DialogContent class="max-w-[20rem]">
+      <DialogHeader>
+        <DialogTitle class="font-mono font-medium">还不能保存</DialogTitle>
+        <DialogDescription class="text-[0.875rem] leading-relaxed text-ink-soft">
+          {{ blockedReason }}
+        </DialogDescription>
+      </DialogHeader>
+      <DialogFooter class="flex-row justify-end">
+        <Button @click="blockedDialogOpen = false">知道了</Button>
       </DialogFooter>
     </DialogContent>
   </Dialog>

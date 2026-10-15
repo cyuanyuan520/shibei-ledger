@@ -231,30 +231,26 @@ test('读 ledger 数据的视图必须自己调用 ensure()', () => {
   )
 })
 
-test('记一笔的提示行不能随输入开关', () => {
-  // 提示仅表达字段未直接展示的限制，避免随金额输入改变面板高度。
+test('记一笔的提交限制只走弹窗，面板里没有内联提示行', () => {
+  // 内联提示会随输入开关，面板高度会跳；限制统一由弹窗承载。
   const src = readFileSync(path.join(SRC, 'components/TxnSheet.vue'), 'utf8')
-  const code = src
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/^\s*\/\/.*$/gm, '')
 
-  assert.ok(code.includes('blockedReason'), 'TxnSheet 没读对，这条守卫在空转')
+  assert.ok(src.includes('blockedReason'), 'TxnSheet 没读对，这条守卫在空转')
 
-  // 按行取到闭合的 }) 为止。用固定长度切片会越过这个 computed 本身，
-  // 把后面别处对 amountCents 的正常引用也算进来。
-  const lines = code.split('\n')
-  const from = lines.findIndex((l) => l.includes('const blockedReason'))
-  assert.ok(from >= 0, '没找到 blockedReason 的定义')
-  const to = lines.findIndex((l, i) => i > from && l.trim() === '})')
-  assert.ok(to > from, '没找到 blockedReason 的结尾')
-  const body = lines.slice(from, to + 1).join('\n')
-  for (const field of ['amountCents', 'categoryPath']) {
+  const panels = src.match(/<SheetContent[\s\S]*?<\/SheetContent>/g) ?? []
+  assert.ok(panels.length > 0, '没找到记一笔面板')
+  for (const panel of panels) {
     assert.ok(
-      !body.includes(field),
-      `blockedReason 又去看 ${field} 了 —— 提示行会随输入开关，面板会跳`,
+      !panel.includes('blockedReason'),
+      '提交限制又回到面板内联显示，面板会随输入跳高度',
     )
   }
+
+  const dialogs = src.match(/<Dialog[\s\S]*?<\/Dialog>/g) ?? []
+  assert.ok(
+    dialogs.some((dialog) => dialog.includes('blockedReason')),
+    '提交限制没有弹窗出口，点保存看不到原因',
+  )
 })
 
 test('备注输入框自己决定焦点样式，不用全局那圈描边', () => {
