@@ -1,14 +1,10 @@
 <script setup lang="ts">
 /** 底部导航。 */
 import { ChartColumn, Plus, Rows3, ScrollText, Settings2 } from '@lucide/vue'
-import { computed } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink } from 'vue-router'
 import { openTxnSheet, useTxnSheet } from '@/composables/useTxnSheet'
 
-const route = useRoute()
 const { open } = useTxnSheet()
-const positions: Record<string, number> = { overview: 0, ledger: 1, stats: 3, settings: 4 }
-const activeIndex = computed(() => positions[String(route.name)] ?? 0)
 
 const left = [
   { name: 'overview', label: '概览', icon: ScrollText },
@@ -38,8 +34,7 @@ const itemClass = [
   >
     <!-- 导航和手势区共用黑色背景，按钮随安全区下沉。 -->
     <div class="bg-ink pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
-      <ul class="relative mx-auto grid max-w-[25rem] grid-cols-5">
-        <li class="nav-indicator" :style="{ transform: `translateX(${activeIndex * 100}%)` }" aria-hidden="true"><span /></li>
+      <ul class="mx-auto grid max-w-[25rem] grid-cols-5">
         <li v-for="item in left" :key="item.name">
           <RouterLink :to="{ name: item.name }" :class="itemClass">
             <component :is="item.icon" :size="19" :stroke-width="1.75" aria-hidden="true" />

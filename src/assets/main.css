@@ -622,18 +622,6 @@
 .sheet-grip:active { cursor: grabbing; }
 .sheet-grip span { width: 32px; height: 3px; border-radius: 2px; background: var(--rule); }
 
-/* 导航指示与选中内容一起移动，导航本身始终固定。 */
-.nav-indicator {
-  position: absolute;
-  inset: 0 auto auto 0;
-  display: flex;
-  justify-content: center;
-  width: 20%;
-  pointer-events: none;
-  transition: transform var(--spring-control, 280ms var(--ease-out));
-}
-
-.nav-indicator span { width: 22px; height: 2px; border-radius: 2px; background: var(--paper); }
 .nav-action[aria-current='page'] svg { transform: translateY(-1px); }
 .nav-action > span:has(> svg) { transition: transform var(--spring-control, 280ms var(--ease-out)); }
 .nav-compose-open { transform: rotate(45deg); }
