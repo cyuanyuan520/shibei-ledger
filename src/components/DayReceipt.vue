@@ -6,7 +6,7 @@ import ReceiptLine from '@/components/receipt/ReceiptLine.vue'
 import ReceiptPaper from '@/components/receipt/ReceiptPaper.vue'
 import ReceiptRule from '@/components/receipt/ReceiptRule.vue'
 import ReceiptTotal from '@/components/receipt/ReceiptTotal.vue'
-import { receiptCode, weekdayOfDateKey } from '@/lib/date'
+import { weekdayOfDateKey } from '@/lib/date'
 import type { DayGroupDto, TransactionDto } from '@shared/contracts'
 
 const props = defineProps<{ group: DayGroupDto }>()
@@ -19,8 +19,8 @@ const title = computed(() => {
   return `${Number(month)}月${Number(day)}日 周${weekdayOfDateKey(props.group.date)}`
 })
 
-/** 单号用「月 + 日」，于是同一张票永远是同一个编号，条码也跟着稳定 */
-const code = computed(() => `NO.${receiptCode(props.group.date.slice(0, 7))}`)
+/** 单号使用完整年月日，同一天的小票保持同一个编号。 */
+const code = computed(() => `NO.${props.group.date.replaceAll('-', '')}`)
 
 const dayExpense = computed(() => props.group.expenseCents)
 const dayIncome = computed(() => props.group.incomeCents)
