@@ -82,7 +82,7 @@ CRON_SECRET
 数据库与函数须在同一区域，否则每次查询都要跨区往返。本项目在 `vercel.json` 里把函数区域设为 `sin1`（新加坡），部署的数据库也应建在同一区域；换用其它区域时须同时修改这两处。已部署的项目可查看响应头 `x-vercel-id` 确认实际执行区域。
 部署后打开网址，输入访问密钥即可使用。
 
-`CRON_SECRET` 使用独立的至少 16 位随机字符串，在 Vercel 的 Production 环境配置后重新部署。Vercel 会自动携带该密钥调用 `/api/recurring/run`，无需浏览器登录。
+在 Vercel 的 Production 环境添加 `CRON_SECRET`，值直接复制现有的 `APP_ACCESS_KEY`，然后重新部署，无需生成新密钥。Vercel Cron 只会自动发送名为 `CRON_SECRET` 的变量，接口复用现有的访问密钥校验；更换 `APP_ACCESS_KEY` 时同时更新 `CRON_SECRET`。
 
 项目已配置每天 UTC 17:00（北京时间次日凌晨 1 点）执行周期补记。Hobby 套餐每天执行一次，触发时间通常在北京时间 1:00–1:59，无法保证精确分钟，详见 [Vercel Cron 限制](https://vercel.com/docs/cron-jobs/usage-and-pricing)。Cron 只在生产部署运行；修改 `APP_TIME_ZONE` 时，请同时调整 `vercel.json` 中的调度时间。
 

@@ -5,7 +5,10 @@ import handler from '../../server/recurring/run.ts'
 
 const { catchUp, session } = vi.hoisted(() => ({ catchUp: vi.fn(), session: vi.fn() }))
 vi.mock('../../server/_lib/recurring.ts', () => ({ runCatchUp: catchUp }))
-vi.mock('../../server/_lib/auth.ts', () => ({ requireSession: session }))
+vi.mock('../../server/_lib/auth.ts', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../server/_lib/auth.ts')>(),
+  requireSession: session,
+}))
 vi.mock('../../server/_lib/db.ts', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../server/_lib/db.ts')>(),
   db: () => { throw new Error('周期触发测试不得访问数据库') },
@@ -25,7 +28,8 @@ async function request(method: string, authorization?: string, cookie?: string) 
 }
 
 beforeEach(() => {
-  vi.stubEnv('CRON_SECRET', SECRET)
+  vi.stubEnv('APP_ACCESS_KEY', SECRET)
+  vi.stubEnv('CRON_SECRET', undefined)
   vi.stubEnv('APP_TIME_ZONE', 'Asia/Shanghai')
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-10-15T17:30:00Z'))
@@ -49,13 +53,15 @@ describe('Vercel 周期补记触发', () => {
     expect(session).not.toHaveBeenCalled()
   })
 
-  test.each(['', undefined])('未配置密钥 %s 时拒绝请求，避免 Bearer undefined 绕过', async (secret) => {
-    vi.stubEnv('CRON_SECRET', secret)
-    expect((await request('GET', `Bearer ${secret}`)).status).toBe(401)
+  test.each(['', undefined])('未配置访问密钥 %s 时拒绝请求，避免 Bearer undefined 绕过', async (secret) => {
+    vi.stubEnv('APP_ACCESS_KEY', secret)
+    const response = await request('GET', `Bearer ${secret}`)
+    expect(response.status).toBe(500)
+    expect(response.body.code).toBe('missing_env')
     expect(catchUp).not.toHaveBeenCalled()
   })
 
-  test('Cron 无需登录，按应用时区补记且响应不缓存、日志不含密钥', async () => {
+  test('Cron 复用 APP_ACCESS_KEY，按应用时区补记且响应不缓存、日志不含密钥', async () => {
     const response = await request('GET', `Bearer ${SECRET}`)
     expect(response.status).toBe(200)
     expect(response.body).toEqual({ rules: 1, created: 1, pending: false })
