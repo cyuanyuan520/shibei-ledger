@@ -9,6 +9,9 @@
       "maxDuration": 15
     }
   },
+  "crons": [
+    { "path": "/api/recurring/run", "schedule": "0 17 * * *" }
+  ],
   "rewrites": [
     {
       "source": "/api/:path*",

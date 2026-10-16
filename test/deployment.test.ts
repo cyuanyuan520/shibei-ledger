@@ -51,6 +51,12 @@ describe('Vercel Function 拓扑', () => {
     expect(config.regions).toEqual(['sin1'])
   })
 
+  test('周期补记每天一次，UTC 17 点对应北京时间次日凌晨 1 点，兼容 Hobby', () => {
+    expect(json('vercel.json').crons).toEqual([
+      { path: '/api/recurring/run', schedule: '0 17 * * *' },
+    ])
+  })
+
   test('本地开发与部署共用入口，业务和请求参数只由共享路由处理', () => {
     const dev = readFileSync(path.join(root, 'tools/dev-api.ts'), 'utf8')
     const entry = readFileSync(path.join(root, 'api/index.ts'), 'utf8')
