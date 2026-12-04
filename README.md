@@ -98,7 +98,15 @@ CRON_SECRET
 
 ### 6. iOS 快捷指令 OCR 自动记账
 
-部署环境变量中额外配置 `ZHIPU_API_KEY`（在 [智谱开放平台](https://open.bigmodel.cn) 获取，默认优先调用免费模型 `glm-4.7-flash`，遇到 `429/529` 拥堵时自动降级到 `glm-4.5-flash`），即可通过 `POST /api/transactions/ocr` 自动解析截屏 OCR 文本并写入数据库。
+在部署环境变量中配置 AI 接口即可通过 `POST /api/transactions/ocr` 自动解析截屏 OCR 文本并写入数据库。接口地址、模型、API Key 均支持环境变量自由修改（支持任意 OpenAI 兼容端点或 Anthropic 兼容端点，并兼容 `ZHIPU_*` 别名）：
+
+| 环境变量（兼容别名） | 默认值 | 说明 |
+|---|---|---|
+| `AI_API_KEY`（`ZHIPU_API_KEY`） | 必填 | 模型服务 API Key |
+| `AI_API_URL`（`ZHIPU_API_URL`） | `https://open.bigmodel.cn/api/paas/v4` | 接口根地址或完整路径；自动补齐 `/chat/completions`，含 `/anthropic` 时自动切 Anthropic 协议补齐 `/v1/messages` |
+| `AI_MODEL`（`ZHIPU_MODEL`） | `glm-4.7-flash` | 主模型名称 |
+| `AI_FALLBACK_MODELS`（`ZHIPU_FALLBACK_MODELS`） | 智谱默认 `glm-4.5-flash` | 主模型遇 `429/529/5xx` 时的备用模型（逗号分隔，置空关闭） |
+| `AI_THINKING`（`ZHIPU_THINKING`） | GLM 4.5+ 默认 `disabled` | 推理思考开关（`disabled` / `enabled`） |
 
 - **接口地址**：`POST https://<你的域名>/api/transactions/ocr`
 - **鉴权方式**：请求头 `Authorization: Bearer <你的 APP_ACCESS_KEY>`（或 `X-Api-Key: <你的 APP_ACCESS_KEY>`；浏览器已登录会话也可直接调用）

@@ -79,35 +79,68 @@ export function sessionTtlDays(): number {
   return parsed
 }
 
-/** 智谱开放平台 API Key，仅在 OCR 自动记账接口调用时读取。 */
+const DEFAULT_AI_API_URL = 'https://open.bigmodel.cn/api/paas/v4/chat/completions'
+const DEFAULT_AI_MODEL = 'glm-4.7-flash'
+
+function readFirstOptional(names: readonly string[]): string | null {
+  for (const name of names) {
+    const value = readOptional(name)
+    if (value !== null) return value
+  }
+  return null
+}
+
+/** AI API Key：优先读 AI_API_KEY，兼容 ZHIPU_API_KEY；仅在调用 OCR 接口时校验。 */
 export function zhipuApiKey(): string {
-  return read('ZHIPU_API_KEY')
+  const value = readFirstOptional(['AI_API_KEY', 'ZHIPU_API_KEY'])
+  if (value === null) {
+    throw new ApiError(
+      500,
+      '缺少环境变量 AI_API_KEY（或 ZHIPU_API_KEY）。请参考 .env.example 完成配置。',
+      'missing_env',
+    )
+  }
+  return value
 }
 
-/** 智谱模型名，默认使用免费的 glm-4.7-flash。 */
+/** AI 模型名：优先读 AI_MODEL，兼容 ZHIPU_MODEL，默认 glm-4.7-flash。 */
 export function zhipuModel(): string {
-  return readOptional('ZHIPU_MODEL') ?? 'glm-4.7-flash'
+  return readFirstOptional(['AI_MODEL', 'ZHIPU_MODEL']) ?? DEFAULT_AI_MODEL
 }
 
-/** 主模型遇到 429/529 拥堵（如 1305）时的自动降级免费模型列表，逗号分隔；置空字符串可关闭降级。 */
+/**
+ * AI 接口地址：优先读 AI_API_URL，兼容 ZHIPU_API_URL。
+ * 支持填写根端点（如 https://open.bigmodel.cn/api/paas/v4 或 .../api/anthropic）或完整路径。
+ */
+export function zhipuApiUrl(): string {
+  return readFirstOptional(['AI_API_URL', 'ZHIPU_API_URL']) ?? DEFAULT_AI_API_URL
+}
+
+/**
+ * 备用模型列表：优先读 AI_FALLBACK_MODELS，兼容 ZHIPU_FALLBACK_MODELS（逗号分隔；置空字符串关闭）。
+ * 仅当未显式配置且当前是智谱默认 glm-4.7-flash 时，默认回退到免费模型 glm-4.5-flash。
+ */
 export function zhipuFallbackModels(): string[] {
-  const raw = process.env.ZHIPU_FALLBACK_MODELS
+  const raw = process.env.AI_FALLBACK_MODELS ?? process.env.ZHIPU_FALLBACK_MODELS
   if (raw !== undefined) {
     return raw
       .split(',')
       .map((item) => item.trim())
       .filter(Boolean)
   }
-  return ['glm-4.5-flash']
+  const url = zhipuApiUrl()
+  if (zhipuModel() === DEFAULT_AI_MODEL && /bigmodel\.cn/i.test(url)) {
+    return ['glm-4.5-flash']
+  }
+  return []
 }
 
-/** 智谱聊天补全接口地址，默认使用官方 OpenAI 兼容端点。 */
-export function zhipuApiUrl(): string {
-  return readOptional('ZHIPU_API_URL') ?? 'https://open.bigmodel.cn/api/paas/v4/chat/completions'
-}
-
-/** GLM-4.7 默认开启思考模式，结构化账单提取默认关闭以降低延迟并确保 JSON 稳定输出。 */
-export function zhipuThinking(): 'enabled' | 'disabled' {
-  const raw = readOptional('ZHIPU_THINKING')?.toLowerCase()
-  return raw === 'enabled' ? 'enabled' : 'disabled'
+/**
+ * 思考模式开关：优先读 AI_THINKING，兼容 ZHIPU_THINKING。
+ * 未显式配置时返回 null，由客户端按模型能力决定是否携带 thinking 参数。
+ */
+export function zhipuThinking(): 'enabled' | 'disabled' | null {
+  const raw = readFirstOptional(['AI_THINKING', 'ZHIPU_THINKING'])?.toLowerCase()
+  if (raw === 'enabled' || raw === 'disabled') return raw
+  return null
 }

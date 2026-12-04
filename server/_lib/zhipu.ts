@@ -1,4 +1,4 @@
-/** 智谱开放平台（BigModel）聊天补全客户端，默认优先调用 glm-4.7-flash，拥堵时自动降级到备用免费模型。 */
+/** AI 账单解析客户端：支持通过环境变量配置任意 OpenAI 兼容端点或 Anthropic 兼容端点。 */
 import { zhipuApiKey, zhipuApiUrl, zhipuFallbackModels, zhipuModel, zhipuThinking } from './env.ts'
 import { ApiError } from './http.ts'
 
@@ -15,13 +15,17 @@ export interface ZhipuChatOptions {
   fetchImpl?: typeof fetch
 }
 
-interface ZhipuCompletionResponse {
+export interface ResolvedAiEndpoint {
+  protocol: 'openai' | 'anthropic'
+  url: string
+}
+
+interface OpenAiCompletionResponse {
   choices?: Array<{
     message?: {
       content?: string | null
       reasoning_content?: string | null
     }
-    finish_reason?: string | null
   }>
   error?: {
     code?: string | number
@@ -29,7 +33,51 @@ interface ZhipuCompletionResponse {
   }
 }
 
+interface AnthropicMessageResponse {
+  content?: Array<{
+    type?: string
+    text?: string
+  }>
+  error?: {
+    type?: string
+    code?: string | number
+    message?: string
+  }
+}
+
 const DEFAULT_TIMEOUT_MS = 12_000
+const ANTHROPIC_VERSION = '2023-06-01'
+
+/**
+ * 规范化环境变量中的接口地址并自动识别协议：
+ * - 含 /anthropic 或以 /messages 结尾 → Anthropic Messages 协议（自动补齐 /v1/messages）
+ * - 其余 → OpenAI Chat Completions 协议（自动补齐 /chat/completions）
+ */
+export function resolveAiEndpoint(rawUrl: string): ResolvedAiEndpoint {
+  const trimmed = rawUrl.trim().replace(/\/+$/, '')
+
+  if (/\/messages$/i.test(trimmed)) {
+    return { protocol: 'anthropic', url: trimmed }
+  }
+  if (/\/anthropic(?:\/v1)?$/i.test(trimmed)) {
+    const url = /\/v1$/i.test(trimmed) ? `${trimmed}/messages` : `${trimmed}/v1/messages`
+    return { protocol: 'anthropic', url }
+  }
+  if (/\/chat\/completions$/i.test(trimmed)) {
+    return { protocol: 'openai', url: trimmed }
+  }
+  return { protocol: 'openai', url: `${trimmed}/chat/completions` }
+}
+
+/** 仅在明确配置或目标为 GLM 4.5+/5/Z1 推理模型时附带 thinking 字段，避免其他兼容接口报未知参数。 */
+function resolveThinkingType(
+  model: string,
+  configured: 'enabled' | 'disabled' | null,
+): 'enabled' | 'disabled' | null {
+  if (configured !== null) return configured
+  if (/^glm-(?:4\.[5-9]|5|z1)/i.test(model)) return 'disabled'
+  return null
+}
 
 /** 429/529（拥堵/限流）或 5xx 临时故障允许自动切换到备用模型。 */
 function shouldFallbackStatus(status: number): boolean {
@@ -56,10 +104,92 @@ export function extractJsonText(raw: string): string {
   return candidate
 }
 
-/** 调用智谱聊天补全接口并返回模型文本内容；主模型拥堵时自动回退备用免费模型。 */
+function buildRequestInit(
+  endpoint: ResolvedAiEndpoint,
+  apiKey: string,
+  model: string,
+  thinking: 'enabled' | 'disabled' | null,
+  options: ZhipuChatOptions,
+  timeoutMs: number,
+): RequestInit {
+  if (endpoint.protocol === 'anthropic') {
+    const system = options.messages
+      .filter((m) => m.role === 'system')
+      .map((m) => m.content)
+      .join('\n\n')
+    const messages = options.messages
+      .filter((m) => m.role !== 'system')
+      .map((m) => ({ role: m.role, content: m.content }))
+
+    const payload: Record<string, unknown> = {
+      model,
+      max_tokens: options.maxTokens ?? 1024,
+      temperature: options.temperature ?? 0.1,
+      messages,
+    }
+    if (system) payload.system = system
+
+    return {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': ANTHROPIC_VERSION,
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(timeoutMs),
+    }
+  }
+
+  const payload: Record<string, unknown> = {
+    model,
+    messages: options.messages,
+    temperature: options.temperature ?? 0.1,
+    max_tokens: options.maxTokens ?? 1024,
+    response_format: { type: 'json_object' },
+  }
+  const thinkingType = resolveThinkingType(model, thinking)
+  if (thinkingType !== null) {
+    payload.thinking = { type: thinkingType }
+  }
+
+  return {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(timeoutMs),
+  }
+}
+
+function extractResponseContent(endpoint: ResolvedAiEndpoint, data: unknown): string {
+  if (!data || typeof data !== 'object') return ''
+  if (endpoint.protocol === 'anthropic') {
+    const blocks = (data as AnthropicMessageResponse).content ?? []
+    return blocks
+      .filter((b) => b.type === 'text' && typeof b.text === 'string')
+      .map((b) => b.text!)
+      .join('\n')
+      .trim()
+  }
+  return (data as OpenAiCompletionResponse).choices?.[0]?.message?.content?.trim() ?? ''
+}
+
+function extractUpstreamError(data: unknown): { code?: string | number; message?: string } {
+  if (!data || typeof data !== 'object') return {}
+  const err = (data as { error?: { code?: string | number; type?: string; message?: string } }).error
+  return {
+    code: err?.code ?? err?.type,
+    message: err?.message?.trim(),
+  }
+}
+
+/** 调用 AI 接口并返回 JSON 文本；主模型遇到 429/529/5xx 拥堵时按配置自动降级。 */
 export async function callZhipuJson(options: ZhipuChatOptions): Promise<string> {
   const apiKey = zhipuApiKey()
-  const apiUrl = zhipuApiUrl()
+  const endpoint = resolveAiEndpoint(zhipuApiUrl())
   const models = modelCandidates()
   const thinking = zhipuThinking()
   const fetchFn = options.fetchImpl ?? fetch
@@ -76,54 +206,41 @@ export async function callZhipuJson(options: ZhipuChatOptions): Promise<string> 
       throw lastError ?? new ApiError(504, 'AI 账单解析超时，请稍后重试。', 'ai_service_error')
     }
 
-    // 有备用模型时给主模型留出合理探测窗口，避免主模型卡死吃光整个 Vercel 请求时限。
     const attemptTimeoutMs = hasNext
       ? Math.max(1500, Math.min(remainingMs, Math.floor(totalBudgetMs * 0.55)))
       : remainingMs
 
     let response: Response
     try {
-      response = await fetchFn(apiUrl, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify({
-          model,
-          messages: options.messages,
-          temperature: options.temperature ?? 0.1,
-          max_tokens: options.maxTokens ?? 1024,
-          thinking: { type: thinking },
-          response_format: { type: 'json_object' },
-        }),
-        signal: AbortSignal.timeout(attemptTimeoutMs),
-      })
+      response = await fetchFn(
+        endpoint.url,
+        buildRequestInit(endpoint, apiKey, model, thinking, options, attemptTimeoutMs),
+      )
     } catch (err) {
       const isTimeout = err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')
       lastError = isTimeout
         ? new ApiError(504, 'AI 账单解析超时，请稍后重试。', 'ai_service_error')
-        : new ApiError(502, '无法连接智谱 AI 服务，请稍后重试。', 'ai_service_error')
+        : new ApiError(502, '无法连接 AI 服务，请稍后重试。', 'ai_service_error')
       if (hasNext) {
-        console.warn(`[zhipu] 模型 ${model} 请求异常，尝试降级到备用模型`)
+        console.warn(`[ai] 模型 ${model} 请求异常，尝试降级到备用模型`)
         continue
       }
       throw lastError
     }
 
-    let data: ZhipuCompletionResponse | null = null
+    let data: unknown = null
     try {
-      data = (await response.json()) as ZhipuCompletionResponse
+      data = await response.json()
     } catch {
       data = null
     }
 
     if (!response.ok) {
-      const upstreamMsg = data?.error?.message?.trim()
-      console.error('[zhipu] 接口返回错误:', model, response.status, data?.error?.code ?? '')
+      const upstream = extractUpstreamError(data)
+      console.error('[ai] 接口返回错误:', model, response.status, upstream.code ?? '')
       lastError = new ApiError(
         502,
-        upstreamMsg ? `AI 服务返回错误：${upstreamMsg}` : `AI 服务暂时不可用（HTTP ${response.status}）。`,
+        upstream.message ? `AI 服务返回错误：${upstream.message}` : `AI 服务暂时不可用（HTTP ${response.status}）。`,
         'ai_service_error',
       )
       if (hasNext && shouldFallbackStatus(response.status)) {
@@ -132,8 +249,7 @@ export async function callZhipuJson(options: ZhipuChatOptions): Promise<string> 
       throw lastError
     }
 
-    const message = data?.choices?.[0]?.message
-    const content = message?.content?.trim() || ''
+    const content = extractResponseContent(endpoint, data)
     if (!content) {
       lastError = new ApiError(502, 'AI 服务未返回有效账单结果，请重试。', 'ai_service_error')
       if (hasNext) continue

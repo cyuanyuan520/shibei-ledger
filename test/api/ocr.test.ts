@@ -12,7 +12,7 @@ import {
   type OcrAccountOption,
   type OcrCategoryOption,
 } from '../../server/_lib/ocr-bill.ts'
-import { callZhipuJson, extractJsonText } from '../../server/_lib/zhipu.ts'
+import { callZhipuJson, extractJsonText, resolveAiEndpoint } from '../../server/_lib/zhipu.ts'
 import handler from '../../server/transactions/ocr.ts'
 
 const {
@@ -234,6 +234,64 @@ describe('智谱 glm-4.7-flash 客户端', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(JSON.parse(String(fetchMock.mock.calls[0]![1].body)).model).toBe('glm-4.7-flash')
     expect(JSON.parse(String(fetchMock.mock.calls[1]![1].body)).model).toBe('glm-4.5-flash')
+  })
+
+  test('支持通过 AI_API_URL / AI_MODEL / AI_API_KEY 修改接口地址、模型与密钥，自动识别 OpenAI 与 Anthropic 协议', async () => {
+    expect(resolveAiEndpoint('https://open.bigmodel.cn/api/paas/v4')).toEqual({
+      protocol: 'openai',
+      url: 'https://open.bigmodel.cn/api/paas/v4/chat/completions',
+    })
+    expect(resolveAiEndpoint('https://api.deepseek.com/v1/')).toEqual({
+      protocol: 'openai',
+      url: 'https://api.deepseek.com/v1/chat/completions',
+    })
+    expect(resolveAiEndpoint('https://open.bigmodel.cn/api/anthropic')).toEqual({
+      protocol: 'anthropic',
+      url: 'https://open.bigmodel.cn/api/anthropic/v1/messages',
+    })
+
+    // 自定义第三方 OpenAI 兼容服务：不带 GLM 专属 thinking，也不盲目降级到 glm-4.5-flash
+    vi.stubEnv('AI_API_URL', 'https://api.example.com/v1')
+    vi.stubEnv('AI_MODEL', 'deepseek-chat')
+    vi.stubEnv('AI_API_KEY', 'custom-ai-key-001')
+
+    const openaiFetch = vi.fn(async () => new Response(JSON.stringify({
+      choices: [{ message: { content: '{"isBill":true,"amount":12.34}' } }],
+    }), { status: 200 }))
+
+    const res1 = await callZhipuJson({
+      messages: [{ role: 'system', content: 'sys' }, { role: 'user', content: 'hi' }],
+      fetchImpl: openaiFetch as unknown as typeof fetch,
+    })
+    expect(res1).toBe('{"isBill":true,"amount":12.34}')
+    const [url1, init1] = openaiFetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url1).toBe('https://api.example.com/v1/chat/completions')
+    expect((init1.headers as Record<string, string>).authorization).toBe('Bearer custom-ai-key-001')
+    const body1 = JSON.parse(String(init1.body))
+    expect(body1.model).toBe('deepseek-chat')
+    expect(body1.thinking).toBeUndefined()
+
+    // Anthropic 兼容端点（如 https://open.bigmodel.cn/api/anthropic）
+    vi.stubEnv('AI_API_URL', 'https://open.bigmodel.cn/api/anthropic')
+    vi.stubEnv('AI_MODEL', 'glm-4.5-flash')
+    vi.stubEnv('AI_API_KEY', 'anthropic-key-002')
+
+    const anthropicFetch = vi.fn(async () => new Response(JSON.stringify({
+      content: [{ type: 'text', text: '{"isBill":true,"amount":8.88}' }],
+    }), { status: 200 }))
+
+    const res2 = await callZhipuJson({
+      messages: [{ role: 'system', content: 'sys rule' }, { role: 'user', content: 'bill text' }],
+      fetchImpl: anthropicFetch as unknown as typeof fetch,
+    })
+    expect(res2).toBe('{"isBill":true,"amount":8.88}')
+    const [url2, init2] = anthropicFetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url2).toBe('https://open.bigmodel.cn/api/anthropic/v1/messages')
+    expect((init2.headers as Record<string, string>)['x-api-key']).toBe('anthropic-key-002')
+    expect((init2.headers as Record<string, string>)['anthropic-version']).toBe('2023-06-01')
+    const body2 = JSON.parse(String(init2.body))
+    expect(body2.system).toBe('sys rule')
+    expect(body2.messages).toEqual([{ role: 'user', content: 'bill text' }])
   })
 })
 
