@@ -17,14 +17,19 @@ let observer: ResizeObserver | undefined
 let positioned = false
 
 function position() {
-  const active = container.value?.querySelector<HTMLElement>('[aria-selected="true"]')
+  const host = container.value
+  const active = host?.querySelector<HTMLElement>('[aria-selected="true"]')
   const target = indicator.value
-  if (!active || !target) return
-  const transform = `translateX(${active.offsetLeft}px)`
+  if (!host || !active || !target) return
+  const hostWidth = host.clientWidth
+  const scaleX = hostWidth > 0 ? active.offsetWidth / hostWidth : 1
+  const transform = `translate3d(${active.offsetLeft}px, 0, 0) scaleX(${scaleX})`
   stopAnimation(animation)
-  if (positioned && canAnimate(target)) animation = trackAnimation(animate(target,
-    { transform, width: `${active.offsetWidth}px` }, motionSpring))
-  else { target.style.transform = transform; target.style.width = `${active.offsetWidth}px` }
+  if (positioned && canAnimate(target)) {
+    animation = trackAnimation(animate(target, { transform }, motionSpring))
+  } else {
+    target.style.transform = transform
+  }
   positioned = true
 }
 
@@ -52,7 +57,7 @@ onScopeDispose(() => { observer?.disconnect(); stopAnimation(animation) })
 
 <template>
   <div ref="container" role="tablist" :aria-label="label" class="segmented-control relative inline-flex w-fit max-w-full self-start overflow-hidden rounded-md border border-ink/25">
-    <span ref="indicator" class="pointer-events-none absolute inset-y-0 left-0 bg-ink" aria-hidden="true" data-segment-indicator />
+    <span ref="indicator" class="pointer-events-none absolute inset-0 origin-left bg-ink will-change-transform" aria-hidden="true" data-segment-indicator />
     <button
       v-for="(option, index) in options" :id="`${idPrefix}-${option.value}-tab`" :key="option.value"
       type="button" role="tab" :aria-selected="model === option.value" :aria-controls="controls"

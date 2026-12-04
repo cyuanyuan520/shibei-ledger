@@ -47,6 +47,6 @@ withDefaults(
   width: 100%;
   transform-origin: left center;
   background: var(--ink);
-  transition: transform var(--spring-page, 320ms var(--ease-out));
+  transition: transform 320ms var(--ease-out);
 }
 </style>

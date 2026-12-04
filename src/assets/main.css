@@ -72,11 +72,11 @@
 
   --radius: var(--radius-control);
 
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
-  --motion-quick: 160ms;
-  --motion-page: 320ms;
-  --motion-panel: 440ms;
+  --motion-quick: 150ms;
+  --motion-page: 280ms;
+  --motion-panel: 380ms;
 }
 
 /* 原始变量保留在 :root，通过 @theme inline 映射，避免被 Tailwind 裁剪。 */
@@ -568,9 +568,12 @@
 }
 
 /* 路由切换：一页翻过去 */
-.page-enter-active,
+.page-enter-active {
+  transition: opacity 200ms var(--ease-out);
+}
+
 .page-leave-active {
-  transition: opacity 0.14s ease-out;
+  transition: opacity 140ms var(--ease-in);
 }
 
 .page-enter-from,
@@ -594,31 +597,39 @@
 }
 
 .route-page-enter-active {
-  transition: transform var(--spring-page, 320ms var(--ease-out)), opacity 180ms ease-out;
+  transition:
+    transform var(--spring-page, 280ms var(--ease-out)),
+    opacity 200ms var(--ease-out);
+  will-change: transform, opacity;
 }
 
 .route-page-leave-active {
   position: absolute;
   inset: 0 0 auto;
   pointer-events: none;
-  transition: transform 220ms var(--ease-in), opacity 160ms ease-in;
+  transition:
+    transform 180ms var(--ease-out),
+    opacity 140ms ease-out;
+  will-change: transform, opacity;
 }
 
 .route-page-enter-from {
   opacity: 0;
-  transform: translate3d(var(--page-offset, 24px), 0, 0);
+  transform: translate3d(calc(var(--page-offset, 24px) * 0.65), 0, 0);
 }
 
 .route-page-leave-to {
   opacity: 0;
-  transform: translate3d(calc(var(--page-offset, 24px) * -0.5), 0, 0);
+  transform: translate3d(calc(var(--page-offset, 24px) * -0.35), 0, 0);
 }
 
 .disclosure-panel {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
-  transition: grid-template-rows var(--motion-page) var(--ease-out), opacity 160ms ease-out;
+  transition:
+    grid-template-rows var(--motion-page) var(--ease-out),
+    opacity 210ms var(--ease-out);
 }
 
 .disclosure-panel[data-open='true'] {
@@ -633,14 +644,42 @@
 
 .disclosure-content {
   padding-block: calc(var(--tooth-h) + 1px);
+  transform: translate3d(0, -6px, 0);
+  transition: transform var(--motion-page) var(--ease-out);
+}
+
+.disclosure-panel[data-open='true'] .disclosure-content {
+  transform: translate3d(0, 0, 0);
 }
 
 .nav-action svg {
-  transition: transform var(--spring-control, 240ms var(--ease-out));
+  transition: transform var(--spring-control, 220ms var(--ease-out));
 }
 
 .nav-action:active svg {
-  transform: scale(0.86);
+  transform: scale(0.88);
+}
+
+@keyframes overlay-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes overlay-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+[data-slot='sheet-overlay'][data-state='open'],
+[data-slot='dialog-overlay'][data-state='open'],
+[data-slot='alert-dialog-overlay'][data-state='open'] {
+  animation: overlay-fade-in 220ms var(--ease-out) both;
+}
+
+[data-slot='sheet-overlay'][data-state='closed'],
+[data-slot='dialog-overlay'][data-state='closed'],
+[data-slot='alert-dialog-overlay'][data-state='closed'] {
+  animation: overlay-fade-out 180ms var(--ease-in) both;
 }
 
 @keyframes sheet-rise {
@@ -649,21 +688,18 @@
 }
 
 @keyframes sheet-dismiss {
-  from { transform: translate3d(0, 0, 0); }
+  from { transform: translate3d(0, var(--sheet-drag-y, 0px), 0); }
   to { transform: translate3d(0, calc(100% + var(--tooth-h)), 0); }
 }
 
 [data-slot='sheet-content'][data-side='bottom'][data-state='open'] {
-  animation: sheet-rise var(--spring-panel, 440ms var(--ease-out)) both;
+  animation: sheet-rise var(--spring-panel, 380ms var(--ease-out)) both;
+  will-change: transform;
 }
 
 [data-slot='sheet-content'][data-side='bottom'][data-state='closed'] {
-  animation: sheet-dismiss 240ms var(--ease-in) both;
-}
-
-[data-slot='sheet-overlay'] {
-  animation-duration: 240ms;
-  animation-timing-function: ease-out;
+  animation: sheet-dismiss 220ms var(--ease-out) both;
+  will-change: transform;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -673,6 +709,7 @@
     transform: none;
   }
 
+  .disclosure-content,
   .nav-action:active svg {
     transform: none;
   }
@@ -687,7 +724,7 @@
 
 .sheet-grip {
   display: flex;
-  flex: 0 0 24px;
+  flex: 0 0 28px;
   align-items: center;
   justify-content: center;
   width: 100%;
@@ -697,44 +734,68 @@
 }
 
 .sheet-grip:active { cursor: grabbing; }
-.sheet-grip span { width: 32px; height: 3px; border-radius: 2px; background: var(--rule); }
+.sheet-grip span {
+  width: 34px;
+  height: 3.5px;
+  border-radius: 999px;
+  background: var(--rule);
+  transition: width 160ms var(--ease-out), background-color 160ms var(--ease-out);
+}
+.sheet-grip:active span {
+  width: 42px;
+  background: var(--ink-faint);
+}
 
 .nav-action[aria-current='page'] svg { transform: translateY(-1px); }
-.nav-action > span:has(> svg) { transition: transform var(--spring-control, 280ms var(--ease-out)); }
+.nav-action > span:has(> svg) { transition: transform var(--spring-control, 240ms var(--ease-out)), background-color 180ms var(--ease-out), color 180ms var(--ease-out); }
 .nav-compose-open { transform: rotate(45deg); }
 
 /* 按压反馈保持格线不动，金额立即显示最终值。 */
 button, a, summary { -webkit-tap-highlight-color: transparent; }
-.number-pad .num { display: inline-block; transition: transform var(--spring-control, 220ms var(--ease-out)); }
-.number-pad button:active .num { transform: scale(0.86); }
-[data-slot='button'] { transition: scale 120ms var(--ease-out), background-color 160ms ease-out, opacity 160ms ease-out; }
-[data-slot='button']:active:not(:disabled) { scale: 0.97; }
-.segmented-control button { transition-duration: 140ms; }
+.number-pad .num { display: inline-block; transition: transform 140ms var(--ease-out); }
+.number-pad button:active .num { transform: scale(0.88); transition-duration: 60ms; }
+[data-slot='button'] { transition: transform 140ms var(--ease-out), background-color 160ms var(--ease-out), opacity 160ms var(--ease-out); }
+[data-slot='button']:active:not(:disabled) { transform: scale(0.975); transition-duration: 70ms; }
+.segmented-control button { transition: color 180ms var(--ease-out); }
 
 /* 列表增删与图表变化都有连续的落点。 */
 .receipt-list-move,
 .receipt-list-enter-active,
-.receipt-list-leave-active { transition: transform var(--spring-page, 320ms var(--ease-out)), opacity 180ms ease-out; }
+.receipt-list-leave-active {
+  transition:
+    transform var(--spring-page, 280ms var(--ease-out)),
+    opacity 200ms var(--ease-out);
+}
 .receipt-list-enter-from,
-.receipt-list-leave-to { opacity: 0; transform: translateY(12px); }
+.receipt-list-leave-to { opacity: 0; transform: translate3d(0, 10px, 0); }
 .receipt-list-leave-active { position: absolute; width: calc(100% - 1.5rem); pointer-events: none; }
-.stats-bar { transition: height var(--spring-page, 320ms var(--ease-out)), background-color 180ms ease-out; }
+.stats-bar { transition: height 300ms var(--ease-out), background-color 180ms var(--ease-out); }
 [data-stats-donut] circle[stroke-dasharray] {
-  transition: stroke-dasharray 320ms var(--ease-out), stroke-dashoffset 320ms var(--ease-out), stroke-opacity 200ms ease-out;
-  animation: donut-ink 280ms ease-out;
+  transition: stroke-dasharray 320ms var(--ease-out), stroke-dashoffset 320ms var(--ease-out), stroke-opacity 200ms var(--ease-out);
+  animation: donut-ink 280ms var(--ease-out);
 }
 @keyframes donut-ink { from { stroke-opacity: 0; } }
 
 [data-slot='dialog-content'][data-state='open'],
-[data-slot='alert-dialog-content'][data-state='open'] { animation: modal-arrive var(--spring-control, 280ms var(--ease-out)) both; }
+[data-slot='alert-dialog-content'][data-state='open'] {
+  animation: modal-arrive var(--spring-control, 240ms var(--ease-out)) both;
+}
 [data-slot='dialog-content'][data-state='closed'],
-[data-slot='alert-dialog-content'][data-state='closed'] { animation: modal-depart 160ms ease-in both; }
-@keyframes modal-arrive { from { opacity: 0; scale: 0.95; } to { opacity: 1; scale: 1; } }
-@keyframes modal-depart { from { opacity: 1; scale: 1; } to { opacity: 0; scale: 0.97; } }
+[data-slot='alert-dialog-content'][data-state='closed'] {
+  animation: modal-depart 150ms var(--ease-in) both;
+}
+@keyframes modal-arrive {
+  from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.965); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes modal-depart {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(0, 4px, 0) scale(0.98); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .number-pad button:active .num,
   .nav-action[aria-current='page'] svg,
-  .nav-compose-open { transform: none; }
-  [data-slot='button']:active:not(:disabled) { scale: none; }
+  .nav-compose-open,
+  [data-slot='button']:active:not(:disabled) { transform: none; }
 }
