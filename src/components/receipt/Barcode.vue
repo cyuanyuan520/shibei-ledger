@@ -26,8 +26,8 @@ const bars = computed(() => barsFor(props.value))
 </script>
 
 <template>
-  <div class="flex flex-col items-center" aria-hidden="true">
-    <div class="flex items-end gap-[2px]" :style="{ height: `${height}px` }">
+  <div class="flex flex-col items-center px-3" aria-hidden="true">
+    <div class="flex items-end gap-[2px] opacity-90" :style="{ height: `${height}px` }">
       <span
         v-for="(width, index) in bars"
         :key="index"
@@ -35,6 +35,6 @@ const bars = computed(() => barsFor(props.value))
         :style="{ width: `${width}px` }"
       ></span>
     </div>
-    <span class="num mt-1.5 text-[0.75rem] tracking-[0.2em] text-ink-faint">{{ value }}</span>
+    <span class="num mt-1.5 text-[0.75rem] tracking-[0.22em] text-ink-faint">{{ value }}</span>
   </div>
 </template>

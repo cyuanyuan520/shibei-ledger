@@ -57,7 +57,7 @@ onBeforeUnmount(cancelHold)
       v-for="(key, index) in KEYS"
       :key="key"
       type="button"
-      class="h-[54px] select-none border-rule-soft bg-paper text-[1.375rem] text-ink transition-colors active:bg-paper-sunk"
+      class="h-[54px] select-none border-rule-soft bg-paper text-[1.375rem] text-ink transition-colors hover:bg-paper-sunk/55 active:bg-paper-sunk"
       :class="[
         // 竖线：每行除末列外都画；横线：除首行外都画
         index % 3 !== 2 ? 'border-r' : '',
@@ -70,7 +70,7 @@ onBeforeUnmount(cancelHold)
 
     <button
       type="button"
-      class="flex h-[54px] select-none items-center justify-center border-t border-rule-soft bg-paper-sunk text-ink transition-colors active:bg-rule-soft"
+      class="flex h-[54px] select-none items-center justify-center border-t border-rule-soft bg-paper-sunk text-ink transition-colors hover:bg-rule-soft/60 active:bg-rule-soft"
       :class="clearing ? 'bg-ink text-paper' : ''"
       :aria-label="clearing ? '正在清空' : '退格，长按清空'"
       @pointerdown="startHold"

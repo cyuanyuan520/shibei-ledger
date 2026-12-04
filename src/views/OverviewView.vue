@@ -135,13 +135,15 @@ onMounted(() => {
       <template v-else-if="totals">
         <!-- 支出为负、收入为正：两行加起来正好是下面的结余 -->
         <div class="py-3">
-          <div class="flex items-baseline justify-between gap-3">
-            <span class="text-[0.9375rem]">支出</span>
-            <span class="num text-[0.9375rem]">{{ signedYuan(totals.expenseCents, '\u2212') }}</span>
+          <div class="flex items-baseline gap-1.5">
+            <span class="shrink-0 text-[0.9375rem]">支出</span>
+            <span class="receipt-leader" aria-hidden="true" />
+            <span class="num shrink-0 text-[0.9375rem]">{{ signedYuan(totals.expenseCents, '\u2212') }}</span>
           </div>
-          <div class="mt-2 flex items-baseline justify-between gap-3">
-            <span class="text-[0.9375rem]">收入</span>
-            <span class="num text-[0.9375rem] font-medium">
+          <div class="mt-2 flex items-baseline gap-1.5">
+            <span class="shrink-0 text-[0.9375rem]">收入</span>
+            <span class="receipt-leader" aria-hidden="true" />
+            <span class="num shrink-0 text-[0.9375rem] font-medium">
               {{ signedYuan(totals.incomeCents, '+') }}
             </span>
           </div>
@@ -164,7 +166,7 @@ onMounted(() => {
 
         <!-- 最近几笔 -->
         <div class="pt-3">
-          <p class="receipt-label text-center">最近几笔</p>
+          <p class="receipt-section-title">最近几笔</p>
         </div>
 
         <p v-if="recent.length === 0" class="py-5 text-center text-[0.8125rem] text-ink-faint">
@@ -176,7 +178,7 @@ onMounted(() => {
             v-for="transaction in recent"
             :key="transaction.id"
             type="button"
-            class="block w-full text-left transition-colors active:bg-paper-sunk"
+            class="receipt-row -mx-2 block w-[calc(100%+1rem)] px-2 text-left"
             @click="openTxnSheetForEdit(transaction)"
           >
             <ReceiptLine
@@ -197,10 +199,11 @@ onMounted(() => {
 
         <div
           v-if="ledger.netWorthCents !== 0"
-          class="flex items-baseline justify-between pt-3"
+          class="flex items-baseline gap-1.5 pt-3"
         >
-          <span class="machine">全部账户净资产</span>
-          <span class="num text-[0.8125rem] text-ink-soft">
+          <span class="machine shrink-0">全部账户净资产</span>
+          <span class="receipt-leader" aria-hidden="true" />
+          <span class="num shrink-0 text-[0.8125rem] text-ink-soft">
             {{ formatYuanWithSymbol(ledger.netWorthCents) }}
           </span>
         </div>

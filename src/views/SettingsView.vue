@@ -186,7 +186,7 @@ async function logout(): Promise<void> {
             v-for="account in ledger.accounts"
             :key="account.id"
             type="button"
-            class="flex w-full items-baseline gap-3 py-2.5 text-left transition-colors active:bg-paper-sunk"
+            class="receipt-row -mx-2 flex w-[calc(100%+1rem)] items-baseline gap-3 px-2 py-2.5 text-left"
             @click="openAccount(account)"
           >
             <component
@@ -267,7 +267,7 @@ async function logout(): Promise<void> {
                   <div class="flex items-center gap-2">
                     <button
                       type="button"
-                      class="flex min-w-0 flex-1 items-center gap-2.5 py-3 text-left transition-colors active:bg-paper-sunk"
+                      class="receipt-row -ml-2 flex min-w-0 flex-1 items-center gap-2.5 px-2 py-3 text-left"
                       :aria-expanded="expanded.has(node.id)"
                       @click="toggleExpand(node.id)"
                     >

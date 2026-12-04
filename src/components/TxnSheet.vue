@@ -305,7 +305,7 @@ async function remove(): Promise<void> {
           <button
             v-if="kind !== 'transfer'"
             type="button"
-            class="flex min-w-0 items-baseline gap-1 pb-1.5 text-left"
+            class="receipt-row -ml-1.5 flex min-w-0 items-baseline gap-1 px-1.5 py-1 text-left"
             @click="categoryPickerOpen = true"
           >
             <span
@@ -326,7 +326,7 @@ async function remove(): Promise<void> {
           <button
             v-else
             type="button"
-            class="flex min-w-0 items-baseline gap-1 pb-1.5 text-left"
+            class="receipt-row -ml-1.5 flex min-w-0 items-baseline gap-1 px-1.5 py-1 text-left"
             :aria-label="`转入账户：${toAccountName ?? '未选择'}`"
             @click="transferPickerOpen = true"
           >
@@ -341,15 +341,22 @@ async function remove(): Promise<void> {
             />
           </button>
 
-          <span
-            v-amount-change="amountDisplay"
-            class="num shrink-0 text-[2rem] leading-none font-medium tracking-tight"
-            :class="amountEmpty ? 'text-ink-faint' : 'text-ink'"
-            aria-live="polite"
-            :aria-label="`金额 ${amountDisplay} 元`"
-          >
-            {{ amountDisplay }}
-          </span>
+          <div class="flex shrink-0 items-baseline gap-0.5">
+            <span
+              class="num text-[1.125rem] leading-none"
+              :class="amountEmpty ? 'text-ink-faint/60' : 'text-ink-soft'"
+              aria-hidden="true"
+            >¥</span>
+            <span
+              v-amount-change="amountDisplay"
+              class="num text-[2rem] leading-none font-medium tracking-tight"
+              :class="amountEmpty ? 'text-ink-faint' : 'text-ink'"
+              aria-live="polite"
+              :aria-label="`金额 ${amountDisplay} 元`"
+            >
+              {{ amountDisplay }}
+            </span>
+          </div>
         </div>
 
         <div class="perf mt-3"></div>
@@ -369,7 +376,7 @@ async function remove(): Promise<void> {
       <div class="grid grid-cols-2 border-t border-rule-soft">
         <button
           type="button"
-          class="border-r border-rule-soft px-5 py-2.5 text-left transition-colors active:bg-paper-sunk"
+          class="border-r border-rule-soft px-5 py-2.5 text-left transition-colors hover:bg-paper-sunk/55 active:bg-paper-sunk"
           @click="accountPickerOpen = true"
         >
           <span class="receipt-label block">

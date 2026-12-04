@@ -49,8 +49,8 @@ const itemClass = [
             @click="openTxnSheet"
           >
             <span
-              class="flex size-[30px] items-center justify-center rounded-full border-[1.5px] border-paper"
-              :class="{ 'nav-compose-open': open }"
+              class="flex size-[30px] items-center justify-center rounded-full border-[1.5px] border-paper transition-colors"
+              :class="open ? 'nav-compose-open bg-paper text-ink' : 'bg-transparent text-paper'"
             >
               <Plus :size="17" :stroke-width="2.25" aria-hidden="true" />
             </span>

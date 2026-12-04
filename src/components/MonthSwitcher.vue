@@ -17,10 +17,10 @@ const isCurrentMonth = computed(() => props.modelValue === toMonthKey(new Date()
 
 <template>
   <div class="flex items-center gap-2">
-    <div class="flex items-center overflow-hidden rounded-md border border-ink/25 bg-paper/70">
+    <div class="flex items-center overflow-hidden rounded-md border border-ink/25 bg-paper/85 shadow-[0_1px_2px_rgb(10_10_10/0.06)]">
       <button
         type="button"
-        class="flex size-8 items-center justify-center text-ink transition-colors focus-visible:[outline-offset:-2px] active:bg-paper-sunk"
+        class="flex size-8 items-center justify-center text-ink transition-colors hover:bg-paper-sunk/70 focus-visible:[outline-offset:-2px] active:bg-paper-sunk"
         aria-label="上一个月"
         @click="step(-1)"
       >
@@ -31,7 +31,7 @@ const isCurrentMonth = computed(() => props.modelValue === toMonthKey(new Date()
 
       <button
         type="button"
-        class="flex size-8 items-center justify-center text-ink transition-colors focus-visible:[outline-offset:-2px] active:bg-paper-sunk"
+        class="flex size-8 items-center justify-center text-ink transition-colors hover:bg-paper-sunk/70 focus-visible:[outline-offset:-2px] active:bg-paper-sunk"
         aria-label="下一个月"
         @click="step(1)"
       >
