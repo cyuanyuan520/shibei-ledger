@@ -20,7 +20,7 @@ const protectedRoutes = [
   ['PATCH', `/api/accounts/${ID}`], ['DELETE', `/api/accounts/${ID}`],
   ['GET', '/api/categories'], ['POST', '/api/categories'],
   ['PATCH', `/api/categories/${ID}`], ['DELETE', `/api/categories/${ID}`],
-  ['GET', '/api/transactions'], ['POST', '/api/transactions'],
+  ['GET', '/api/transactions'], ['POST', '/api/transactions'], ['POST', '/api/transactions/ocr'],
   ['PATCH', `/api/transactions/${ID}`], ['DELETE', `/api/transactions/${ID}`],
   ['GET', '/api/budgets'], ['POST', '/api/budgets'], ['DELETE', `/api/budgets/${ID}`],
   ['GET', '/api/recurring'], ['POST', '/api/recurring'],
@@ -76,6 +76,8 @@ describe('部署入口与原 API URL', () => {
     expect(resolveApiRoute('/api/recurring/run')?.params).toEqual({})
     expect(resolveApiRoute(`/api/recurring/${ID}`)?.params).toEqual({ id: ID })
     expect(resolveApiRoute('/api/recurring/run')?.handler).not.toBe(resolveApiRoute(`/api/recurring/${ID}`)?.handler)
+    expect(resolveApiRoute('/api/transactions/ocr')?.params).toEqual({})
+    expect(resolveApiRoute('/api/transactions/ocr')?.handler).not.toBe(resolveApiRoute(`/api/transactions/${ID}`)?.handler)
   })
 
   test('路径 ID 不被同名查询参数或重复参数覆盖', () => {

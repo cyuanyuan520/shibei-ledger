@@ -117,6 +117,29 @@ export const transactionCreateSchema = z
     path: ['accountId'],
   })
 
+export const ocrTransactionCreateSchema = z
+  .object({
+    id: uuid.optional(),
+    ocrText: z.string().trim().max(20_000, 'OCR 文本过长').optional(),
+    text: z.string().trim().max(20_000, 'OCR 文本过长').optional(),
+    dryRun: z.boolean().default(false),
+    occurredOn: dateKey.optional(),
+    accountId: uuid.optional(),
+    defaultAccountId: uuid.optional(),
+  })
+  .transform((value) => ({
+    id: value.id,
+    ocrText: (value.ocrText && value.ocrText.length > 0 ? value.ocrText : value.text ?? '').trim(),
+    dryRun: value.dryRun,
+    occurredOn: value.occurredOn,
+    accountId: value.accountId,
+    defaultAccountId: value.defaultAccountId,
+  }))
+  .refine((value) => value.ocrText.length > 0, {
+    message: 'ocrText 不能为空',
+    path: ['ocrText'],
+  })
+
 /** 更新备注不设置默认值，未传入时保留原内容。 */
 export const transactionUpdateSchema = z.object({
   amountCents: amountCents.optional(),
@@ -280,6 +303,7 @@ export type AccountUpdateInput = z.infer<typeof accountUpdateSchema>
 export type CategoryCreateInput = z.infer<typeof categoryCreateSchema>
 export type CategoryUpdateInput = z.infer<typeof categoryUpdateSchema>
 export type TransactionCreateInput = z.infer<typeof transactionCreateSchema>
+export type OcrTransactionCreateInput = z.infer<typeof ocrTransactionCreateSchema>
 export type TransactionUpdateInput = z.infer<typeof transactionUpdateSchema>
 export type TransactionQueryInput = z.infer<typeof transactionQuerySchema>
 export type SummaryQueryInput = z.infer<typeof summaryQuerySchema>

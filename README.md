@@ -7,6 +7,7 @@
 | 功能 | 说明 |
 |---|---|
 | 记账 | 支出、收入、转账；两级分类；多账户；余额随流水更新 |
+| 自动记账 API | `POST /api/transactions/ocr`，适配 iOS 快捷指令截屏 OCR，调用智谱 `glm-4.7-flash` 自动提取并落库 |
 | 概览 | 月度收支、结余、日均支出、最近账目和预算进度 |
 | 流水 | 按日分组，支持月份切换、记账日历和加载更多 |
 | 统计 | 分类占比圆环、收支与同期对比、分类排行、预算执行、近 6／12 个月趋势、每日收支和消费习惯 |
@@ -94,6 +95,47 @@ CRON_SECRET
 - Android：Chrome → 菜单 → 安装应用。
 
 安装名称为「拾贝记账」。已有主屏图标可能保留安装时的旧名称，重新安装可更新名称；服务端账目不受影响。
+
+### 6. iOS 快捷指令 OCR 自动记账
+
+部署环境变量中额外配置 `ZHIPU_API_KEY`（在 [智谱开放平台](https://open.bigmodel.cn) 获取，默认调用免费模型 `glm-4.7-flash`），即可通过 `POST /api/transactions/ocr` 自动解析截屏 OCR 文本并写入数据库。
+
+- **接口地址**：`POST https://<你的域名>/api/transactions/ocr`
+- **鉴权方式**：请求头 `Authorization: Bearer <你的 APP_ACCESS_KEY>`（或 `X-Api-Key: <你的 APP_ACCESS_KEY>`；浏览器已登录会话也可直接调用）
+- **请求体（JSON）**：
+
+```json
+{
+  "ocrText": "从截屏提取的原始 OCR 文本",
+  "dryRun": false
+}
+```
+
+也支持直接以 `text/plain` 发送纯文本，或使用 `text` 作为 `ocrText` 的别名；可选传入 `occurredOn`（`YYYY-MM-DD` 覆盖日期）、`accountId`（强制账户）、`defaultAccountId`（未识别到账户时的默认账户）和 `id`（UUID 幂等去重）。
+
+- **响应示例**：
+
+```json
+{
+  "saved": true,
+  "summary": "已记账：支出 ¥49.90 · 购物 › 数码 · 储蓄卡（闲鱼 · 笔记本清灰换相变）",
+  "parsed": { "...": "AI 还原出的金额、日期、分类、账户与备注" },
+  "transaction": { "...": "已保存的完整流水记录" }
+}
+```
+
+**iOS 快捷指令编排建议**（配合「轻点背面」或操作按钮一键记账）：
+1. **截屏**（Take Screenshot）
+2. **从图像中提取文本**（Extract Text from Image）
+3. **获取 URL 内容**（Get Contents of URL）：
+   - URL：`https://<你的域名>/api/transactions/ocr`
+   - 方法：`POST`
+   - 标头：`Authorization` = `Bearer <你的 APP_ACCESS_KEY>`、`Content-Type` = `application/json`
+   - 请求体：`JSON`，键 `ocrText` 设为上一步提取的文本
+4. **获取词典值**（Get Dictionary Value）：取键 `summary`（失败时可取 `error`）
+5. **显示通知**（Show Notification）：显示该摘要
+
+调试时可在请求体里加 `"dryRun": true`，只返回解析结果和 `summary`，不写入数据库。
 
 ## 开发与验证
 

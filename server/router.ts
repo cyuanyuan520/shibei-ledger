@@ -17,6 +17,7 @@ import runRecurring from './recurring/run.ts'
 import stats from './stats.ts'
 import summary from './summary.ts'
 import transactions from './transactions/index.ts'
+import ocrTransaction from './transactions/ocr.ts'
 import transaction from './transactions/[id].ts'
 import { json, type ApiRequest, type ApiResponse, type Handler } from './_lib/http.ts'
 
@@ -35,6 +36,7 @@ const exactRoutes = new Map<string, Handler>([
   ['stats', stats],
   ['summary', summary],
   ['transactions', transactions],
+  ['transactions/ocr', ocrTransaction],
 ])
 
 const resourceRoutes = new Map<string, Handler>([

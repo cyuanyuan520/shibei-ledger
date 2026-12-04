@@ -265,6 +265,35 @@ export interface RecurringRunResponse {
   pending: boolean
 }
 
+/** POST /api/transactions/ocr 的解析明细 */
+export interface OcrTransactionParsedDto {
+  kind: TransactionKind
+  amountCents: number
+  occurredOn: string
+  /** OCR 文本缺少日期、回退到当天时为 true */
+  dateFallback: boolean
+  merchant: string | null
+  item: string | null
+  paymentMethod: string | null
+  categoryId: string | null
+  categoryName: string | null
+  accountId: string | null
+  accountName: string | null
+  toAccountId: string | null
+  toAccountName: string | null
+  note: string
+  /** 模型自评置信度（0–1） */
+  confidence: number
+}
+
+/** POST /api/transactions/ocr 的响应，供 iOS 快捷指令直接弹出通知或回显 */
+export interface OcrTransactionResponse {
+  saved: boolean
+  transaction: TransactionDto | null
+  parsed: OcrTransactionParsedDto
+  summary: string
+}
+
 /** 非成功响应的错误码使用穷举联合，防止客户端拼写错误。 */
 export type ApiErrorCode =
   // 鉴权与请求形状
@@ -305,6 +334,9 @@ export type ApiErrorCode =
   // 周期规则
   | 'invalid_schedule'
   | 'invalid_frequency'
+  // OCR 自动记账
+  | 'ocr_parse_failed'
+  | 'ai_service_error'
   // 服务端自身
   | 'insert_failed'
   | 'internal_error'

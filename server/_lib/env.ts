@@ -78,3 +78,24 @@ export function sessionTtlDays(): number {
   if (!Number.isFinite(parsed) || parsed <= 0 || parsed > 400) return 400
   return parsed
 }
+
+/** 智谱开放平台 API Key，仅在 OCR 自动记账接口调用时读取。 */
+export function zhipuApiKey(): string {
+  return read('ZHIPU_API_KEY')
+}
+
+/** 智谱模型名，默认使用免费的 glm-4.7-flash。 */
+export function zhipuModel(): string {
+  return readOptional('ZHIPU_MODEL') ?? 'glm-4.7-flash'
+}
+
+/** 智谱聊天补全接口地址，默认使用官方 OpenAI 兼容端点。 */
+export function zhipuApiUrl(): string {
+  return readOptional('ZHIPU_API_URL') ?? 'https://open.bigmodel.cn/api/paas/v4/chat/completions'
+}
+
+/** GLM-4.7 默认开启思考模式，结构化账单提取默认关闭以降低延迟并确保 JSON 稳定输出。 */
+export function zhipuThinking(): 'enabled' | 'disabled' {
+  const raw = readOptional('ZHIPU_THINKING')?.toLowerCase()
+  return raw === 'enabled' ? 'enabled' : 'disabled'
+}
