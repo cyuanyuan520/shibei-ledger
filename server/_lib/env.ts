@@ -89,6 +89,18 @@ export function zhipuModel(): string {
   return readOptional('ZHIPU_MODEL') ?? 'glm-4.7-flash'
 }
 
+/** 主模型遇到 429/529 拥堵（如 1305）时的自动降级免费模型列表，逗号分隔；置空字符串可关闭降级。 */
+export function zhipuFallbackModels(): string[] {
+  const raw = process.env.ZHIPU_FALLBACK_MODELS
+  if (raw !== undefined) {
+    return raw
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean)
+  }
+  return ['glm-4.5-flash']
+}
+
 /** 智谱聊天补全接口地址，默认使用官方 OpenAI 兼容端点。 */
 export function zhipuApiUrl(): string {
   return readOptional('ZHIPU_API_URL') ?? 'https://open.bigmodel.cn/api/paas/v4/chat/completions'

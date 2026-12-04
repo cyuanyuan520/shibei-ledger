@@ -150,6 +150,7 @@ beforeEach(() => {
   mockExtractBill.mockReset()
 
   vi.spyOn(console, 'info').mockImplementation(() => {})
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
@@ -212,6 +213,27 @@ describe('智谱 glm-4.7-flash 客户端', () => {
         fetchImpl: badStatusFetch as unknown as typeof fetch,
       }),
     ).rejects.toMatchObject({ status: 502, code: 'ai_service_error' })
+  })
+
+  test('主模型 glm-4.7-flash 返回 429/1305 拥堵时自动降级到 glm-4.5-flash', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: { code: '1305', message: '该模型当前访问量过大' } }), { status: 429 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ choices: [{ message: { content: '{"isBill":true,"amount":36.63}' } }] }), { status: 200 }),
+      )
+
+    const result = await callZhipuJson({
+      messages: [{ role: 'user', content: '测试降级' }],
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    })
+
+    expect(result).toBe('{"isBill":true,"amount":36.63}')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(JSON.parse(String(fetchMock.mock.calls[0]![1].body)).model).toBe('glm-4.7-flash')
+    expect(JSON.parse(String(fetchMock.mock.calls[1]![1].body)).model).toBe('glm-4.5-flash')
   })
 })
 
