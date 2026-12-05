@@ -50,23 +50,21 @@ describe('iOS 主屏幕应用安全区', () => {
     expect(background).toContain('inset: 0')
     expect(background).toContain('position: fixed')
     expect(html).toContain('box-sizing: border-box')
-    expect(css).toContain('100dvh - env(safe-area-inset-top, 0px) - var(--printer-clearance)')
+    expect(css).toContain('100dvh - env(safe-area-inset-top, 0px) - var(--nav-clearance)')
   })
 
-  test('机壳延伸至手势区，正文与滚动焦点共用底部间距', () => {
+  test('导航底色延伸至手势区，正文与滚动焦点共用底部间距', () => {
     const navStyle = nav.match(/\.app-nav\s*\{([^}]+)\}/)?.[1] ?? ''
     for (const edge of ['bottom', 'left', 'right']) {
       expect(navStyle).toContain(`padding-${edge}: env(safe-area-inset-${edge}, 0px)`)
     }
-    const housing = nav.match(/\.app-nav::before\s*\{([^}]+)\}/)?.[1] ?? ''
-    expect(housing).toContain('inset: var(--printer-slot-height) 0 0')
-    expect(housing).toContain('var(--printer-case)')
+    expect(navStyle).toContain('background-color: var(--paper)')
     const canvas = css.match(/\bhtml\s*\{([^}]+)\}/)?.[1] ?? ''
     const stage = css.match(/\.route-stage\s*\{([^}]+)\}/)?.[1] ?? ''
-    expect(canvas).toContain('background-color: var(--printer-case)')
-    expect(canvas).toContain('scroll-padding-bottom: var(--printer-clearance)')
-    expect(stage).toContain('padding-bottom: var(--printer-clearance)')
-    expect(css).toMatch(/--printer-clearance:[^;]*env\(safe-area-inset-bottom, 0px\)/)
+    expect(canvas).toContain('background-color: var(--paper)')
+    expect(canvas).toContain('scroll-padding-bottom: var(--nav-clearance)')
+    expect(stage).toContain('padding-bottom: var(--nav-clearance)')
+    expect(css).toMatch(/--nav-clearance:[^;]*env\(safe-area-inset-bottom, 0px\)/)
   })
 
   test('安装模式保留系统栏，不使用隐藏时间与电量的全屏模式', () => {

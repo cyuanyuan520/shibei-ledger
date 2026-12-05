@@ -27,7 +27,7 @@ function restorePage(element: Element): void {
 </script>
 
 <template>
-  <div class="app-shell min-h-dvh pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+  <div class="min-h-dvh pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
     <OfflineStatus />
     <main
       class="route-stage mx-auto w-full"

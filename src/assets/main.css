@@ -39,13 +39,9 @@
   --rule-soft: #eae7e1; /* 更轻的内部线 */
   --perf: #ababab; /* 齿孔虚线的颜色 */
 
-  --printer-case: var(--rule-soft);
-  --printer-width: 25rem;
-  --printer-slot-gutter: 0.5rem;
-  --printer-slot-height: 0.875rem;
-  --printer-face-height: 4.375rem;
-  --printer-height: calc(var(--printer-slot-height) + var(--printer-face-height));
-  --printer-clearance: calc(var(--printer-height) + env(safe-area-inset-bottom, 0px) + 0.75rem);
+  --app-width: 25rem;
+  --nav-height: 3.5rem;
+  --nav-clearance: calc(var(--nav-height) + 1px + env(safe-area-inset-bottom, 0px) + 0.75rem);
 
   /* 纸面直角，控件使用圆角。 */
   --radius-paper: 0px;
@@ -147,9 +143,9 @@
     -webkit-tap-highlight-color: transparent;
     /* 触摸仅用于滚动，连按按钮和捏合不改变应用视口缩放。 */
     touch-action: pan-x pan-y;
-    background-color: var(--printer-case);
+    background-color: var(--paper);
     /* 预留固定导航高度，与 AppShell 底部间距一致，避免遮挡键盘焦点。 */
-    scroll-padding-bottom: var(--printer-clearance);
+    scroll-padding-bottom: var(--nav-clearance);
   }
 
   body {
@@ -512,30 +508,12 @@
 }
 
 
-/* 槽底、小票、导航前沿由后至前叠放，票面随原生滚动经过槽口。 */
-.app-shell::before {
-  content: '';
-  position: fixed;
-  z-index: 0;
-  left: calc(env(safe-area-inset-left, 0px) + var(--printer-slot-gutter));
-  right: calc(env(safe-area-inset-right, 0px) + var(--printer-slot-gutter));
-  bottom: calc(var(--printer-face-height) + env(safe-area-inset-bottom, 0px));
-  height: var(--printer-slot-height);
-  max-width: calc(var(--printer-width) - 2 * var(--printer-slot-gutter));
-  margin-inline: auto;
-  background: repeating-linear-gradient(90deg, var(--ink-soft) 0 9px, #505050 9px 10px);
-  border-top: 1px solid var(--ink-faint);
-  box-shadow: inset 0 3px 4px rgb(10 10 10 / 0.28);
-  pointer-events: none;
-}
-
 /* 子路由共享台面与导航，离场页面不参与布局和点击。 */
 .route-stage {
   position: relative;
-  z-index: 1;
-  max-width: var(--printer-width);
-  min-height: calc(100dvh - env(safe-area-inset-top, 0px) - var(--printer-clearance));
-  padding-bottom: var(--printer-clearance);
+  max-width: var(--app-width);
+  min-height: calc(100dvh - env(safe-area-inset-top, 0px) - var(--nav-clearance));
+  padding-bottom: var(--nav-clearance);
   overflow-x: clip;
 }
 
