@@ -34,9 +34,8 @@ const detail = computed(() => {
 
 <template>
   <div class="py-1.5">
-    <div class="flex items-baseline gap-1.5">
-      <span class="min-w-0 truncate text-[0.9375rem] leading-snug">{{ title }}</span>
-      <span class="receipt-leader" aria-hidden="true" />
+    <div class="flex items-baseline gap-3">
+      <span class="min-w-0 flex-1 truncate text-[0.9375rem] leading-snug">{{ title }}</span>
       <span
         class="num shrink-0 text-[0.9375rem] leading-snug"
         :class="kind === 'income' ? 'font-medium' : ''"

@@ -41,7 +41,7 @@ const dayIncome = computed(() => props.group.incomeCents)
         v-for="transaction in group.items"
         :key="transaction.id"
         type="button"
-        class="receipt-row -mx-2 block w-[calc(100%+1rem)] px-2 text-left"
+        class="block w-full text-left transition-colors active:bg-paper-sunk"
         @click="emit('pick', transaction)"
       >
         <ReceiptLine

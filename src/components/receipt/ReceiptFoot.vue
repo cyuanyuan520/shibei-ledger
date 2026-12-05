@@ -16,7 +16,7 @@ withDefaults(
 
 <template>
   <div class="text-center">
-    <p class="receipt-greeting text-[0.8125rem] leading-none tracking-[0.28em] text-ink" style="text-indent: 0.28em">
+    <p class="text-[0.8125rem] leading-none tracking-[0.28em] text-ink" style="text-indent: 0.28em">
       {{ greeting }}
     </p>
 

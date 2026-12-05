@@ -315,59 +315,6 @@
     vertical-align: 0.0625em;
   }
 
-  /* 票面区块标题：两端轻虚线呼应热敏小票排版 */
-  .receipt-section-title {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    letter-spacing: 0.16em;
-    color: var(--ink-faint);
-  }
-
-  .receipt-section-title::before,
-  .receipt-section-title::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background-image: repeating-linear-gradient(
-      90deg,
-      var(--rule) 0 3px,
-      transparent 3px 6px
-    );
-  }
-
-  /* 明细行点线引导：把左侧品名与右侧金额连成视线通道 */
-  .receipt-leader {
-    min-width: 0.75rem;
-    flex: 1 1 0.75rem;
-    align-self: baseline;
-    height: 2px;
-    margin-inline: 0.25rem;
-    background-image: radial-gradient(circle, var(--rule) 0.75px, transparent 0.85px);
-    background-size: 6px 2px;
-    background-repeat: repeat-x;
-    background-position: left bottom;
-    opacity: 0.9;
-  }
-
-  /* 可点击的票面条目：温和墨渍底纹反馈，不破坏纸面留白 */
-  .receipt-row {
-    border-radius: 3px;
-    transition: background-color 140ms var(--ease-out);
-  }
-
-  @media (hover: hover) {
-    .receipt-row:hover {
-      background-color: rgb(10 10 10 / 0.032);
-    }
-  }
-
-  .receipt-row:active {
-    background-color: var(--paper-sunk);
-  }
-
   /* 纸面与内容分层，drop-shadow 仅沿纸面轮廓投影。 */
   .receipt {
     position: relative;
@@ -382,17 +329,11 @@
     padding-block: var(--paper-tear-top) var(--paper-tear-bottom);
     z-index: 0;
     background-color: var(--paper);
-    /* 极轻微的热敏纸纤维纹理与自然顶光，保留纯纸色并确保与撕边无缝衔接。 */
-    background-image:
-      linear-gradient(180deg, rgb(255 255 255 / 0.35) 0%, transparent 18%, transparent 92%, rgb(10 10 10 / 0.018) 100%),
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23p)' opacity='0.022'/%3E%3C/svg%3E");
-    background-size: auto, 120px 120px;
     background-clip: content-box;
     border-radius: var(--radius-paper);
-    /* 叠加边缘接触阴影与柔和台面投影，增强纸张贴合立体感。 */
-    filter: drop-shadow(0 1px 1px rgb(10 10 10 / 0.13))
-      drop-shadow(0 5px 12px rgb(10 10 10 / 0.085))
-      drop-shadow(0 12px 24px rgb(10 10 10 / 0.04));
+    /* 叠加接触阴影与柔和投影。 */
+    filter: drop-shadow(0 1px 1px rgb(10 10 10 / 0.11))
+      drop-shadow(0 4px 10px rgb(10 10 10 / 0.085));
   }
 
   .receipt-paper.tear,
@@ -418,30 +359,12 @@
     padding-inline: 1.25rem;
   }
 
-  /* 热敏小票结语装饰：以轻细短横托住居中文案，不改变 DOM 文本内容。 */
-  .receipt-greeting {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.625rem;
-  }
-
-  .receipt-greeting::before,
-  .receipt-greeting::after {
-    content: '';
-    width: 1.25rem;
-    height: 1px;
-    background-color: var(--rule);
-  }
-
   /* 安全区足够时将最多 12px 移到按钮上方，导航总高度不变。 */
   .app-nav {
     --nav-safe-bottom: env(safe-area-inset-bottom, 0px);
     --nav-sink: clamp(0px, calc(var(--nav-safe-bottom) - 20px), 12px);
     padding-top: var(--nav-sink);
     padding-bottom: calc(var(--nav-safe-bottom) - var(--nav-sink));
-    box-shadow:
-      inset 0 1px 0 rgb(252 250 246 / 0.14),
-      0 -4px 16px rgb(10 10 10 / 0.14);
   }
 }
 
