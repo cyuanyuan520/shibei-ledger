@@ -59,6 +59,10 @@ test('真实小票随原生滚动经过出纸口，机壳保持固定', { timeou
       assert.ok(outlet.x < ticket.x && outlet.x + outlet.width > ticket.x + ticket.width)
       assert.ok(Math.abs(outlet.x + outlet.width / 2 - ticket.x - ticket.width / 2) <= 1)
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+      for (const control of await nav.locator('a, button').all()) {
+        const { width, height } = await control.boundingBox()
+        assert.ok(width >= 44 && height >= 44)
+      }
 
       const x = Math.round(ticket.x + 8)
       const openingY = Math.round(outlet.y + 5)

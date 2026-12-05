@@ -42,8 +42,8 @@
   --printer-case: var(--rule-soft);
   --printer-width: 25rem;
   --printer-slot-gutter: 0.5rem;
-  --printer-slot-height: 1rem;
-  --printer-face-height: 5rem;
+  --printer-slot-height: 0.875rem;
+  --printer-face-height: 4.375rem;
   --printer-height: calc(var(--printer-slot-height) + var(--printer-face-height));
   --printer-clearance: calc(var(--printer-height) + env(safe-area-inset-bottom, 0px) + 0.75rem);
 
@@ -523,9 +523,9 @@
   height: var(--printer-slot-height);
   max-width: calc(var(--printer-width) - 2 * var(--printer-slot-gutter));
   margin-inline: auto;
-  background: repeating-linear-gradient(90deg, #39382f 0 9px, #403f35 9px 10px);
-  border-top: 2px solid #898477;
-  box-shadow: 0 -1px #c2bdb1, inset 0 3px 4px #26251e;
+  background: repeating-linear-gradient(90deg, var(--ink-soft) 0 9px, #505050 9px 10px);
+  border-top: 1px solid var(--ink-faint);
+  box-shadow: inset 0 3px 4px rgb(10 10 10 / 0.28);
   pointer-events: none;
 }
 
