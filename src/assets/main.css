@@ -133,7 +133,7 @@
     border-color: var(--border);
   }
 
-  /* 根背景使用深墨色，与深烟灰磨砂底栏在 iOS 底部手势区自然融合。 */
+  /* 根背景与导航同色，使 iOS 系统手势区与导航连成一体。 */
   html {
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
@@ -359,25 +359,12 @@
     padding-inline: 1.25rem;
   }
 
-  /* 深烟灰磨砂玻璃底栏：与浅色小票保持清晰层次，同时透出下方纸面模糊光影，柔和过渡。 */
+  /* 安全区足够时将最多 12px 移到按钮上方，导航总高度不变。 */
   .app-nav {
     --nav-safe-bottom: env(safe-area-inset-bottom, 0px);
     --nav-sink: clamp(0px, calc(var(--nav-safe-bottom) - 20px), 12px);
     padding-top: var(--nav-sink);
     padding-bottom: calc(var(--nav-safe-bottom) - var(--nav-sink));
-    background-color: rgb(18 18 18 / 0.78);
-    -webkit-backdrop-filter: blur(24px) saturate(150%);
-    backdrop-filter: blur(24px) saturate(150%);
-    border-top: 1px solid rgb(252 250 246 / 0.14);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.1),
-      0 -10px 28px rgb(10 10 10 / 0.14);
-  }
-
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .app-nav {
-      background-color: rgb(18 18 18 / 0.94);
-    }
   }
 }
 

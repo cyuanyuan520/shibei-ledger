@@ -29,11 +29,11 @@ const itemClass = [
 
 <template>
   <nav
-    class="app-nav fixed inset-x-0 bottom-0 z-40"
+    class="app-nav fixed inset-x-0 bottom-0 z-40 bg-ink"
     aria-label="主导航"
   >
-    <!-- 深烟灰磨砂玻璃底栏连续覆盖按钮与底部手势区，按钮随安全区下沉。 -->
-    <div class="pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+    <!-- 导航和手势区共用黑色背景，按钮随安全区下沉。 -->
+    <div class="bg-ink pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
       <ul class="mx-auto grid max-w-[25rem] grid-cols-5">
         <li v-for="item in left" :key="item.name">
           <RouterLink :to="{ name: item.name }" :class="itemClass">

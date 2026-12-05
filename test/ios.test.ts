@@ -53,16 +53,14 @@ describe('iOS 主屏幕应用安全区', () => {
     expect(css).toContain('100dvh - env(safe-area-inset-top) - 5rem')
   })
 
-  test('导航与手势区共用磨砂玻璃背景，保留安全区和正文底部间距', () => {
+  test('导航与手势区共用墨色背景，保留安全区和正文底部间距', () => {
     const element = nav.match(/<nav\s[\s\S]*?>/)?.[0] ?? ''
     expect(element).toContain('bottom-0')
-    expect(element).toContain('app-nav')
+    expect(element).toContain('bg-ink')
     expect(element).not.toContain('bg-counter')
     const navStyle = css.match(/\.app-nav\s*\{([^}]+)\}/)?.[1] ?? ''
     expect(navStyle).toContain('env(safe-area-inset-bottom, 0px)')
-    expect(navStyle).toContain('backdrop-filter:')
-    expect(navStyle).toContain('-webkit-backdrop-filter:')
-    expect(nav).toContain('class="pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"')
+    expect(nav).toContain('class="bg-ink pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"')
     const canvas = css.match(/\bhtml\s*\{([^}]+)\}/)?.[1] ?? ''
     expect(canvas).toContain('background-color: var(--ink)')
     expect(nav).toContain('h-14')
