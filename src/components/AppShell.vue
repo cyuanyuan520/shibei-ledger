@@ -27,11 +27,10 @@ function restorePage(element: Element): void {
 </script>
 
 <template>
-  <!-- 背景由 body 伪元素绘制，外壳保持透明。 -->
-  <div class="min-h-dvh pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+  <div class="app-shell min-h-dvh pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
     <OfflineStatus />
     <main
-      class="route-stage mx-auto w-full max-w-[25rem] pb-[calc(3.5rem+1.5rem+env(safe-area-inset-bottom))]"
+      class="route-stage mx-auto w-full"
       :style="{ '--page-offset': `${pageOffset}px` }"
     >
       <RouterView v-slot="{ Component, route: currentRoute }">
