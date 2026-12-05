@@ -64,7 +64,7 @@ describe('iOS 主屏幕应用安全区', () => {
     expect(navStyle).toContain('-webkit-backdrop-filter:')
     expect(nav).toContain('class="pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"')
     const canvas = css.match(/\bhtml\s*\{([^}]+)\}/)?.[1] ?? ''
-    expect(canvas).toContain('background-color: var(--counter)')
+    expect(canvas).toContain('background-color: var(--ink)')
     expect(nav).toContain('h-14')
     expect(nav).not.toMatch(/<div[^>]*h-\[env\(safe-area-inset-bottom\)/)
     expect(shell).toContain('pb-[calc(3.5rem+1.5rem+env(safe-area-inset-bottom))]')

@@ -133,13 +133,13 @@
     border-color: var(--border);
   }
 
-  /* 根背景与台面同色，使 iOS 系统手势区与磨砂导航自然衔接。 */
+  /* 根背景使用深墨色，与深烟灰磨砂底栏在 iOS 底部手势区自然融合。 */
   html {
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
     /* 触摸仅用于滚动，连按按钮和捏合不改变应用视口缩放。 */
     touch-action: pan-x pan-y;
-    background-color: var(--counter);
+    background-color: var(--ink);
     /* 预留固定导航高度，与 AppShell 底部间距一致，避免遮挡键盘焦点。 */
     scroll-padding-bottom: calc(3.5rem + 1.5rem + env(safe-area-inset-bottom));
   }
@@ -359,24 +359,24 @@
     padding-inline: 1.25rem;
   }
 
-  /* 磨砂玻璃底栏覆盖按钮与底部安全区；安全区足够时最多下沉 12px，总高度不变。 */
+  /* 深烟灰磨砂玻璃底栏：与浅色小票保持清晰层次，同时透出下方纸面模糊光影，柔和过渡。 */
   .app-nav {
     --nav-safe-bottom: env(safe-area-inset-bottom, 0px);
     --nav-sink: clamp(0px, calc(var(--nav-safe-bottom) - 20px), 12px);
     padding-top: var(--nav-sink);
     padding-bottom: calc(var(--nav-safe-bottom) - var(--nav-sink));
-    background-color: rgb(252 250 246 / 0.78);
-    -webkit-backdrop-filter: blur(20px) saturate(160%);
-    backdrop-filter: blur(20px) saturate(160%);
-    border-top: 1px solid rgb(10 10 10 / 0.08);
+    background-color: rgb(18 18 18 / 0.78);
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    backdrop-filter: blur(24px) saturate(150%);
+    border-top: 1px solid rgb(252 250 246 / 0.14);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.65),
-      0 -4px 16px rgb(10 10 10 / 0.04);
+      inset 0 1px 0 rgb(255 255 255 / 0.1),
+      0 -10px 28px rgb(10 10 10 / 0.14);
   }
 
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     .app-nav {
-      background-color: rgb(252 250 246 / 0.96);
+      background-color: rgb(18 18 18 / 0.94);
     }
   }
 }
