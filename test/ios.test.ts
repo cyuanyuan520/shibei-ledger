@@ -50,21 +50,23 @@ describe('iOS 主屏幕应用安全区', () => {
     expect(background).toContain('inset: 0')
     expect(background).toContain('position: fixed')
     expect(html).toContain('box-sizing: border-box')
-    expect(css).toContain('100dvh - env(safe-area-inset-top, 0px) - var(--nav-clearance)')
+    expect(css).toContain('100dvh - env(safe-area-inset-top) - 5rem')
   })
 
-  test('导航底色延伸至手势区，正文与滚动焦点共用底部间距', () => {
-    const navStyle = nav.match(/\.app-nav\s*\{([^}]+)\}/)?.[1] ?? ''
-    for (const edge of ['bottom', 'left', 'right']) {
-      expect(navStyle).toContain(`padding-${edge}: env(safe-area-inset-${edge}, 0px)`)
-    }
-    expect(navStyle).toContain('background-color: var(--paper)')
+  test('导航与手势区共用墨色背景，保留安全区和正文底部间距', () => {
+    const element = nav.match(/<nav\s[\s\S]*?>/)?.[0] ?? ''
+    expect(element).toContain('bottom-0')
+    expect(element).toContain('bg-ink')
+    expect(element).not.toContain('bg-counter')
+    const navStyle = css.match(/\.app-nav\s*\{([^}]+)\}/)?.[1] ?? ''
+    expect(navStyle).toContain('env(safe-area-inset-bottom, 0px)')
+    expect(nav).toContain('class="bg-ink pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"')
     const canvas = css.match(/\bhtml\s*\{([^}]+)\}/)?.[1] ?? ''
-    const stage = css.match(/\.route-stage\s*\{([^}]+)\}/)?.[1] ?? ''
-    expect(canvas).toContain('background-color: var(--paper)')
-    expect(canvas).toContain('scroll-padding-bottom: var(--nav-clearance)')
-    expect(stage).toContain('padding-bottom: var(--nav-clearance)')
-    expect(css).toMatch(/--nav-clearance:[^;]*env\(safe-area-inset-bottom, 0px\)/)
+    expect(canvas).toContain('background-color: var(--ink)')
+    expect(nav).toContain('h-14')
+    expect(nav).not.toMatch(/<div[^>]*h-\[env\(safe-area-inset-bottom\)/)
+    expect(shell).toContain('pb-[calc(3.5rem+1.5rem+env(safe-area-inset-bottom))]')
+    expect(css).toContain('scroll-padding-bottom: calc(3.5rem + 1.5rem + env(safe-area-inset-bottom))')
   })
 
   test('安装模式保留系统栏，不使用隐藏时间与电量的全屏模式', () => {

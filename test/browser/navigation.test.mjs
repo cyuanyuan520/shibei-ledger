@@ -39,7 +39,9 @@ test('底栏保持固定且不遮住卷尾，键盘可打开记账面板', { tim
     await page.clock.setFixedTime(new Date('2026-12-15T00:00:00Z'))
     await page.goto(`${process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:4173'}/ledger`)
     const nav = page.getByRole('navigation', { name: '主导航' })
-    await expect(nav.getByRole('link', { name: '流水' })).toHaveAttribute('aria-current', 'page')
+    const ledger = nav.getByRole('link', { name: '流水' })
+    await expect(ledger).toHaveAttribute('aria-current', 'page')
+    await expect(nav).toHaveCSS('background-color', 'rgb(10, 10, 10)')
     const footer = page.getByText('本页结束', { exact: false })
     await expect(footer).toBeAttached()
     await page.evaluate(() => document.fonts.ready)
@@ -50,7 +52,9 @@ test('底栏保持固定且不遮住卷尾，键盘可打开记账面板', { tim
       await page.evaluate(() => window.scrollTo(0, 0))
       const bar = await nav.boundingBox()
       assert.equal(bar.y + bar.height, 844)
-      assert.equal(bar.width, Math.min(width, 400))
+      const viewportWidth = await page.evaluate(() => document.documentElement.clientWidth)
+      assert.equal(bar.width, viewportWidth)
+      assert.equal((await nav.getByRole('list').boundingBox()).width, Math.min(viewportWidth, 400))
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
       for (const control of await nav.locator('a, button').all()) {
         const { width, height } = await control.boundingBox()
@@ -68,7 +72,12 @@ test('底栏保持固定且不遮住卷尾，键盘可打开记账面板', { tim
       assert.ok(end.y >= 0 && end.y + end.height < bar.y)
     }
 
-    await nav.getByRole('button', { name: '记一笔' }).press('Enter')
+    const compose = nav.getByRole('button', { name: '记一笔' })
+    await ledger.focus()
+    await page.keyboard.press('Tab')
+    await expect(compose).toBeFocused()
+    await expect(compose).toHaveCSS('outline-color', 'rgb(252, 250, 246)')
+    await page.keyboard.press('Enter')
     await expect(page.getByRole('dialog', { name: '记一笔' })).toBeVisible()
   } finally {
     await browser.close()

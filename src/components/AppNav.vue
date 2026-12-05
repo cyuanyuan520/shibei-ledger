@@ -1,75 +1,71 @@
 <script setup lang="ts">
+/** 底部导航。 */
 import { ChartColumn, Plus, Rows3, ScrollText, Settings2 } from '@lucide/vue'
 import { RouterLink } from 'vue-router'
-import { openTxnSheet } from '@/composables/useTxnSheet'
+import { openTxnSheet, useTxnSheet } from '@/composables/useTxnSheet'
 
-const actions = [
+const { open } = useTxnSheet()
+
+const left = [
   { name: 'overview', label: '概览', icon: ScrollText },
   { name: 'ledger', label: '流水', icon: Rows3 },
-  { name: 'compose', label: '记一笔', icon: Plus },
+] as const
+
+const right = [
   { name: 'stats', label: '统计', icon: ChartColumn },
   { name: 'settings', label: '设置', icon: Settings2 },
 ] as const
+
+/** 当前页使用 aria-current 属性样式，避免同属性工具类受输出顺序影响。 */
+const itemClass = [
+  'nav-action',
+  'flex h-14 flex-col items-center justify-center gap-1.5',
+  'text-paper/55 transition-colors active:text-paper',
+  'aria-[current=page]:text-paper',
+  '[&[aria-current=page]_svg]:stroke-[2.4]',
+  '[&[aria-current=page]_span]:font-medium',
+].join(' ')
 </script>
 
 <template>
-  <nav class="app-nav fixed inset-x-0 bottom-0 z-40" aria-label="主导航">
-    <ul class="grid grid-cols-5">
-      <li v-for="item in actions" :key="item.name">
-        <button
-          v-if="item.name === 'compose'"
-          type="button"
-          class="nav-action"
-          aria-haspopup="dialog"
-          @click="openTxnSheet"
-        >
-          <Plus :size="18" :stroke-width="2" aria-hidden="true" />
-          <span>{{ item.label }}</span>
-        </button>
+  <nav
+    class="app-nav fixed inset-x-0 bottom-0 z-40 bg-ink"
+    aria-label="主导航"
+  >
+    <!-- 导航和手势区共用黑色背景，按钮随安全区下沉。 -->
+    <div class="bg-ink pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+      <ul class="mx-auto grid max-w-[25rem] grid-cols-5">
+        <li v-for="item in left" :key="item.name">
+          <RouterLink :to="{ name: item.name }" :class="itemClass">
+            <component :is="item.icon" :size="19" :stroke-width="1.75" aria-hidden="true" />
+            <span class="text-[0.75rem] leading-none">{{ item.label }}</span>
+          </RouterLink>
+        </li>
 
-        <RouterLink v-else :to="{ name: item.name }" class="nav-action">
-          <component :is="item.icon" :size="18" :stroke-width="1.75" aria-hidden="true" />
-          <span>{{ item.label }}</span>
-        </RouterLink>
-      </li>
-    </ul>
+        <li>
+          <button
+            type="button"
+            class="nav-action flex h-14 w-full flex-col items-center justify-center gap-1 text-paper transition-colors active:text-paper/70"
+            aria-haspopup="dialog"
+            @click="openTxnSheet"
+          >
+            <span
+              class="flex size-[30px] items-center justify-center rounded-full border-[1.5px] border-paper"
+              :class="{ 'nav-compose-open': open }"
+            >
+              <Plus :size="17" :stroke-width="2.25" aria-hidden="true" />
+            </span>
+            <span class="text-[0.75rem] leading-none">记一笔</span>
+          </button>
+        </li>
+
+        <li v-for="item in right" :key="item.name">
+          <RouterLink :to="{ name: item.name }" :class="itemClass">
+            <component :is="item.icon" :size="19" :stroke-width="1.75" aria-hidden="true" />
+            <span class="text-[0.75rem] leading-none">{{ item.label }}</span>
+          </RouterLink>
+        </li>
+      </ul>
+    </div>
   </nav>
 </template>
-
-<style scoped>
-.app-nav {
-  max-width: calc(var(--app-width) + env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px));
-  margin-inline: auto;
-  padding-left: env(safe-area-inset-left, 0px);
-  padding-right: env(safe-area-inset-right, 0px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  border-top: 1px solid var(--rule);
-  background-color: var(--paper);
-}
-
-.nav-action {
-  display: flex;
-  width: 100%;
-  height: var(--nav-height);
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  color: var(--ink-faint);
-  font: 0.75rem / 1 var(--font-mono);
-  white-space: nowrap;
-}
-
-.nav-action[aria-current=page],
-.nav-action:active {
-  color: var(--ink);
-}
-
-.nav-action[aria-current=page] :deep(svg) {
-  stroke-width: 2.25;
-}
-
-.nav-action:focus-visible {
-  outline-offset: -3px;
-}
-</style>

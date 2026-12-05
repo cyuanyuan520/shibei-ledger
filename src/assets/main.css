@@ -39,10 +39,6 @@
   --rule-soft: #eae7e1; /* 更轻的内部线 */
   --perf: #ababab; /* 齿孔虚线的颜色 */
 
-  --app-width: 25rem;
-  --nav-height: 3.5rem;
-  --nav-clearance: calc(var(--nav-height) + 1px + env(safe-area-inset-bottom, 0px) + 0.75rem);
-
   /* 纸面直角，控件使用圆角。 */
   --radius-paper: 0px;
   --radius-control: 6px;
@@ -143,9 +139,9 @@
     -webkit-tap-highlight-color: transparent;
     /* 触摸仅用于滚动，连按按钮和捏合不改变应用视口缩放。 */
     touch-action: pan-x pan-y;
-    background-color: var(--paper);
+    background-color: var(--ink);
     /* 预留固定导航高度，与 AppShell 底部间距一致，避免遮挡键盘焦点。 */
-    scroll-padding-bottom: var(--nav-clearance);
+    scroll-padding-bottom: calc(3.5rem + 1.5rem + env(safe-area-inset-bottom));
   }
 
   body {
@@ -362,6 +358,19 @@
   .page-x {
     padding-inline: 1.25rem;
   }
+
+  /* 安全区足够时将最多 12px 移到按钮上方，导航总高度不变。 */
+  .app-nav {
+    --nav-safe-bottom: env(safe-area-inset-bottom, 0px);
+    --nav-sink: clamp(0px, calc(var(--nav-safe-bottom) - 20px), 12px);
+    padding-top: var(--nav-sink);
+    padding-bottom: calc(var(--nav-safe-bottom) - var(--nav-sink));
+  }
+
+  .nav-action:focus-visible {
+    outline-color: var(--paper);
+    outline-offset: -3px;
+  }
 }
 
 /* 无层级主题样式覆盖组件库工具类，保持纸面与运动规则一致。 */
@@ -511,9 +520,7 @@
 /* 子路由共享台面与导航，离场页面不参与布局和点击。 */
 .route-stage {
   position: relative;
-  max-width: var(--app-width);
-  min-height: calc(100dvh - env(safe-area-inset-top, 0px) - var(--nav-clearance));
-  padding-bottom: var(--nav-clearance);
+  min-height: calc(100dvh - env(safe-area-inset-top) - 5rem - env(safe-area-inset-bottom));
   overflow-x: clip;
 }
 
@@ -573,6 +580,14 @@
   transform: translate3d(0, 0, 0);
 }
 
+.nav-action svg {
+  transition: transform var(--spring-control, 220ms var(--ease-out));
+}
+
+.nav-action:active svg {
+  transform: scale(0.88);
+}
+
 @keyframes overlay-fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -622,7 +637,8 @@
     transform: none;
   }
 
-  .disclosure-content {
+  .disclosure-content,
+  .nav-action:active svg {
     transform: none;
   }
 }
@@ -657,6 +673,10 @@
   width: 42px;
   background: var(--ink-faint);
 }
+
+.nav-action[aria-current='page'] svg { transform: translateY(-1px); }
+.nav-action > span:has(> svg) { transition: transform var(--spring-control, 240ms var(--ease-out)), background-color 180ms var(--ease-out), color 180ms var(--ease-out); }
+.nav-compose-open { transform: rotate(45deg); }
 
 /* 按压反馈保持格线不动，金额立即显示最终值。 */
 button, a, summary { -webkit-tap-highlight-color: transparent; }
@@ -703,5 +723,7 @@ button, a, summary { -webkit-tap-highlight-color: transparent; }
 
 @media (prefers-reduced-motion: reduce) {
   .number-pad button:active .num,
+  .nav-action[aria-current='page'] svg,
+  .nav-compose-open,
   [data-slot='button']:active:not(:disabled) { transform: none; }
 }
