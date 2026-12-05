@@ -49,24 +49,27 @@ const DEFAULT_TIMEOUT_MS = 12_000
 const ANTHROPIC_VERSION = '2023-06-01'
 
 /**
- * 规范化环境变量中的接口地址并自动识别协议：
- * - 含 /anthropic 或以 /messages 结尾 → Anthropic Messages 协议（自动补齐 /v1/messages）
- * - 其余 → OpenAI Chat Completions 协议（自动补齐 /chat/completions）
+ * 校验并按原样使用环境变量中的完整接口地址，不做路径自动补全：
+ * - 路径含 /anthropic 或以 /messages 结尾 → Anthropic Messages 协议
+ * - 其余 → OpenAI Chat Completions 协议
  */
 export function resolveAiEndpoint(rawUrl: string): ResolvedAiEndpoint {
-  const trimmed = rawUrl.trim().replace(/\/+$/, '')
-
-  if (/\/messages$/i.test(trimmed)) {
-    return { protocol: 'anthropic', url: trimmed }
+  const url = rawUrl.trim()
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    throw new ApiError(500, 'AI_API_URL 必须是完整的 http(s) 接口地址。', 'missing_env')
   }
-  if (/\/anthropic(?:\/v1)?$/i.test(trimmed)) {
-    const url = /\/v1$/i.test(trimmed) ? `${trimmed}/messages` : `${trimmed}/v1/messages`
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new ApiError(500, 'AI_API_URL 必须是完整的 http(s) 接口地址。', 'missing_env')
+  }
+
+  const pathname = parsed.pathname.replace(/\/+$/, '')
+  if (/\/messages$/i.test(pathname) || /\/anthropic(?:\/|$)/i.test(pathname)) {
     return { protocol: 'anthropic', url }
   }
-  if (/\/chat\/completions$/i.test(trimmed)) {
-    return { protocol: 'openai', url: trimmed }
-  }
-  return { protocol: 'openai', url: `${trimmed}/chat/completions` }
+  return { protocol: 'openai', url }
 }
 
 /** 仅在明确配置或目标为 GLM 4.5+/5/Z1 推理模型时附带 thinking 字段，避免其他兼容接口报未知参数。 */

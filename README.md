@@ -103,7 +103,7 @@ CRON_SECRET
 | 环境变量（兼容别名） | 默认值 | 说明 |
 |---|---|---|
 | `AI_API_KEY`（`ZHIPU_API_KEY`） | 必填 | 模型服务 API Key |
-| `AI_API_URL`（`ZHIPU_API_URL`） | `https://open.bigmodel.cn/api/paas/v4` | 接口根地址或完整路径；自动补齐 `/chat/completions`，含 `/anthropic` 时自动切 Anthropic 协议补齐 `/v1/messages` |
+| `AI_API_URL`（`ZHIPU_API_URL`） | `https://open.bigmodel.cn/api/paas/v4/chat/completions` | **完整接口请求地址**（按原样请求，不自动补全路径；如接 Anthropic 协议需填完整路径 `.../v1/messages`） |
 | `AI_MODEL`（`ZHIPU_MODEL`） | `glm-4.7-flash` | 主模型名称 |
 | `AI_FALLBACK_MODELS`（`ZHIPU_FALLBACK_MODELS`） | 智谱默认 `glm-4.5-flash` | 主模型遇 `429/529/5xx` 时的备用模型（逗号分隔，置空关闭） |
 | `AI_THINKING`（`ZHIPU_THINKING`） | GLM 4.5+ 默认 `disabled` | 推理思考开关（`disabled` / `enabled`） |

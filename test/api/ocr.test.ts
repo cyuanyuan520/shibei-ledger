@@ -236,22 +236,23 @@ describe('智谱 glm-4.7-flash 客户端', () => {
     expect(JSON.parse(String(fetchMock.mock.calls[1]![1].body)).model).toBe('glm-4.5-flash')
   })
 
-  test('支持通过 AI_API_URL / AI_MODEL / AI_API_KEY 修改接口地址、模型与密钥，自动识别 OpenAI 与 Anthropic 协议', async () => {
-    expect(resolveAiEndpoint('https://open.bigmodel.cn/api/paas/v4')).toEqual({
+  test('支持通过 AI_API_URL / AI_MODEL / AI_API_KEY 修改完整接口地址、模型与密钥，不自动补全路径', async () => {
+    expect(resolveAiEndpoint('https://open.bigmodel.cn/api/paas/v4/chat/completions')).toEqual({
       protocol: 'openai',
       url: 'https://open.bigmodel.cn/api/paas/v4/chat/completions',
     })
-    expect(resolveAiEndpoint('https://api.deepseek.com/v1/')).toEqual({
+    expect(resolveAiEndpoint('https://api.example.com/custom/endpoint')).toEqual({
       protocol: 'openai',
-      url: 'https://api.deepseek.com/v1/chat/completions',
+      url: 'https://api.example.com/custom/endpoint',
     })
-    expect(resolveAiEndpoint('https://open.bigmodel.cn/api/anthropic')).toEqual({
+    expect(resolveAiEndpoint('https://open.bigmodel.cn/api/anthropic/v1/messages')).toEqual({
       protocol: 'anthropic',
       url: 'https://open.bigmodel.cn/api/anthropic/v1/messages',
     })
+    expect(() => resolveAiEndpoint('not-a-url')).toThrow(/完整的 http\(s\) 接口地址/)
 
-    // 自定义第三方 OpenAI 兼容服务：不带 GLM 专属 thinking，也不盲目降级到 glm-4.5-flash
-    vi.stubEnv('AI_API_URL', 'https://api.example.com/v1')
+    // 自定义第三方 OpenAI 兼容服务：按原样请求完整地址，不带 GLM 专属 thinking，也不盲目降级到 glm-4.5-flash
+    vi.stubEnv('AI_API_URL', 'https://api.example.com/v1/chat/completions')
     vi.stubEnv('AI_MODEL', 'deepseek-chat')
     vi.stubEnv('AI_API_KEY', 'custom-ai-key-001')
 
@@ -271,8 +272,8 @@ describe('智谱 glm-4.7-flash 客户端', () => {
     expect(body1.model).toBe('deepseek-chat')
     expect(body1.thinking).toBeUndefined()
 
-    // Anthropic 兼容端点（如 https://open.bigmodel.cn/api/anthropic）
-    vi.stubEnv('AI_API_URL', 'https://open.bigmodel.cn/api/anthropic')
+    // Anthropic 兼容端点（填写完整 /v1/messages 地址）
+    vi.stubEnv('AI_API_URL', 'https://open.bigmodel.cn/api/anthropic/v1/messages')
     vi.stubEnv('AI_MODEL', 'glm-4.5-flash')
     vi.stubEnv('AI_API_KEY', 'anthropic-key-002')
 

@@ -109,8 +109,8 @@ export function zhipuModel(): string {
 }
 
 /**
- * AI 接口地址：优先读 AI_API_URL，兼容 ZHIPU_API_URL。
- * 支持填写根端点（如 https://open.bigmodel.cn/api/paas/v4 或 .../api/anthropic）或完整路径。
+ * AI 接口完整地址：优先读 AI_API_URL，兼容 ZHIPU_API_URL。
+ * 必须填写完整请求 URL（不做路径自动补全），例如 https://open.bigmodel.cn/api/paas/v4/chat/completions。
  */
 export function zhipuApiUrl(): string {
   return readFirstOptional(['AI_API_URL', 'ZHIPU_API_URL']) ?? DEFAULT_AI_API_URL
