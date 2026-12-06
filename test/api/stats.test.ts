@@ -9,6 +9,7 @@ function group(
   return {
     month: date.slice(0, 7), date, kind, amountCents, count: 1,
     maximumCents: amountCents, categoryId: 'food', categoryName: '餐饮', categoryIcon: null,
+    smallCents: kind === 'expense' && amountCents <= 2000 ? amountCents : 0,
     ...overrides,
   }
 }
@@ -30,6 +31,8 @@ describe('统计聚合', () => {
     expect(stats.counts).toEqual({ expense: 5, income: 1, transfer: 2 })
     expect(stats.largestExpenseCents).toBe(2500)
     expect(stats.largestIncomeCents).toBe(6000)
+    // 只有支出、且单笔不超过 20 元的金额进入拿铁因子。
+    expect(stats.smallExpenseCents).toBe(2000)
     expect(stats.futureRecordCount).toBe(1)
     expect(stats.expenseByCategory.map((item) => [item.name, item.amountCents, item.count])).toEqual([
       ['餐饮', 4000, 4], ['未分类', 500, 1],

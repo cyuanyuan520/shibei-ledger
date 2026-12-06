@@ -20,12 +20,15 @@ export interface StatsGroup {
   amountCents: number
   count: number
   maximumCents: number
+  /** 这一组里单笔不超过 20 元的金额合计（非支出组为 0）。 */
+  smallCents: number
 }
 
 interface Aggregate extends MonthTotalsDto {
   counts: StatsResponse['counts']
   largestExpenseCents: number
   largestIncomeCents: number
+  smallExpenseCents: number
 }
 
 function totalsOf(groups: StatsGroup[], from: string, to: string): Aggregate {
@@ -33,6 +36,7 @@ function totalsOf(groups: StatsGroup[], from: string, to: string): Aggregate {
     expenseCents: 0, incomeCents: 0, balanceCents: 0, count: 0,
     counts: { expense: 0, income: 0, transfer: 0 },
     largestExpenseCents: 0, largestIncomeCents: 0,
+    smallExpenseCents: 0,
   }
   for (const group of groups) {
     if (group.date < from || group.date > to) continue
@@ -40,6 +44,7 @@ function totalsOf(groups: StatsGroup[], from: string, to: string): Aggregate {
     result.counts[group.kind] += group.count
     if (group.kind === 'expense') {
       result.expenseCents += group.amountCents
+      result.smallExpenseCents += group.smallCents
       result.largestExpenseCents = Math.max(result.largestExpenseCents, group.maximumCents)
     } else if (group.kind === 'income') {
       result.incomeCents += group.amountCents
@@ -189,6 +194,7 @@ export function buildStats(
     counts: totals.counts,
     largestExpenseCents: totals.largestExpenseCents,
     largestIncomeCents: totals.largestIncomeCents,
+    smallExpenseCents: totals.smallExpenseCents,
     futureRecordCount: groups
       .filter((group) => group.date >= from && group.date <= to && group.date > today)
       .reduce((sum, group) => sum + group.count, 0),

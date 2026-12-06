@@ -4,7 +4,7 @@ import type { CategoryShareDto, StatsResponse } from '@shared/contracts'
 import { formatYuan } from '@/lib/money'
 import { formatPercent, type StatsSide } from '@/lib/statistics'
 import { donutTone } from '@/lib/chart'
-import { monthPeriodLabel, receiptCode } from '@/lib/date'
+import { monthPeriodLabel } from '@/lib/date'
 import DonutChart from '@/components/stats/DonutChart.vue'
 import ReceiptHead from '@/components/receipt/ReceiptHead.vue'
 import ReceiptPaper from '@/components/receipt/ReceiptPaper.vue'
@@ -20,7 +20,6 @@ const expanded = ref(false)
 const activeKey = ref<string | null>(null)
 
 const name = computed(() => props.side === 'expense' ? '支出' : '收入')
-const code = computed(() => `${receiptCode(props.stats.month)}-S`)
 const all = computed(() => props.side === 'expense' ? props.stats.expenseByCategory : props.stats.incomeByCategory)
 const totalCents = computed(() => props.side === 'expense' ? props.stats.totals.expenseCents : props.stats.totals.incomeCents)
 const totalCount = computed(() => props.stats.counts[props.side])
@@ -71,7 +70,7 @@ watch(() => [props.side, props.stats.month], () => {
 
 <template>
   <ReceiptPaper>
-    <ReceiptHead :title="`${name}分类占比`" :subtitle="monthPeriodLabel(stats.month)" align="between" :code="code" />
+    <ReceiptHead :title="`${name}分类占比`" :subtitle="monthPeriodLabel(stats.month)" align="between" />
     <ReceiptRule class="mt-3" variant="perf" />
 
     <p class="machine pt-3">{{ all.length }} 个分类 · {{ totalCount }} 笔</p>
@@ -133,10 +132,6 @@ watch(() => [props.side, props.stats.month], () => {
 
       <ReceiptRule class="mt-4" variant="solid" />
       <dl class="space-y-2 pt-3 text-[0.8125rem]">
-        <div class="flex justify-between gap-3">
-          <dt class="text-ink-soft">{{ name }}合计</dt>
-          <dd class="num text-ink">{{ formatYuan(totalCents) }}</dd>
-        </div>
         <div class="flex justify-between gap-3">
           <dt class="text-ink-soft">平均每笔{{ name }}</dt>
           <dd class="num text-ink">{{ totalCount > 0 ? formatYuan(Math.round(totalCents / totalCount)) : '—' }}</dd>

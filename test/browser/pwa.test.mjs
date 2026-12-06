@@ -144,10 +144,13 @@ test('PWA 离线重开、记账、同步和动画无障碍', { timeout: 90000 },
     for (const width of [320, 390, 430]) {
       await page.setViewportSize({ width, height: 844 })
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
-      const wrapped = await page.locator('p').evaluateAll((elements) => elements.filter((element) =>
-        ['柱高为各星期的日均金额'].includes(element.textContent.trim())
-        && element.getBoundingClientRect().height > parseFloat(getComputedStyle(element).lineHeight) + 1).map((element) => element.textContent))
-      assert.deepEqual(wrapped, [], `${width}px 提示保持一行`)
+      // 消费指数四行都不省略、不换行，数值与标签留在同一行。
+      const rows = page.locator('[data-stats-indices] > li')
+      await expect(rows).toHaveCount(4)
+      const heights = await rows.evaluateAll((elements) => elements.map((element) =>
+        element.querySelector('div')?.getBoundingClientRect().height ?? 0))
+      assert.equal(new Set(heights).size, 1, `${width}px 消费指数四行同高`)
+      assert.ok(heights[0] <= 26, `${width}px 消费指数保持一行`)
     }
     await page.setViewportSize({ width: 390, height: 844 })
     await mkdir('node_modules/.cache/shibei-qa', { recursive: true })

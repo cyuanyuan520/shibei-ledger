@@ -1,15 +1,14 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { createPinia } from 'pinia'
+import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type { StatsResponse } from '@shared/contracts'
 import StatsView from '@/views/StatsView.vue'
-import BudgetStats from '@/components/stats/BudgetStats.vue'
 import CategoryStats from '@/components/stats/CategoryStats.vue'
-import ComparisonStats from '@/components/stats/ComparisonStats.vue'
+import ConsumerIndex from '@/components/stats/ConsumerIndex.vue'
 import DailyStats from '@/components/stats/DailyStats.vue'
 import StatsOverview from '@/components/stats/StatsOverview.vue'
-import WeekdayStats from '@/components/stats/WeekdayStats.vue'
+import TrendStats from '@/components/stats/TrendStats.vue'
 import { queries } from '@/lib/queries'
 import { writeCache } from '@/lib/resource-cache'
 import { useLedgerStore } from '@/stores/ledger'
@@ -24,8 +23,11 @@ function deferred<T>() {
   return { promise, resolve }
 }
 
-async function page() {
-  const wrapper = mount(StatsView, { global: { plugins: [createPinia()] } })
+async function page(netWorthCents = 0) {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  useLedgerStore().netWorthCents = netWorthCents
+  const wrapper = mount(StatsView, { global: { plugins: [pinia] } })
   wrappers.push(wrapper)
   await flushPromises()
   return wrapper
@@ -100,17 +102,28 @@ describe('统计页首屏', () => {
     expect(wrapper.find('[data-segment-indicator]').exists()).toBe(true)
   })
 
-  test('小票顺序为总额、分类、每日', async () => {
+  test('小票顺序为总额、分类、每日、趋势、消费指数、说明', async () => {
     const wrapper = await page()
     const html = wrapper.html()
     const overviewIndex = html.indexOf('转账')
     const donutIndex = html.indexOf('data-stats-donut')
     const dailyIndex = html.indexOf('aria-label="查看日期"')
+    const trendIndex = html.indexOf('aria-label="趋势范围"')
+    const indexIndex = html.indexOf('data-stats-indices')
+    const notesIndex = html.indexOf('统计说明')
 
     expect(overviewIndex).toBeGreaterThan(-1)
     expect(overviewIndex).toBeLessThan(donutIndex)
     expect(donutIndex).toBeLessThan(dailyIndex)
+    expect(dailyIndex).toBeLessThan(trendIndex)
+    expect(trendIndex).toBeLessThan(indexIndex)
+    expect(indexIndex).toBeLessThan(notesIndex)
     expect(flat(wrapper)).toContain('2026 年 三月')
+  })
+
+  test('卡片不再印编号', async () => {
+    const wrapper = await page()
+    expect(wrapper.text()).not.toMatch(/202603-[SDT]/)
   })
 })
 
@@ -216,11 +229,11 @@ describe('分类占比', () => {
     expect(donut.text()).toContain('分类6')
   })
 
-  test('分类只有一项时不显示排序与展开，合计与平均值仍完整', async () => {
+  test('合计只保留平均每笔与最大单笔，不重复印支出合计', async () => {
     const wrapper = await page()
     const category = wrapper.findComponent(CategoryStats)
     expect(category.findAll('button').some((button) => button.text().includes('查看其余'))).toBe(false)
-    expect(flat(category)).toContain('支出合计30.00')
+    expect(flat(category)).not.toContain('支出合计')
     expect(flat(category)).toContain('平均每笔支出15.00')
     expect(flat(category)).toContain('最大单笔支出20.00')
     expect(arcs(wrapper)).toHaveLength(1)
@@ -236,6 +249,67 @@ describe('分类占比', () => {
     expect(arcs(wrapper)).toHaveLength(0)
     await wrapper.find('#stats-income-tab').trigger('click')
     expect(arcs(wrapper)).toHaveLength(1)
+  })
+})
+
+describe('消费指数', () => {
+  async function indexPage(netWorthCents = 0) {
+    vi.mocked(queries.stats).mockResolvedValue({
+      ...makeStats('2026-03', 6, [
+        statsGroup('2026-03-01', 'expense', 6000, { categoryId: 'food', categoryName: '餐饮' }),
+        statsGroup('2026-03-02', 'expense', 3000, { categoryId: 'shop', categoryName: '购物' }),
+        statsGroup('2026-03-03', 'expense', 1000, { categoryId: 'fun', categoryName: '娱乐' }),
+      ]),
+      smallExpenseCents: 4000,
+    })
+    vi.mocked(queries.budgets).mockResolvedValue({
+      month: '2026-03', overall: makeBudget({ amountCents: 20000 }), categories: [],
+    })
+    return page(netWorthCents)
+  }
+
+  test('四项指数各给数值与分档标签', async () => {
+    const wrapper = await indexPage(60000)
+    const card = wrapper.findComponent(ConsumerIndex)
+    const rows = flat(card)
+    expect(rows).toContain('01恩格尔系数60.0%贫困')
+    expect(rows).toContain('02享乐指数40.0%及时行乐')
+    expect(rows).toContain('03拿铁因子40.0%琐碎')
+    expect(rows).toContain('04生存月数3.0 个月安全')
+    expect(card.findAll('[data-stats-indices] li')).toHaveLength(4)
+  })
+
+  test('收入页不显示消费指数', async () => {
+    const wrapper = await indexPage(60000)
+    expect(wrapper.findComponent(ConsumerIndex).exists()).toBe(true)
+    await wrapper.find('#stats-income-tab').trigger('click')
+    expect(wrapper.findComponent(ConsumerIndex).exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('消费指数')
+  })
+
+  test('没有支出时三项占比显示 —，不虚构零比例', async () => {
+    vi.mocked(queries.stats).mockResolvedValue(makeStats('2026-03', 6, []))
+    const wrapper = await page(60000)
+    const card = flat(wrapper.findComponent(ConsumerIndex))
+    expect(card).toContain('恩格尔系数—')
+    expect(card).toContain('享乐指数—')
+    expect(card).toContain('拿铁因子—')
+  })
+
+  test('预算读取失败时生存月数按有账目月份的支出估算，并可重试', async () => {
+    vi.mocked(queries.stats).mockResolvedValue(makeStats('2026-03', 6, [
+      statsGroup('2026-02-10', 'expense', 5000),
+      statsGroup('2026-03-01', 'expense', 1000),
+    ]))
+    vi.mocked(queries.budgets).mockRejectedValue(new Error('offline'))
+    const wrapper = await page(10000)
+    const card = wrapper.findComponent(ConsumerIndex)
+    expect(flat(card)).toContain('生存月数2.0 个月偏紧')
+    expect(flat(card)).toContain('预算未能读取')
+    const budgetCalls = vi.mocked(queries.budgets).mock.calls.length
+    await card.find('button').trigger('click')
+    await flushPromises()
+    expect(vi.mocked(queries.budgets).mock.calls.length).toBe(budgetCalls + 1)
   })
 })
 
@@ -263,79 +337,17 @@ describe('总额、对比与预算', () => {
     expect(flat(wrapper)).toContain('这个月没有支出')
     expect(flat(wrapper)).not.toContain('暂无账目')
   })
-
-  test('对比只展示所选类型，并给出区间和比例', async () => {
-    const wrapper = await page()
-    const comparison = flat(wrapper.findComponent(ComparisonStats))
-    expect(comparison).toContain('上月同期对比')
-    expect(comparison).toContain('本期 3月1–15日')
-    expect(comparison).toContain('上期 2月1–15日')
-    expect(comparison).toContain('支出增减+10.00')
-    expect(comparison).toContain('+50.0%')
-    expect(comparison).toContain('同期结余+20.00')
-    expect(comparison).toContain('支出变化排行')
-
-    await wrapper.find('#stats-income-tab').trigger('click')
-    const income = flat(wrapper.findComponent(ComparisonStats))
-    expect(income).toContain('收入增减+50.00')
-    expect(income).toContain('上月同期为零')
-    expect(income).toContain('收入变化排行')
-    expect(income).not.toContain('支出增减')
-  })
-
-  test('预算只列出超支分类，并与其余统计使用同一快照', async () => {
-    vi.mocked(queries.budgets).mockResolvedValue({
-      month: '2026-03',
-      overall: makeBudget(),
-      categories: [
-        makeBudget({ id: 'food-budget', categoryId: 'food', categoryName: '餐饮', amountCents: 1000 }),
-        makeBudget({ id: 'rent-budget', categoryId: 'rent', categoryName: '住房', amountCents: 100000 }),
-      ],
-    })
-    const wrapper = await page()
-    const budget = flat(wrapper.findComponent(BudgetStats))
-    expect(budget).toContain('30.00 / 40.00')
-    expect(budget).toContain('75.0%')
-    expect(budget).toContain('剩余额度¥10.00')
-    expect(budget).toContain('剩余日均额度¥0.62')
-    expect(budget).toContain('预计月底支出¥62.00')
-    expect(budget).toContain('超支分类 1 项')
-    expect(budget).toContain('超出 ¥20.00')
-    expect(budget).not.toContain('住房')
-  })
-
-  test('分类预算未超支时不列明细，未设总预算时说明分类独立统计', async () => {
-    vi.mocked(queries.budgets).mockResolvedValue({
-      month: '2026-03',
-      overall: null,
-      categories: [makeBudget({ id: 'food-budget', categoryId: 'food', categoryName: '餐饮', amountCents: 100000 })],
-    })
-    const wrapper = await page()
-    const budget = flat(wrapper.findComponent(BudgetStats))
-    expect(budget).toContain('未设总预算')
-    expect(budget).toContain('分类预算未超支')
-    expect(budget).not.toContain('总预算已用')
-    expect(budget).not.toContain('预计月底支出')
-  })
-
-  test('预算加载失败不阻断统计，并可单独重试', async () => {
-    vi.mocked(queries.budgets).mockRejectedValueOnce(new Error('offline'))
-    const wrapper = await page()
-    const budget = wrapper.findComponent(BudgetStats)
-    expect(flat(budget)).toContain('预算暂时无法加载')
-    expect(flat(wrapper.findComponent(CategoryStats))).toContain('支出分类占比')
-    expect(flat(wrapper.findComponent(StatsOverview))).toContain('30.00')
-    await budget.find('button').trigger('click')
-    await flushPromises()
-    expect(flat(budget)).toContain('设置预算')
-    expect(queries.stats).toHaveBeenCalledTimes(1)
-  })
 })
 
-describe('每日与星期', () => {
-  test('点击、方向键与日期选择框更新当天收支，维持一个可聚焦柱形', async () => {
+describe('每日与趋势', () => {
+  test('点击、方向键与日期选择框更新当天收支，指标只留日均与最高日', async () => {
     const wrapper = mount(DailyStats, { props: { stats: makeStats(), side: 'expense' }, attachTo: document.body })
     wrappers.push(wrapper)
+    expect(flat(wrapper)).toContain('日均支出2.00')
+    expect(flat(wrapper)).toContain('最高日支出2 日 · 20.00')
+    for (const removed of ['支出天数', '有支出时的日均', '最低消费日', '无支出天数', '最长连续无支出', '天数统计截至']) {
+      expect(flat(wrapper)).not.toContain(removed)
+    }
     const columns = wrapper.findAll('[aria-controls="stats-day-detail"]')
     await columns[0]!.trigger('click')
     expect(wrapper.find('#stats-day-detail').text()).toContain('结余+40.00')
@@ -345,31 +357,37 @@ describe('每日与星期', () => {
     expect(wrapper.findAll('[aria-controls="stats-day-detail"][tabindex="0"]')).toHaveLength(1)
     await wrapper.find('[aria-label="查看日期"]').setValue('2026-03-03')
     expect(flat(wrapper.find('#stats-day-detail'))).toContain('支出0.00')
-    expect(flat(wrapper)).toContain('无支出天数13 天')
-    expect(flat(wrapper)).toContain('最长连续无支出13 天')
     await wrapper.setProps({ side: 'income' })
     expect(flat(wrapper)).toContain('每日收入')
-    expect(flat(wrapper)).not.toContain('无支出天数')
+    expect(flat(wrapper)).toContain('日均收入3.33')
   })
 
-  test('未来月份没有消费习惯与虚假的零消费天数，已记录金额仍可查看', async () => {
+  test('未来月份没有虚假的日均，已记录金额仍可查看', async () => {
     const wrapper = mount(DailyStats, { props: { stats: makeStats('2026-04'), side: 'expense' } })
     wrappers.push(wrapper)
     expect(flat(wrapper)).toContain('月份未开始，暂无天数统计')
-    expect(flat(wrapper)).not.toContain('无支出天数')
+    expect(flat(wrapper)).not.toContain('日均支出')
     await wrapper.find('[aria-label="查看日期"]').setValue('2026-04-02')
     expect(flat(wrapper.find('#stats-day-detail'))).toContain('支出20.00')
     expect(flat(wrapper.find('#stats-day-detail'))).toContain('未来日期')
   })
 
-  test('星期图按日均金额而非合计，明细可展开', async () => {
-    const wrapper = mount(WeekdayStats, { props: { stats: makeStats(), side: 'expense' } })
-    wrappers.push(wrapper)
-    expect(wrapper.find('[role="img"]').attributes('aria-label')).toContain('按星期统计支出日均金额')
-    expect(flat(wrapper)).toContain('日均 = 合计 ÷ 该星期已过天数')
-    await wrapper.find('summary').trigger('click')
-    expect(wrapper.findAll('tbody tr')).toHaveLength(7)
-    expect(flat(wrapper)).toContain('周一')
+  test('趋势跳过开头的空月份，月均只算有账目的已结束月份', async () => {
+    vi.mocked(queries.stats).mockResolvedValue(makeStats('2026-03', 6, [
+      statsGroup('2026-02-10', 'expense', 5000),
+      statsGroup('2026-03-01', 'expense', 1000),
+    ]))
+    const wrapper = await page()
+    const trend = wrapper.findComponent(TrendStats)
+    const months = trend.findAll('li').map((row) => flat(row).slice(0, 8))
+    expect(months).toHaveLength(2)
+    expect(flat(trend)).not.toContain('2025 年 十月')
+    expect(flat(trend)).toContain('2026 年 二月')
+    expect(flat(trend)).toContain('最高月金额 ¥50.00')
+    expect(flat(trend)).toContain('月均支出50.00')
+    await trend.find('summary').trigger('click')
+    expect(trend.findAll('tbody tr')).toHaveLength(2)
+    expect(flat(trend)).toContain('月均只算有账目的已结束月份')
   })
 })
 
@@ -396,8 +414,7 @@ describe('加载与刷新', () => {
     expect(wrapper.find('[aria-label="查看日期"]').element).toBe(select)
     expect(wrapper.find('[aria-label="查看日期"]').element).toHaveProperty('value', '2026-03-01')
     expect(flat(wrapper)).toContain('近 12 个月')
-    expect(flat(wrapper)).toContain('2025 年 四月')
-    expect(queries.budgets).toHaveBeenCalledTimes(1)
+    expect(wrapper.findComponent(TrendStats).findAll('tbody tr')).toHaveLength(2)
   })
 
   test('月份快速切换时，较晚返回的旧月份不覆盖新月份', async () => {
@@ -431,17 +448,17 @@ describe('加载与刷新', () => {
     await wrapper.find('[aria-label="上一个月"]').trigger('click')
     await flushPromises()
     expect(flat(wrapper.findComponent(StatsOverview))).toContain('2026 年 二月')
-    expect(flat(wrapper)).toContain('支出天数')
+    expect(flat(wrapper)).toContain('日均支出')
     expect(flat(wrapper)).not.toContain('本月支出天数')
     expect(flat(wrapper)).not.toContain('本月笔数')
   })
 
-  test('空账簿保留预算入口，不出现 NaN 或虚构的金额', async () => {
+  test('空账簿不出现 NaN 或虚构的金额', async () => {
     vi.mocked(queries.stats).mockResolvedValue(makeStats('2026-03', 6, []))
     const wrapper = await page()
     expect(flat(wrapper)).toContain('暂无账目')
     expect(flat(wrapper)).toContain('最高月金额 ¥0.00')
-    expect(wrapper.findComponent(BudgetStats).find('a').attributes('href')).toBe('/settings')
+    expect(flat(wrapper)).toContain('所选范围内没有账目')
     expect(flat(wrapper)).toContain('这个月没有支出')
     expect(flat(wrapper)).not.toMatch(/NaN|Infinity/)
   })
@@ -457,7 +474,7 @@ describe('加载与刷新', () => {
   })
 
   test('旧结构缓存不用于新统计页', async () => {
-    writeCache('stats:2026-03:6', { month: '2026-03', stats: { totals: { count: 999 } } })
+    writeCache('stats:v2:2026-03:6', { month: '2026-03', stats: { totals: { count: 999 } } })
     const pending = deferred<StatsResponse>()
     vi.mocked(queries.stats).mockReturnValue(pending.promise)
     const wrapper = await page()

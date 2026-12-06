@@ -8,7 +8,7 @@ import InkBar from '@/components/receipt/InkBar.vue'
 import ReceiptRule from '@/components/receipt/ReceiptRule.vue'
 import { Button } from '@/components/ui/button'
 
-const props = defineProps<{ month: string; code: string }>()
+const props = defineProps<{ month: string }>()
 const page = useBudgets(() => props.month)
 const view = page.view
 const rows = computed(() => view.value?.categories ?? [])

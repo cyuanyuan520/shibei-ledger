@@ -1,16 +1,17 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { nextTick } from 'vue'
-import { createPinia } from 'pinia'
+import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type { BudgetsResponse, SummaryResponse } from '@shared/contracts'
 import BudgetReceipt from '@/components/BudgetReceipt.vue'
-import BudgetStats from '@/components/stats/BudgetStats.vue'
+import ConsumerIndex from '@/components/stats/ConsumerIndex.vue'
 import BudgetSection from '@/components/settings/BudgetSection.vue'
 import OverviewView from '@/views/OverviewView.vue'
 import { queries } from '@/lib/queries'
 import { readCache, writeCache } from '@/lib/resource-cache'
 import type { BudgetSnapshot } from '@/composables/useBudgets'
+import { useLedgerStore } from '@/stores/ledger'
 import { makeBudget, makeStats } from '../fixtures/stats'
 
 vi.mock('@/lib/queries', () => ({ queries: {
@@ -32,7 +33,7 @@ function seed(result = response()): void {
 
 function receipt() {
   const wrapper = mount(BudgetReceipt, {
-    props: { month: '2026-03', code: '202603' }, global: { plugins: [createPinia()] },
+    props: { month: '2026-03' }, global: { plugins: [createPinia()] },
   })
   wrappers.push(wrapper)
   return wrapper
@@ -124,13 +125,18 @@ describe('概览预算', () => {
 })
 
 describe('预算入口共用缓存', () => {
-  test('统计入口读取概览/设置的缓存，已用金额仍使用统计快照', () => {
+  test('统计入口读取概览/设置的缓存，生存月数直接用缓存的总预算', async () => {
     seed()
     vi.mocked(queries.budgets).mockReturnValue(new Promise(() => {}))
-    const wrapper = mount(BudgetStats, { props: { stats: makeStats() }, global: { plugins: [createPinia()] } })
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    useLedgerStore().netWorthCents = 10000
+    const wrapper = mount(ConsumerIndex, { props: { stats: makeStats() }, global: { plugins: [pinia] } })
     wrappers.push(wrapper)
-    expect(wrapper.text()).toContain('30.00 / 40.00')
-    expect(wrapper.text()).not.toContain('正在加载预算')
+    await flushPromises()
+    // 缓存的总预算 ¥40.00 已可用，不必等预算请求返回。
+    expect(wrapper.text().replace(/\s+/g, ' ')).toContain('生存月数2.5 个月偏紧')
+    expect(wrapper.text()).not.toContain('预算未能读取')
   })
 
   test('设置入口读取同一缓存，保存与删除立即更新显示和缓存', async () => {

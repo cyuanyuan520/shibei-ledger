@@ -17,6 +17,7 @@ interface RawGroup {
   amount_cents: string | number
   txn_count: string | number
   maximum_cents: string | number
+  small_cents: string | number
 }
 
 export default route({
@@ -41,7 +42,8 @@ async function loadGroups(from: string, to: string): Promise<StatsGroup[]> {
       root.icon as category_icon,
       sum(t.amount_cents) as amount_cents,
       count(*) as txn_count,
-      max(t.amount_cents) as maximum_cents
+      max(t.amount_cents) as maximum_cents,
+      sum(case when t.kind = 'expense' and t.amount_cents <= 2000 then t.amount_cents else 0 end) as small_cents
     from transactions t
     left join categories c on c.id = t.category_id
     left join categories root on root.id = coalesce(c.parent_id, c.id)
@@ -60,5 +62,6 @@ async function loadGroups(from: string, to: string): Promise<StatsGroup[]> {
     amountCents: toCents(row.amount_cents),
     count: Number(row.txn_count),
     maximumCents: toCents(row.maximum_cents),
+    smallCents: toCents(row.small_cents),
   }))
 }

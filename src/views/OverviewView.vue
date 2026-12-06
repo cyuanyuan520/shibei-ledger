@@ -193,7 +193,7 @@ onMounted(() => {
           </button>
         </div>
 
-        <BudgetReceipt :month="month" :code="receiptCode(month)" />
+        <BudgetReceipt :month="month" />
 
         <div
           v-if="ledger.netWorthCents !== 0"

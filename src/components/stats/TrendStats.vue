@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { StatsResponse } from '@shared/contracts'
 import { formatSignedYuan, formatYuan, formatYuanWithSymbol } from '@/lib/money'
-import { monthPeriodLabel, monthShortName, receiptCode } from '@/lib/date'
+import { monthPeriodLabel, monthShortName } from '@/lib/date'
 import { sideAmount, type StatsSide } from '@/lib/statistics'
 import InkBar from '@/components/receipt/InkBar.vue'
 import ReceiptHead from '@/components/receipt/ReceiptHead.vue'
@@ -13,12 +13,23 @@ const props = defineProps<{ stats: StatsResponse; side: StatsSide; ready: boolea
 const months = defineModel<number>('months', { required: true })
 
 const name = computed(() => props.side === 'expense' ? '支出' : '收入')
-const isCurrentMonth = computed(() => props.stats.month === props.stats.today.slice(0, 7))
-const peak = computed(() => Math.max(0, ...props.stats.monthlyTrend.map((point) => sideAmount(point, props.side))))
-const completed = computed(() =>
-  props.stats.monthlyTrend.filter((point) => point.month < props.stats.today.slice(0, 7)))
-const completedAverage = computed(() => completed.value.length === 0 ? null
-  : Math.round(completed.value.reduce((sum, point) => sum + sideAmount(point, props.side), 0) / completed.value.length))
+const currentMonth = computed(() => props.stats.today.slice(0, 7))
+const isCurrentMonth = computed(() => props.stats.month === currentMonth.value)
+
+/** 开头的空月份不占位置；整段都没账目时一行也不列。 */
+const points = computed(() => {
+  const trend = props.stats.monthlyTrend
+  const first = trend.findIndex((point) => point.expenseCents > 0 || point.incomeCents > 0)
+  return first < 0 ? [] : trend.slice(first)
+})
+const peak = computed(() => Math.max(0, ...points.value.map((point) => sideAmount(point, props.side))))
+/** 月均只用有账目的已结束月份，空月份不拉低平均值。 */
+const completedAverage = computed(() => {
+  const done = points.value.filter((point) => point.month < currentMonth.value
+    && (point.expenseCents > 0 || point.incomeCents > 0))
+  return done.length === 0 ? null
+    : Math.round(done.reduce((sum, point) => sum + sideAmount(point, props.side), 0) / done.length)
+})
 </script>
 
 <template>
@@ -27,12 +38,11 @@ const completedAverage = computed(() => completed.value.length === 0 ? null
       :title="`月度${name}趋势`"
       :subtitle="`截至 ${monthPeriodLabel(stats.month)}`"
       align="between"
-      :code="`${receiptCode(stats.month)}-T`"
     />
     <ReceiptRule class="mt-4" variant="perf" />
 
     <div class="flex min-h-9 items-center justify-between gap-3 pt-3">
-      <p class="machine">含所选月份</p>
+      <p class="machine">趋势范围</p>
       <select
         v-model.number="months"
         aria-label="趋势范围"
@@ -44,8 +54,8 @@ const completedAverage = computed(() => completed.value.length === 0 ? null
     </div>
 
     <template v-if="ready">
-      <ul class="space-y-3 pt-3">
-        <li v-for="point in stats.monthlyTrend" :key="point.month">
+      <ul v-if="points.length > 0" class="space-y-3 pt-3">
+        <li v-for="point in points" :key="point.month">
           <div
             class="flex items-baseline justify-between gap-3 text-[0.8125rem]"
             :class="point.month === stats.month ? 'text-ink' : 'text-ink-soft'"
@@ -64,6 +74,7 @@ const completedAverage = computed(() => completed.value.length === 0 ? null
           />
         </li>
       </ul>
+      <p v-else class="machine pt-3">所选范围内没有账目</p>
 
       <p class="machine mt-3">
         最高月金额 {{ formatYuanWithSymbol(peak) }}
@@ -77,7 +88,7 @@ const completedAverage = computed(() => completed.value.length === 0 ? null
 
       <details class="mt-4 text-[0.75rem] text-ink-soft">
         <summary class="min-h-8 cursor-pointer">查看月度明细</summary>
-        <p v-if="completedAverage !== null" class="machine pb-2">月均仅算已结束月份，含无账目月份。</p>
+        <p v-if="completedAverage !== null" class="machine pb-2">月均只算有账目的已结束月份；没有账目的开头月份不列出。</p>
         <div class="overflow-x-auto pt-2">
           <table class="w-full whitespace-nowrap text-right">
             <thead class="machine">
@@ -89,7 +100,7 @@ const completedAverage = computed(() => completed.value.length === 0 ? null
               </tr>
             </thead>
             <tbody>
-              <tr v-for="point in stats.monthlyTrend" :key="point.month">
+              <tr v-for="point in points" :key="point.month">
                 <th class="py-1 text-left font-normal">{{ point.month }}</th>
                 <td class="num px-2">{{ formatYuan(point.expenseCents) }}</td>
                 <td class="num px-2">{{ formatYuan(point.incomeCents) }}</td>

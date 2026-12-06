@@ -95,6 +95,7 @@ export const localQueries = {
       categoryId: row.parentCategoryId ?? row.categoryId,
       categoryName: row.parentCategoryName ?? row.categoryName, categoryIcon: row.categoryIcon,
       amountCents: row.amountCents, count: 1, maximumCents: row.amountCents,
+      smallCents: row.kind === 'expense' && row.amountCents <= 2000 ? row.amountCents : 0,
     })), month, months, data.today)
   },
   async summary(month: string, recent: number): Promise<SummaryResponse | null> {

@@ -183,6 +183,8 @@ export interface StatsResponse {
   counts: { expense: number; income: number; transfer: number }
   largestExpenseCents: number
   largestIncomeCents: number
+  /** 单笔不超过 20 元（2000 分）的支出合计，用于「拿铁因子」。 */
+  smallExpenseCents: number
   futureRecordCount: number
   /** 当前月按相同天数比较，历史月份按整月比较。 */
   comparison: StatsComparisonDto | null

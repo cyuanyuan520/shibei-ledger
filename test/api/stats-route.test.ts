@@ -41,7 +41,7 @@ describe('统计接口', () => {
     sqlTag.mockResolvedValue([{
       month: '2026-03', date: '2026-03-01', kind: 'expense',
       category_id: 'food', category_name: '餐饮', category_icon: null,
-      amount_cents: '2100', txn_count: '3', maximum_cents: '1000',
+      amount_cents: '2100', txn_count: '3', maximum_cents: '1000', small_cents: '1200',
     }])
     const result = await request({})
     expect(result.status).toBe(200)
@@ -49,10 +49,12 @@ describe('统计接口', () => {
     expect(result.body.month).toBe('2026-03')
     expect(result.body.counts.expense).toBe(3)
     expect(result.body.largestExpenseCents).toBe(1000)
+    expect(result.body.smallExpenseCents).toBe(1200)
     expect(sqlTag).toHaveBeenCalledTimes(1)
     expect(session).toHaveBeenCalledTimes(1)
     const [strings, from, to] = sqlTag.mock.calls[0]!
     expect(strings.join('')).toContain('max(t.amount_cents) as maximum_cents')
+    expect(strings.join('')).toContain('as small_cents')
     expect(strings.join('')).toContain('coalesce(c.parent_id, c.id) as category_id')
     expect(from).toBe('2025-10-01')
     expect(to).toBe('2026-03-31')

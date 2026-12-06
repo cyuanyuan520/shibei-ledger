@@ -24,6 +24,7 @@ function statistics(month: string): StatsResponse {
     counts: { expense: 2, income: 1, transfer: 0 },
     largestExpenseCents: 2000,
     largestIncomeCents: 5000,
+    smallExpenseCents: 3000,
     futureRecordCount: 0,
     comparison: null,
     averageDailyExpenseCents: 200,
@@ -81,16 +82,16 @@ describe('统计与导出文案', () => {
     expect(wrapper.text()).toContain('支出分类占比')
     expect(wrapper.text()).toContain('月度支出趋势')
     expect(wrapper.text()).toContain('每日支出')
-    expect(wrapper.text()).toContain('按星期统计支出')
+    expect(wrapper.text()).toContain('消费指数')
+    expect(wrapper.text()).toContain('恩格尔系数')
     expect(wrapper.text()).toContain('平均每笔支出')
-    expect(wrapper.text()).toContain('最低消费日')
     expect(wrapper.text()).toContain('占比')
 
     await wrapper.findAll('[role="tab"]')[1]!.trigger('click')
     expect(wrapper.text()).toContain('收入分类占比')
     expect(wrapper.text()).toContain('月度收入趋势')
     expect(wrapper.text()).toContain('每日收入')
-    expect(wrapper.text()).toContain('按星期统计收入')
+    expect(wrapper.text()).not.toContain('消费指数')
     expect(wrapper.text()).toContain('平均每笔收入')
     expect(wrapper.text()).not.toContain('最低消费日')
     expect(wrapper.find('[role="group"][aria-label*="每日收入"]').attributes('aria-label')).toContain('1 天有收入')
@@ -101,7 +102,14 @@ describe('统计与导出文案', () => {
     expect(wrapper.text()).toContain('2025 年 十二月')
     expect(wrapper.text()).toContain('截至 2026 年 三月')
     expect(wrapper.text()).toContain('最高月金额 ¥30.00')
-    expect(wrapper.text()).toContain('柱高为各星期的日均金额')
+    expect(wrapper.text()).toContain('趋势范围')
+  })
+
+  test('统计说明只解释还在展示的指标', async () => {
+    const wrapper = await showStats()
+    expect(wrapper.text()).toContain('月均只算有账目的已结束月份')
+    expect(wrapper.text()).not.toContain('最低消费日')
+    expect(wrapper.text()).not.toContain('当前月按相同天数比较')
   })
 
   test('无账目时最高月金额为零，不显示用于缩放的最小值', async () => {

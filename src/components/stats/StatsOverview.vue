@@ -4,7 +4,7 @@ import type { StatsResponse } from '@shared/contracts'
 import { formatYuan } from '@/lib/money'
 import { vAmountChange } from '@/lib/motion'
 import { analyzeDays, formatPercent, type StatsSide } from '@/lib/statistics'
-import { monthPeriodLabel, receiptCode } from '@/lib/date'
+import { monthPeriodLabel } from '@/lib/date'
 import ReceiptHead from '@/components/receipt/ReceiptHead.vue'
 import ReceiptPaper from '@/components/receipt/ReceiptPaper.vue'
 import ReceiptRule from '@/components/receipt/ReceiptRule.vue'
@@ -25,7 +25,7 @@ function emphasis(active: boolean): string {
 
 <template>
   <ReceiptPaper>
-    <ReceiptHead :title="monthPeriodLabel(stats.month)" align="between" :code="receiptCode(stats.month)" />
+    <ReceiptHead :title="monthPeriodLabel(stats.month)" align="between" />
     <ReceiptRule class="mt-3" variant="perf" />
 
     <dl class="grid grid-cols-3 gap-2 pt-3">

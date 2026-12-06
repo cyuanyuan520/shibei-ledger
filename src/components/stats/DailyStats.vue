@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import type { StatsResponse } from '@shared/contracts'
 import { analyzeDays, sideAmount, type StatsSide } from '@/lib/statistics'
 import { formatSignedYuan, formatYuan, formatYuanWithSymbol } from '@/lib/money'
-import { monthPeriodLabel, receiptCode, shortDateKey } from '@/lib/date'
+import { monthPeriodLabel } from '@/lib/date'
 import ReceiptHead from '@/components/receipt/ReceiptHead.vue'
 import ReceiptPaper from '@/components/receipt/ReceiptPaper.vue'
 import ReceiptRule from '@/components/receipt/ReceiptRule.vue'
@@ -12,7 +12,6 @@ const props = defineProps<{ stats: StatsResponse; side: StatsSide }>()
 
 const selectedDate = ref<string | null>(null)
 const name = computed(() => props.side === 'expense' ? '支出' : '收入')
-const isCurrentMonth = computed(() => props.stats.month === props.stats.today.slice(0, 7))
 const activity = computed(() => analyzeDays(props.stats.daily, props.side, props.stats.today))
 const dailyPeak = computed(() => Math.max(1, ...props.stats.daily.map((day) => sideAmount(day, props.side))))
 const selectedDay = computed(() => {
@@ -37,7 +36,7 @@ function onDayKeydown(event: KeyboardEvent, index: number): void {
 
 <template>
   <ReceiptPaper>
-    <ReceiptHead :title="`每日${name}`" :subtitle="monthPeriodLabel(stats.month)" align="between" :code="`${receiptCode(stats.month)}-D`" />
+    <ReceiptHead :title="`每日${name}`" :subtitle="monthPeriodLabel(stats.month)" align="between" />
     <ReceiptRule class="mt-4" variant="perf" />
 
     <div
@@ -106,16 +105,8 @@ function onDayKeydown(event: KeyboardEvent, index: number): void {
     <ReceiptRule class="mt-4" variant="solid" />
     <dl v-if="activity.observedDays > 0" class="space-y-2 pt-3 text-[0.8125rem]">
       <div class="flex justify-between gap-3">
-        <dt class="text-ink-soft">{{ isCurrentMonth ? '本月' : '' }}{{ name }}天数</dt>
-        <dd class="num text-ink">{{ activity.activeDays }} / {{ activity.observedDays }} 天</dd>
-      </div>
-      <div class="flex justify-between gap-3">
         <dt class="text-ink-soft">日均{{ name }}</dt>
         <dd class="num text-ink">{{ activity.averageDailyCents === null ? '—' : formatYuan(activity.averageDailyCents) }}</dd>
-      </div>
-      <div v-if="activity.averageActiveDayCents !== null" class="flex justify-between gap-3">
-        <dt class="text-ink-soft">有{{ name }}时的日均</dt>
-        <dd class="num text-ink">{{ formatYuan(activity.averageActiveDayCents) }}</dd>
       </div>
       <div class="flex justify-between gap-3">
         <dt class="text-ink-soft">最高日{{ name }}</dt>
@@ -123,22 +114,7 @@ function onDayKeydown(event: KeyboardEvent, index: number): void {
           {{ activity.peakDay ? `${Number(activity.peakDay.date.slice(8, 10))} 日 · ${formatYuan(activity.peakDay.value)}` : '—' }}
         </dd>
       </div>
-      <div v-if="side === 'expense' && activity.activeDays >= 2 && activity.leastDay" class="flex justify-between gap-3">
-        <dt class="text-ink-soft">最低消费日</dt>
-        <dd class="num text-ink">{{ Number(activity.leastDay.date.slice(8, 10)) }} 日 · {{ formatYuan(activity.leastDay.value) }}</dd>
-      </div>
-      <template v-if="side === 'expense'">
-        <div class="flex justify-between gap-3">
-          <dt class="text-ink-soft">无支出天数</dt>
-          <dd class="num text-ink">{{ activity.noActivityDays }} 天</dd>
-        </div>
-        <div class="flex justify-between gap-3">
-          <dt class="text-ink-soft">最长连续无支出</dt>
-          <dd class="num text-ink">{{ activity.longestNoActivityStreak }} 天</dd>
-        </div>
-      </template>
     </dl>
     <p v-else class="machine pt-3">月份未开始，暂无天数统计</p>
-    <p v-if="isCurrentMonth" class="machine mt-3">天数统计截至 {{ shortDateKey(stats.today) }}</p>
   </ReceiptPaper>
 </template>

@@ -9,7 +9,9 @@ export function statsGroup(
     month: date.slice(0, 7), date, kind, amountCents, count: 1, maximumCents: amountCents,
     categoryId: kind === 'expense' ? 'food' : kind === 'income' ? 'salary' : null,
     categoryName: kind === 'expense' ? '餐饮' : kind === 'income' ? '工资' : null,
-    categoryIcon: null, ...overrides,
+    categoryIcon: null,
+    smallCents: kind === 'expense' && amountCents <= 2000 ? amountCents : 0,
+    ...overrides,
   }
 }
 
