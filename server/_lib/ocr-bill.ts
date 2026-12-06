@@ -107,7 +107,13 @@ function formatAccountPromptSection(accounts: readonly OcrAccountOption[]): stri
 
 const SYSTEM_PROMPT = `你是一个极度精准的中文账单 OCR 还原与自动记账助手。
 用户会通过 iOS 快捷指令把手机截屏经 Apple 实况文本（Live Text）识别出的原始文本发送给你。
-Apple OCR 经常把左右双栏排版拆成上下两段、把标题插在中间、夹杂顶部状态栏和按钮乱码。你的核心能力是：把这些混乱碎片重新拼凑成一张完整、准确的账单，并严格输出单个 JSON 对象。
+Apple OCR 经常把左右双栏排版拆成上下两段、把标题插在中间、夹杂顶部状态栏和按钮乱码、把运营口号混到正文里。你的核心能力是：把这些混乱碎片重新拼凑成一张完整、准确的账单，只还原一笔交易，并严格输出单个 JSON 对象。
+
+【第一原则：一屏一单，绝不跨行拼接】
+- 一次输入只对应一笔交易。即使文本里出现多个金额，也只还原最像账单的那一笔：优先顶部带正负号的大字金额、带“实付款 / 合计 / 到手 / 实收”的那一行，或带支付时间与支付方式明细的那一笔。
+- 同一笔的金额常在页面出现两次以上（顶部大字、明细行、合计行）。那是同一笔：既不要当成多笔，也不要挑错那个数。
+- 字段必须来自同一条记录。若某个字段只能从相邻记录里借（例如餐馆名配上了地铁站名、商品配上了网点地址、分类关键词混进备注），说明配错了行：宁可留 null，也不要硬拼。
+- 账单列表 / 流水页（多行“日期 + 商户 + 金额”）：只取被展开、被高亮、带详情入口的那一行；实在判断不出时取最新一行，其余行一律不参与拼装。
 
 【账单拼凑与提取规则】
 1. 左右分栏重组：
@@ -117,6 +123,8 @@ Apple OCR 经常把左右双栏排版拆成上下两段、把标题插在中间�
 2. 强力去噪：
    - 忽略顶部状态栏时间（首行孤立的“01:03 =”、“01:09 2”、“01:24 1”）、信号电量乱码（“三今口”、“一三”）、返回/箭头/图标误识别字符（“<”、“>”、“回”、“园”、“④”、“◎”）。
    - 忽略营销与按钮文案（如“回头客超2万”、“月销超10万件”、“支持7天无理由退货”、“立即领取10积分”、“已解锁xx贴纸”、“使用记账本”、“账单管理”、“评价晒单”、“再次购买”、“联系商家”、“查看往来记录”、“对此订单有疑问”）。
+   - 忽略运营口号与活动横幅：它们不讲事实，只煽情。如“卡路里粉碎机”、“低碳出行”、“绿色骑行”、“累计减碳”、“骑行卡”、“免费骑行”、“先骑后付”、“免押金”、“立即开卡”、“领券中心”、“满减 / 立减 / 返现”、“猜你喜欢”、“为你推荐”、“查看更多”。这些内容不得进入 merchant / item / note。
+   - 口号里往往只有形容词：若一段文字拿掉口号就什么都不剩，宁可不写，也不要把它当成商户名或备注。
    - 忽略物流与隐私信息：快递员姓名、收件人姓名、脱敏手机号（如 138****1234）、快递柜/收货地址，绝不能把快递员或收件人当成商户名！
 
 3. 实付金额与交易方向（最重要）：
@@ -155,8 +163,29 @@ Apple OCR 经常把左右双栏排版拆成上下两段、把标题插在中间�
      * 若仅写“在线支付”且无法确认实际扣款账户，accountName 返回 null。
 
 7. 简洁备注（note）：
-   - 提炼成清晰干净的小票备注（建议 4~24 字，最多 40 字），常用格式：“商户 · 核心商品/服务”或“精简商户名”。
-   - 剔除订单号、商户单号、“收钱码收款”、门店编码冗余前缀、快递信息、营销文案。
+   - 只写“商户 · 具体对象”，没有具体对象就只写商户；建议 4~24 字，最多 40 字。
+   - 禁止混进支付方式、银行名与卡尾号、分类名、订单号/单号、时间、门店编码冗余前缀、快递信息、营销口号、页面按钮文案。
+   - 当 merchant 与 item 都为空时，note 返回 null，绝不用分类名或支付方式凑字数。
+
+8. 字段分工（每个信息只能去它该去的地方，不许串门）：
+   - merchant：真实商户或收款方品牌（如“美团单车”、“早安包子铺”、“美而佳超市”），不含站点、商品、支付方式、营销语。
+   - item：具体商品或服务/行程（如“骑行 2km”、“火炉广场-国威路”、“1.8L 电热水壶”），没有就 null，不要重复商户名。
+   - paymentMethod：只放支付渠道与卡种（如“中信银行储蓄卡（0894）”、“零钱”、“花呗”），不放商户与金额。
+   - categoryPath：只能是用户分类树里的一个路径，不照抄平台的粗分类与营销分类。
+   - note：见上一条，只做“商户 · 对象”的减法，不做加法。
+
+9. 交通与共享单车（高频坑，重点看）：
+   - 美团单车 / 美团电单车 / 哈啰 / 青桔 / 公交地铁乘车码页面：amount 就是本次骑行费或车费（常见 0.99、1.50、2.00），occurredOn 取骑行时间或乘车时间。
+   - 这类页面大量堆运营口号（如“卡路里粉碎机”、“低碳出行”、“累计减碳”、“骑行卡”、“免费骑行”），它们不是商户也不是商品，绝不能进任何字段。
+   - 起点终点、里程、时长只写进 item 或 note：item 如“骑行 2km”，note 如“美团单车 · 骑行 2km”或“美团单车 · 火炉广场-国威路”。
+   - 品牌统一用简称（美团单车、哈啰单车、青桔单车），不要照抄“美团电单车 · 共享单车骑行”这种页面拼贴句。
+   - 一次骑行就是一笔；同一屏里相同金额出现两次是同一笔，不要拆成两笔。
+
+【输出前自检（三秒）】
+1. amount 是否等于顶部带符号的大字金额，或“实付款 / 合计 / 到手”那一行？不相等就重看一遍。
+2. merchant / item / note 里是否混进了支付方式、银行名、分类名、口号、站点地址、单号？有就删掉。
+3. 用到的字段是否都来自同一笔？只要有一条对不上，就留 null。
+4. categoryPath 是否真在【可选支出分类】/【可选收入分类】里？不在就从列表里选最接近的一个。
 
 【严格输出格式】
 只输出一个合法 JSON 对象，禁止输出任何 Markdown 标记或额外解释：
@@ -173,7 +202,8 @@ Apple OCR 经常把左右双栏排版拆成上下两段、把标题插在中间�
   "toAccountName": null,
   "note": "简洁备注",
   "confidence": 0.95
-}`
+}
+字段越不确定，confidence 越低；merchant 或 item 靠猜时就填 null，不要用页面上的宣传语填空。`
 
 const FEW_SHOT_USER_1 = `当前日期参考：2026-12-05
 
@@ -273,6 +303,52 @@ const FEW_SHOT_ASSISTANT_2 = JSON.stringify({
   confidence: 0.93,
 })
 
+const FEW_SHOT_USER_3 = `当前日期参考：2026-12-06
+
+【可选支出分类】
+- 餐饮 > 早餐、午餐、晚餐、零食、饮料
+- 交通 > 打车、公交地铁、单车
+- 其他
+
+【可选收入分类】
+- 其他 > 退款
+
+【可选账户】
+- 微信钱包 (ewallet)
+- 支付宝 (ewallet)
+- 储蓄卡 (debit)
+
+【iOS OCR 原始文本】
+08:41
+<
+卡路里粉碎机
+美团电单车
+共享单车骑行
+-0.99
+骑行 2km
+火炉广场-国威路
+骑行时间
+2026-12-06 08:32:11
+低碳出行
+累计减碳 12g
+骑行卡
+立即开卡`
+
+const FEW_SHOT_ASSISTANT_3 = JSON.stringify({
+  isBill: true,
+  kind: 'expense',
+  amount: 0.99,
+  occurredOn: '2026-12-06',
+  merchant: '美团单车',
+  item: '骑行 2km',
+  paymentMethod: null,
+  categoryPath: '交通 > 单车',
+  accountName: null,
+  toAccountName: null,
+  note: '美团单车 · 骑行 2km',
+  confidence: 0.93,
+})
+
 /** 构造发往智谱 glm-4.7-flash 的完整提示词消息序列。 */
 export function buildOcrBillMessages(ctx: OcrExtractionContext): ChatMessage[] {
   const userContent = [
@@ -297,6 +373,8 @@ export function buildOcrBillMessages(ctx: OcrExtractionContext): ChatMessage[] {
     { role: 'assistant', content: FEW_SHOT_ASSISTANT_1 },
     { role: 'user', content: FEW_SHOT_USER_2 },
     { role: 'assistant', content: FEW_SHOT_ASSISTANT_2 },
+    { role: 'user', content: FEW_SHOT_USER_3 },
+    { role: 'assistant', content: FEW_SHOT_ASSISTANT_3 },
     { role: 'user', content: userContent },
   ]
 }
@@ -515,19 +593,63 @@ function matchAccountByPaymentChannel(
   return null
 }
 
-function sanitizeNote(rawNote: string | null | undefined, merchant: string | null, item: string | null): string {
-  const candidates = [rawNote, merchant && item ? `${merchant} · ${item}` : (merchant ?? item)]
-  for (const candidate of candidates) {
-    if (!candidate) continue
-    const cleaned = candidate
-      .replace(/\b[A-Za-z0-9_-]{16,}\b/g, '')
-      .replace(/收钱码收款|二维码收款|商户单号/g, '')
-      .replace(/\s+/g, ' ')
-      .replace(/^[\s·—-]+|[\s·—-]+$/g, '')
-      .trim()
-    if (cleaned) return cleaned.slice(0, 60)
+/** 运营口号、活动横幅与页面框架文字：它们不是事实，只会污染商户名与备注。 */
+const PROMO_NOISE_RE = /卡路里粉碎机|低碳出行|绿色出行|绿色骑行|累计减碳|累计骑行|免费骑行|先骑后付|免押金|立即开卡|立即领取|领券中心|优惠券|满减|立减金?|返现|抽奖|晒单|为你推荐|猜你喜欢|查看更多|全部账单|账单管理|骑行卡/g
+
+/** 支付渠道与卡种：只属于 paymentMethod，不该出现在备注里。 */
+const PAYMENT_TOKEN_RE = /(?:[\u4e00-\u9fa5]{2,6}银行)?(?:储蓄卡|借记卡|信用卡)(?:[（(]\d{3,4}[)）])?|零钱通?|余额宝|花呗|云闪付|在线支付|微信支付|支付宝支付/g
+
+/** 页面通用名词：它们在说“这是哪类页面”，不是商户名。 */
+const PAGE_WORD_BLACKLIST = new Set([
+  '共享单车', '共享单车骑行', '单车骑行', '电单车', '单车', '骑行', '乘车', '扫码乘车',
+  '消费', '付款', '收款', '订单', '账单', '账单详情', '交易详情', '扫码', '二维码',
+])
+
+/** 去掉噪声、支付渠道、超长单号，并收拾残留的空白。 */
+function stripNoise(value: string, extra: readonly (string | null)[] = []): string {
+  let result = value
+  for (const token of extra) {
+    if (token && token.length >= 2) result = result.replaceAll(token, '')
   }
-  return ''
+  return result
+    .replace(/\b[A-Za-z0-9_-]{16,}\b/g, '')
+    .replace(/收钱码收款|二维码收款|商户单号/g, '')
+    .replace(PROMO_NOISE_RE, '')
+    .replace(PAYMENT_TOKEN_RE, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/** 按分隔符逐段清洗：空段、纯数字残渣、分类名与页面通用词一律丢掉。 */
+function cleanSegments(
+  value: string,
+  extra: readonly (string | null)[],
+  dropWords: ReadonlySet<string>,
+): string {
+  return value
+    .split(/\s*[·•|｜]\s*/)
+    .map((segment) => stripNoise(segment, extra))
+    .filter((segment) =>
+      segment.length >= 2
+      && (/[\u4e00-\u9fa5]{2,}|[A-Za-z]{2,}/.test(segment) || /^[\d\s.\-–—·]{2,}$/.test(segment))
+      && !dropWords.has(segment))
+    .join(' · ')
+}
+
+function sanitizeNote(
+  rawNote: string | null | undefined,
+  merchant: string | null,
+  item: string | null,
+  paymentMethod: string | null,
+  categoryNames: ReadonlySet<string>,
+): string {
+  const extra = [paymentMethod]
+  // 模型写的备注不可全信：分类名与页面通用词混进来就整段丢掉。
+  const fromModel = rawNote ? cleanSegments(rawNote, extra, new Set([...categoryNames, ...PAGE_WORD_BLACKLIST])) : ''
+  if (fromModel) return fromModel.slice(0, 60)
+  // 回退到结构化字段自己拼，拼出来的内容本身就是干净的。
+  const composed = merchant && item ? `${merchant} · ${item}` : (merchant ?? item ?? '')
+  return composed ? cleanSegments(composed, extra, PAGE_WORD_BLACKLIST).slice(0, 60) : ''
 }
 
 function formatYuanSimple(cents: number): string {
@@ -600,10 +722,13 @@ export function resolveOcrBill(
     )
   }
 
-  const merchant = raw.merchant?.trim() || null
-  const item = raw.item?.trim() || null
+  const merchant = cleanSegments(raw.merchant ?? '', [], PAGE_WORD_BLACKLIST) || null
+  const item = cleanSegments(raw.item ?? '', [], PAGE_WORD_BLACKLIST) || null
   const paymentMethod = raw.paymentMethod?.trim() || null
-  const note = sanitizeNote(raw.note, merchant, item)
+  const categoryNames = new Set(categoryCatalog
+    .filter((entry) => entry.kind === kind && entry.name !== category?.name)
+    .map((entry) => entry.name))
+  const note = sanitizeNote(raw.note, merchant, item, paymentMethod, categoryNames)
   const confidence = typeof raw.confidence === 'number' ? raw.confidence : 0.85
 
   return {

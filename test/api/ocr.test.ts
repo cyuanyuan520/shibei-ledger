@@ -308,10 +308,144 @@ describe('OCR 账单提示词与结果映射引擎', () => {
     expect(messages[0]?.role).toBe('system')
     expect(messages[0]?.content).toContain('左右分栏重组')
     expect(messages[0]?.content).toContain('实付金额')
+    // 组合能力的关键约束：一屏一单、不跨行拼接、字段分工、单车页噪声。
+    expect(messages[0]?.content).toContain('一屏一单')
+    expect(messages[0]?.content).toContain('字段必须来自同一条记录')
+    expect(messages[0]?.content).toContain('字段分工')
+    expect(messages[0]?.content).toContain('卡路里粉碎机')
+    expect(messages[0]?.content).toContain('共享单车')
     expect(messages.at(-1)?.content).toContain('餐饮 > 早餐、零食、水果')
     expect(messages.at(-1)?.content).toContain('交通 > 打车')
     expect(messages.at(-1)?.content).toContain('- 微信钱包 (ewallet)')
     expect(messages.at(-1)?.content).toContain('拼多多\n-29.49\n零钱')
+  })
+
+  test('少样本覆盖包子铺、京单与共享单车三类页面，单车样板剔除口号', () => {
+    const messages = buildOcrBillMessages({
+      ocrText: '随便一段',
+      today: '2026-12-06',
+      categories: SAMPLE_CATEGORIES,
+      accounts: SAMPLE_ACCOUNTS,
+    })
+    // system + 三个示例（user/assistant 各三条）+ 本次用户文本。
+    expect(messages).toHaveLength(8)
+    expect(messages.filter((m) => m.role === 'user')).toHaveLength(4)
+
+    const bikeSample = messages.at(-3)?.content ?? ''
+    expect(bikeSample).toContain('卡路里粉碎机')
+    expect(bikeSample).toContain('低碳出行')
+    const bikeAnswer = messages.at(-2)?.content ?? ''
+    expect(bikeAnswer).toContain('"merchant":"美团单车"')
+    expect(bikeAnswer).toContain('"item":"骑行 2km"')
+    expect(bikeAnswer).toContain('"note":"美团单车 · 骑行 2km"')
+    expect(bikeAnswer).not.toContain('卡路里粉碎机')
+  })
+
+  test('口号只字不进商户与备注，备注回到「商户 · 对象」', () => {
+    const bike = resolveOcrBill(
+      parseOcrModelJson(JSON.stringify({
+        isBill: true,
+        kind: 'expense',
+        amount: 0.99,
+        occurredOn: '2026-12-06',
+        merchant: '卡路里粉碎机',
+        item: '骑行 2km',
+        paymentMethod: null,
+        categoryPath: '交通 > 打车',
+        note: '卡路里粉碎机 · 低碳出行 · 累计减碳',
+      })),
+      { ocrText: '', today: '2026-12-06', categories: SAMPLE_CATEGORIES, accounts: SAMPLE_ACCOUNTS },
+    )
+    expect(bike.merchant).toBeNull()
+    expect(bike.note).toBe('骑行 2km')
+
+    const branded = resolveOcrBill(
+      parseOcrModelJson(JSON.stringify({
+        isBill: true,
+        kind: 'expense',
+        amount: 1.5,
+        merchant: '美团单车',
+        item: '骑行 2km',
+        categoryPath: '交通 > 打车',
+        note: '美团单车 · 骑行 2km',
+      })),
+      { ocrText: '', today: '2026-12-06', categories: SAMPLE_CATEGORIES, accounts: SAMPLE_ACCOUNTS },
+    )
+    expect(branded.note).toBe('美团单车 · 骑行 2km')
+  })
+
+  test('备注里混进来的支付方式与分类名会被剔除', () => {
+    const bill = resolveOcrBill(
+      parseOcrModelJson(JSON.stringify({
+        isBill: true,
+        kind: 'expense',
+        amount: 13,
+        merchant: '华东交通大学食堂',
+        item: '晚餐',
+        paymentMethod: '中信银行储蓄卡（0894）',
+        categoryPath: '餐饮 > 早餐',
+        note: '中信银行储蓄卡（0894） · 华东交通大学食堂 · 零食',
+      })),
+      { ocrText: '', today: '2026-12-06', categories: SAMPLE_CATEGORIES, accounts: SAMPLE_ACCOUNTS },
+    )
+    expect(bill.paymentMethod).toBe('中信银行储蓄卡（0894）')
+    expect(bill.note).toBe('华东交通大学食堂')
+  })
+
+  test('商户与备注按段清洗：口号、支付方式、分类名、页面通用词都留不下来', () => {
+    const categories: OcrCategoryOption[] = [
+      ...SAMPLE_CATEGORIES,
+      { id: 'cat-transit', name: '公交地铁', kind: 'expense', parentId: 'cat-transport', seedKey: 'expense.transport.transit' },
+      { id: 'cat-dinner', name: '晚餐', kind: 'expense', parentId: 'cat-dining', seedKey: 'expense.dining.dinner' },
+    ]
+    const ctx = { ocrText: '', today: '2026-12-06', categories, accounts: SAMPLE_ACCOUNTS }
+
+    // 分类名（公交地铁）混进备注就整段丢掉，卡号也不算备注。
+    const dinner = resolveOcrBill(
+      parseOcrModelJson(JSON.stringify({
+        isBill: true, kind: 'expense', amount: 13,
+        merchant: '华东交通大学食堂', item: '晚餐',
+        paymentMethod: '中信银行储蓄卡（0894）',
+        categoryPath: '餐饮 > 晚餐',
+        note: '中信银行储蓄卡（0894） · 华东交通大学 · 公交地铁',
+      })),
+      ctx,
+    )
+    expect(dinner.note).toBe('华东交通大学')
+
+    // 全是口号时宁可空着，不硬凑商户、商品与备注。
+    const sloganOnly = resolveOcrBill(
+      parseOcrModelJson(JSON.stringify({
+        isBill: true, kind: 'expense', amount: 0.99,
+        merchant: '低碳出行', item: '共享单车骑行', note: '绿色骑行 · 累计减碳 12g',
+      })),
+      ctx,
+    )
+    expect(sloganOnly.merchant).toBeNull()
+    expect(sloganOnly.item).toBeNull()
+    expect(sloganOnly.note).toBe('')
+
+    // 行程信息保留，支付方式只待在 paymentMethod。
+    const station = resolveOcrBill(
+      parseOcrModelJson(JSON.stringify({
+        isBill: true, kind: 'expense', amount: 0.99,
+        merchant: '美团单车', paymentMethod: '微信支付',
+        note: '微信支付 · 火炉广场-国威路',
+      })),
+      ctx,
+    )
+    expect(station.note).toBe('火炉广场-国威路')
+
+    // 纯数字商户（如 7-11）不能被当成残渣删掉。
+    const store = resolveOcrBill(
+      parseOcrModelJson(JSON.stringify({
+        isBill: true, kind: 'expense', amount: 12.9,
+        merchant: '7-11', item: '零食', categoryPath: '餐饮 > 零食', note: '7-11 · 零食',
+      })),
+      ctx,
+    )
+    expect(store.merchant).toBe('7-11')
+    expect(store.note).toBe('7-11 · 零食')
   })
 
   test('日期与金额解析兼容中文日期、货币符号与边界检查', () => {
