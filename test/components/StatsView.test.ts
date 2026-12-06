@@ -151,6 +151,32 @@ describe('分类占比', () => {
     expect(expand.attributes('aria-expanded')).toBe('true')
   })
 
+  test('直接点圆环上的扇区也能切换高亮，再点一次还原', async () => {
+    vi.mocked(queries.stats).mockResolvedValue(makeStats('2026-03', 6,
+      Array.from({ length: 6 }, (_, index) => statsGroup('2026-03-01', 'expense', (index + 1) * 1000, {
+        categoryId: `category-${index}`,
+        categoryName: `分类${index + 1}`,
+        maximumCents: (index + 1) * 1000,
+      })),
+    ))
+    const wrapper = await page()
+    const category = wrapper.findComponent(CategoryStats)
+    const donut = wrapper.find('[data-stats-donut]')
+    const rows = category.findAll('li button')
+    // 圆环段与图例同序：第二段就是图例第二行。
+    const arc = wrapper.findAll('[data-stats-donut] circle[stroke-dasharray]')[1]!
+
+    await arc.trigger('click')
+    expect(rows[1]!.attributes('aria-pressed')).toBe('true')
+    expect(rows[0]!.attributes('aria-pressed')).toBe('false')
+    expect(donut.text()).toContain('分类5')
+    expect(donut.text()).toContain('23.8%')
+
+    await arc.trigger('click')
+    expect(rows[1]!.attributes('aria-pressed')).toBe('false')
+    expect(donut.text()).toContain('分类6')
+  })
+
   test('点选分类时圆心与高亮跟着走，再点一次还原', async () => {
     vi.mocked(queries.stats).mockResolvedValue(makeStats('2026-03', 6,
       Array.from({ length: 6 }, (_, index) => statsGroup('2026-03-01', 'expense', (index + 1) * 1000, {

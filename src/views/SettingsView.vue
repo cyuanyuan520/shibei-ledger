@@ -181,7 +181,7 @@ async function logout(): Promise<void> {
           正在加载账户…
         </p>
 
-        <div v-else class="px-5 py-1">
+        <div v-else class="px-5 py-1 pb-4">
           <button
             v-for="account in ledger.accounts"
             :key="account.id"
@@ -220,17 +220,6 @@ async function logout(): Promise<void> {
             </span>
           </button>
         </div>
-
-        <div class="px-5 pt-2 pb-4">
-          <p class="text-[0.75rem] leading-relaxed text-ink-faint">
-            余额随流水自动更新。
-            <template v-if="ledger.netWorthCents !== 0">
-              当前净资产
-              <span class="num text-ink-soft">{{ formatYuanWithSymbol(ledger.netWorthCents) }}</span
-              >。
-            </template>
-          </p>
-        </div>
       </ReceiptPaper>
 
       <!-- 分类 -->
@@ -249,7 +238,7 @@ async function logout(): Promise<void> {
           </div>
         </div>
 
-        <div class="px-5 pt-3">
+        <div class="px-5 pt-3 pb-4">
           <Tabs v-model="categoryKind">
             <TabsList>
               <TabsTrigger value="expense" class="text-[0.875rem]">支出</TabsTrigger>
@@ -328,12 +317,6 @@ async function logout(): Promise<void> {
               </ul>
             </TabsContent>
           </Tabs>
-        </div>
-
-        <div class="px-5 pt-3 pb-4">
-          <p class="text-[0.75rem] leading-relaxed text-ink-faint">
-            支持两级分类，图标由一级设置。内置分类可改名或归档，不可删除。
-          </p>
         </div>
       </ReceiptPaper>
 
@@ -464,10 +447,6 @@ async function logout(): Promise<void> {
         <div class="pt-3">
           <ReceiptRule variant="perf" />
         </div>
-
-        <p class="pt-3 text-center text-[0.75rem] leading-relaxed text-ink-faint">
-          账目保存在本机和你自己的数据库里
-        </p>
 
         <p v-if="runtimeOk" class="machine pt-3 text-center">谢谢惠顾</p>
       </ReceiptPaper>

@@ -105,7 +105,6 @@ function percentValue(budget: BudgetDto): string {
       <div class="pt-4">
         <ReceiptRule variant="perf" />
       </div>
-      <p class="machine pt-3 leading-relaxed">进度按预算额度计算，超支金额单独显示</p>
     </template>
   </section>
 </template>

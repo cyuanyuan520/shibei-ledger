@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { openTxnSheetForEdit } from '@/composables/useTxnSheet'
 import { useResource } from '@/composables/useResource'
-import { monthPeriodLabel, monthShortName, receiptCode, toDateKey, toMonthKey } from '@/lib/date'
+import { monthPeriodLabel, monthShortName, toDateKey, toMonthKey } from '@/lib/date'
 import { computeStreaks } from '@/lib/streak'
 import { queries } from '@/lib/queries'
 import { useLedgerStore } from '@/stores/ledger'
@@ -109,7 +109,6 @@ function scrollToDay(date: string): void {
   const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
   document.getElementById(`day-${date}`)?.scrollIntoView({ behavior, block: 'start' })
 }
-const code = computed(() => receiptCode(month.value))
 
 function reload(): void {
   void page.load()
@@ -340,9 +339,12 @@ function showMore(): void {
     </template>
 
     <!-- 卷尾：这一卷到这里的记号 -->
-    <div v-if="current && current.list.totalCount > 0" class="px-2 pt-6">
+    <div
+      v-if="current && current.list.totalCount > 0"
+      class="px-2 pt-6"
+      data-ledger-end
+    >
       <ReceiptRule variant="perf" />
-      <p class="machine pt-3 text-center">{{ code }} 本页结束</p>
     </div>
   </div>
 </template>

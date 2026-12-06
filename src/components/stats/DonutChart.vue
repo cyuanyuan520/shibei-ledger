@@ -17,6 +17,9 @@ const props = defineProps<{
   centerBottom: string
 }>()
 
+/** 直接点圆环上的某段，与点图例同等效果。 */
+const emit = defineEmits<{ select: [key: string] }>()
+
 const RADIUS = 36
 const STROKE = 16
 /** 段与段之间留一道纸色缝隙。 */
@@ -63,6 +66,9 @@ const arcs = computed(() => {
         :stroke-dasharray="arc.dash"
         :stroke-dashoffset="arc.offset"
         transform="rotate(-90 50 50)"
+        class="cursor-pointer"
+        :data-donut-key="arc.key"
+        @click="emit('select', arc.key)"
       />
     </svg>
 

@@ -72,9 +72,8 @@ function onDayKeydown(event: KeyboardEvent, index: number): void {
       <span>1 日</span>
       <span>{{ stats.daily.length }} 日</span>
     </div>
-    <p class="machine mt-2">点柱形查看当天收支</p>
 
-    <div v-if="selectedDay" id="stats-day-detail" class="mt-3 bg-paper-sunk px-3 py-3" aria-live="polite" aria-atomic="true">
+    <div v-if="selectedDay" id="stats-day-detail" class="mt-4 bg-paper-sunk px-3 py-3" aria-live="polite" aria-atomic="true">
       <div class="flex items-center justify-between gap-3">
         <label for="stats-day-select" class="text-[0.75rem] text-ink-soft">查看日期</label>
         <select

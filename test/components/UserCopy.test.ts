@@ -134,18 +134,14 @@ describe('统计与导出文案', () => {
     expect(wrapper.text()).not.toContain('本月笔数')
   })
 
-  test('导出说明保留格式、金额单位、全部历史与转账汇总限制', () => {
+  test('导出区只留两个下载入口，不堆说明文字', () => {
     const wrapper = mount(ExportSection)
     wrappers.push(wrapper)
     expect(wrapper.findAll('a').map((link) => link.attributes('href'))).toEqual([
       '/api/export?format=json', '/api/export?format=csv',
     ])
-    expect(wrapper.text()).toContain('金额单位为分')
-    expect(wrapper.text()).toContain('金额单位为元')
-    expect(wrapper.text()).toContain('包含分类和账户')
-    expect(wrapper.text()).toContain('汇总收支时请排除转账')
-    expect(wrapper.text()).toContain('导出全部历史记录，不限当前月')
-    expect(wrapper.text()).toContain('导出不会修改原数据')
-    expect(wrapper.text()).not.toMatch(/完整转储|没有分类归属/)
+    expect(wrapper.text()).toContain('导出全部数据（JSON）')
+    expect(wrapper.text()).toContain('导出流水表（CSV）')
+    expect(wrapper.text()).not.toMatch(/金额单位|包含账户|Excel|汇总收支|完整转储|没有分类归属/)
   })
 })

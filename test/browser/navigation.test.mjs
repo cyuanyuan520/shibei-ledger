@@ -42,7 +42,7 @@ test('底栏保持固定且不遮住卷尾，键盘可打开记账面板', { tim
     const ledger = nav.getByRole('link', { name: '流水' })
     await expect(ledger).toHaveAttribute('aria-current', 'page')
     await expect(nav).toHaveCSS('background-color', 'rgb(10, 10, 10)')
-    const footer = page.getByText('本页结束', { exact: false })
+    const footer = page.locator('[data-ledger-end]')
     await expect(footer).toBeAttached()
     await page.evaluate(() => document.fonts.ready)
 

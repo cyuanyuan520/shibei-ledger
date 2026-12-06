@@ -145,7 +145,7 @@ test('PWA 离线重开、记账、同步和动画无障碍', { timeout: 90000 },
       await page.setViewportSize({ width, height: 844 })
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
       const wrapped = await page.locator('p').evaluateAll((elements) => elements.filter((element) =>
-        ['点分类查看占比', '点柱形查看当天收支', '柱高为各星期的日均金额'].includes(element.textContent.trim())
+        ['柱高为各星期的日均金额'].includes(element.textContent.trim())
         && element.getBoundingClientRect().height > parseFloat(getComputedStyle(element).lineHeight) + 1).map((element) => element.textContent))
       assert.deepEqual(wrapped, [], `${width}px 提示保持一行`)
     }

@@ -86,6 +86,7 @@ watch(() => [props.side, props.stats.month], () => {
         :center-top="focused?.name ?? ''"
         :center-bottom="formatPercent(focused?.share ?? 0)"
         :label="`${monthPeriodLabel(stats.month)}${name}分类占比：${slices.map((slice) => `${slice.name} ${formatPercent(slice.share)}`).join('，')}`"
+        @select="toggle"
       />
 
       <ul class="mt-4 space-y-1.5">
@@ -119,13 +120,11 @@ watch(() => [props.side, props.stats.month], () => {
         </template>
       </ul>
 
-      <p class="machine mt-3">点分类查看占比</p>
-
       <Button
         v-if="members.length > 0"
         variant="outline"
         size="sm"
-        class="mt-3 w-full"
+        class="mt-5 w-full"
         :aria-expanded="expanded"
         @click="expanded = !expanded"
       >
