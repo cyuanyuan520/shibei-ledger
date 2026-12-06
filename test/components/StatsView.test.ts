@@ -273,10 +273,22 @@ describe('消费指数', () => {
     const card = wrapper.findComponent(ConsumerIndex)
     const rows = flat(card)
     expect(rows).toContain('01恩格尔系数60.0%贫困')
-    expect(rows).toContain('02享乐指数40.0%及时行乐')
-    expect(rows).toContain('03拿铁因子40.0%琐碎')
-    expect(rows).toContain('04生存月数3.0 个月安全')
+    expect(rows).toContain('02享乐指数40.0%放纵')
+    expect(rows).toContain('03拿铁因子40.0%细碎')
+    expect(rows).toContain('04生存月数3.0 个月稳妥')
     expect(card.findAll('[data-stats-indices] li')).toHaveLength(4)
+    // 刻度条每项 20 格。
+    expect(card.findAll('[data-stats-indices] li')[0]!.findAll('[role="img"] span')).toHaveLength(20)
+  })
+
+  test('盖消费人格印章，并给一句按月笔数轮换的点评', async () => {
+    const wrapper = await indexPage(60000)
+    const card = wrapper.findComponent(ConsumerIndex)
+    expect(card.find('[data-stats-persona]').text()).toBe('温饱边缘')
+    const comment = card.find('[data-stats-comment]').text()
+    // 当月 3 笔：前半句取饮食特征，后半句取稳健存款。
+    expect(comment).toContain('吃饭')
+    expect(comment).toContain('按目前节奏走问题不大')
   })
 
   test('收入页不显示消费指数', async () => {
@@ -294,6 +306,8 @@ describe('消费指数', () => {
     expect(card).toContain('恩格尔系数—')
     expect(card).toContain('享乐指数—')
     expect(card).toContain('拿铁因子—')
+    expect(wrapper.find('[data-stats-persona]').exists()).toBe(false)
+    expect(wrapper.find('[data-stats-comment]').exists()).toBe(false)
   })
 
   test('预算读取失败时生存月数按有账目月份的支出估算，并可重试', async () => {

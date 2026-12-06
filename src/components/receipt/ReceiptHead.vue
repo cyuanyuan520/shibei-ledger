@@ -30,6 +30,7 @@ withDefaults(
     <div class="flex items-baseline justify-between gap-3">
       <h2 class="num text-[0.9375rem] leading-none font-medium text-ink">{{ title }}</h2>
       <span v-if="code" class="machine leading-none">{{ code }}</span>
+      <slot name="aside" />
     </div>
     <p v-if="subtitle" class="num mt-2 text-[0.75rem] leading-none text-ink-soft">
       {{ subtitle }}
