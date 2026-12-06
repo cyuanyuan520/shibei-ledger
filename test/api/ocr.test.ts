@@ -66,6 +66,7 @@ const SAMPLE_CATEGORIES: OcrCategoryOption[] = [
   { id: 'cat-fruit', name: '水果', kind: 'expense', parentId: 'cat-dining', seedKey: 'expense.dining.fruit' },
   { id: 'cat-transport', name: '交通', kind: 'expense', parentId: null, seedKey: 'expense.transport' },
   { id: 'cat-taxi', name: '打车', kind: 'expense', parentId: 'cat-transport', seedKey: 'expense.transport.taxi' },
+  { id: 'cat-bike', name: '单车', kind: 'expense', parentId: 'cat-transport', seedKey: 'expense.transport.bike' },
   { id: 'cat-shopping', name: '购物', kind: 'expense', parentId: null, seedKey: 'expense.shopping' },
   { id: 'cat-daily', name: '日用品', kind: 'expense', parentId: 'cat-shopping', seedKey: 'expense.shopping.daily' },
   { id: 'cat-gadgets', name: '数码', kind: 'expense', parentId: 'cat-shopping', seedKey: 'expense.shopping.gadgets' },
@@ -311,16 +312,17 @@ describe('OCR 账单提示词与结果映射引擎', () => {
     // 组合能力的关键约束：一屏一单、不跨行拼接、字段分工、单车页噪声。
     expect(messages[0]?.content).toContain('一屏一单')
     expect(messages[0]?.content).toContain('字段必须来自同一条记录')
-    expect(messages[0]?.content).toContain('字段分工')
+    expect(messages[0]?.content).toContain('出现多笔且无法确定目标')
+    expect(messages[0]?.content).toContain('只有确认是餐饮后')
     expect(messages[0]?.content).toContain('卡路里粉碎机')
     expect(messages[0]?.content).toContain('共享单车')
     expect(messages.at(-1)?.content).toContain('餐饮 > 早餐、零食、水果')
-    expect(messages.at(-1)?.content).toContain('交通 > 打车')
+    expect(messages.at(-1)?.content).toContain('交通 > 打车、单车')
     expect(messages.at(-1)?.content).toContain('- 微信钱包 (ewallet)')
     expect(messages.at(-1)?.content).toContain('拼多多\n-29.49\n零钱')
   })
 
-  test('少样本覆盖包子铺、京单与共享单车三类页面，单车样板剔除口号', () => {
+  test('少样本覆盖分栏账单、电商多价格和带优惠与广告的单车订单', () => {
     const messages = buildOcrBillMessages({
       ocrText: '随便一段',
       today: '2026-12-06',
@@ -333,15 +335,21 @@ describe('OCR 账单提示词与结果映射引擎', () => {
 
     const bikeSample = messages.at(-3)?.content ?? ''
     expect(bikeSample).toContain('卡路里粉碎机')
-    expect(bikeSample).toContain('低碳出行')
-    const bikeAnswer = messages.at(-2)?.content ?? ''
-    expect(bikeAnswer).toContain('"merchant":"美团单车"')
-    expect(bikeAnswer).toContain('"item":"骑行 2km"')
-    expect(bikeAnswer).toContain('"note":"美团单车 · 骑行 2km"')
-    expect(bikeAnswer).not.toContain('卡路里粉碎机')
+    expect(bikeSample).toContain('已支付 0.99 元')
+    expect(bikeSample).toContain('已省 94.99 元，该卡截至本单共省 8.55 元')
+    const bikeAnswer = parseOcrModelJson(messages.at(-2)?.content ?? '')
+    expect(bikeAnswer).toMatchObject({
+      amount: 0.99,
+      merchant: '美团单车',
+      item: '骑行 2km',
+      paymentMethod: null,
+      accountName: null,
+      categoryPath: '交通 > 单车',
+    })
+    expect(messages.at(-2)?.content).not.toContain('"note"')
   })
 
-  test('口号只字不进商户与备注，备注回到「商户 · 对象」', () => {
+  test('备注由清洗后的商户和商品拼装，模型备注中的优惠或口号不参与', () => {
     const bike = resolveOcrBill(
       parseOcrModelJson(JSON.stringify({
         isBill: true,
@@ -367,7 +375,7 @@ describe('OCR 账单提示词与结果映射引擎', () => {
         merchant: '美团单车',
         item: '骑行 2km',
         categoryPath: '交通 > 打车',
-        note: '美团单车 · 骑行 2km',
+        note: '该卡截至本单共省 8.55 元',
       })),
       { ocrText: '', today: '2026-12-06', categories: SAMPLE_CATEGORIES, accounts: SAMPLE_ACCOUNTS },
     )
@@ -392,7 +400,7 @@ describe('OCR 账单提示词与结果映射引擎', () => {
     expect(bill.note).toBe('华东交通大学食堂')
   })
 
-  test('商户与备注按段清洗：口号、支付方式、分类名、页面通用词都留不下来', () => {
+  test('结构化字段按段清洗并保留具体商户与行程', () => {
     const categories: OcrCategoryOption[] = [
       ...SAMPLE_CATEGORIES,
       { id: 'cat-transit', name: '公交地铁', kind: 'expense', parentId: 'cat-transport', seedKey: 'expense.transport.transit' },
@@ -400,7 +408,7 @@ describe('OCR 账单提示词与结果映射引擎', () => {
     ]
     const ctx = { ocrText: '', today: '2026-12-06', categories, accounts: SAMPLE_ACCOUNTS }
 
-    // 分类名（公交地铁）混进备注就整段丢掉，卡号也不算备注。
+    // 通用用餐时段不会添到备注里，保留完整商户名。
     const dinner = resolveOcrBill(
       parseOcrModelJson(JSON.stringify({
         isBill: true, kind: 'expense', amount: 13,
@@ -411,7 +419,7 @@ describe('OCR 账单提示词与结果映射引擎', () => {
       })),
       ctx,
     )
-    expect(dinner.note).toBe('华东交通大学')
+    expect(dinner.note).toBe('华东交通大学食堂')
 
     // 全是口号时宁可空着，不硬凑商户、商品与备注。
     const sloganOnly = resolveOcrBill(
@@ -429,12 +437,12 @@ describe('OCR 账单提示词与结果映射引擎', () => {
     const station = resolveOcrBill(
       parseOcrModelJson(JSON.stringify({
         isBill: true, kind: 'expense', amount: 0.99,
-        merchant: '美团单车', paymentMethod: '微信支付',
+        merchant: '美团单车', item: '微信支付 · 火炉广场-国威路 · 106g 本次减碳', paymentMethod: '微信支付',
         note: '微信支付 · 火炉广场-国威路',
       })),
       ctx,
     )
-    expect(station.note).toBe('火炉广场-国威路')
+    expect(station.note).toBe('美团单车 · 火炉广场-国威路')
 
     // 纯数字商户（如 7-11）不能被当成残渣删掉。
     const store = resolveOcrBill(
@@ -450,6 +458,7 @@ describe('OCR 账单提示词与结果映射引擎', () => {
 
   test('日期与金额解析兼容中文日期、货币符号与边界检查', () => {
     expect(normalizeDateKey('2026年12月2日 22:55:41')).toBe('2026-12-02')
+    expect(normalizeDateKey('2026–12–06 18:20:19')).toBe('2026-12-06')
     expect(normalizeDateKey('2026/12/4')).toBe('2026-12-04')
     expect(normalizeDateKey('2026-02-30')).toBeNull()
     expect(normalizeDateKey('01:09')).toBeNull()
@@ -457,6 +466,35 @@ describe('OCR 账单提示词与结果映射引擎', () => {
     expect(parseAmountToCents(parseOcrModelJson('{"isBill":true,"amount":"-¥49.90"}'))).toBe(4990)
     expect(parseAmountToCents(parseOcrModelJson('{"isBill":true,"amount":36.63}'))).toBe(3663)
     expect(parseAmountToCents(parseOcrModelJson('{"isBill":true,"amount":0}'))).toBeNull()
+  })
+
+  test('美团订单核对实付金额，并拼装备注且保留未识别账户', () => {
+    const ctx = {
+      ocrText: '订单详情\n已支付 0.99 元 ⌄\n2026–12–06 18:20:19\n已省 94.99 元，该卡截至本单共省 8.55 元',
+      today: '2026-12-07', categories: SAMPLE_CATEGORIES, accounts: SAMPLE_ACCOUNTS,
+    }
+    const raw = {
+      isBill: true, kind: 'expense' as const, amount: 0.99, occurredOn: '2026–12–06',
+      categoryPath: '交通 > 单车', merchant: '美团单车', item: '骑行 2km', accountName: '微信钱包',
+    }
+    expect(resolveOcrBill(raw, ctx)).toMatchObject({
+      amountCents: 99, occurredOn: '2026-12-06', dateFallback: false, categoryId: 'cat-bike',
+      note: '美团单车 · 骑行 2km', accountId: null,
+    })
+    expect(resolveOcrBill(raw, { ...ctx, defaultAccountId: 'acc-debit' }).accountId).toBe('acc-debit')
+    expect(() => resolveOcrBill({ ...raw, amount: 94.99 }, ctx)).toThrow(/无法确认本笔实付金额/)
+  })
+
+  test.each([
+    ['实付金额：\r\n￥１，２３４．５０\r\n已支付 ¥1,234.50', 'expense', 1234.50],
+    ['已支付\n2026-12-06 18:20:19\n-0.99', 'expense', 0.99],
+    ['已支付\n200012345678\n-0.99', 'expense', 0.99],
+    ['已付款 0.99 元\n退款到账 0.50 元', 'income', 0.50],
+  ] as const)('正确处理多行实付标签、非金额相邻行和退款 %j', (ocrText, kind, amount) => {
+    const bill = resolveOcrBill({ isBill: true, kind, amount }, {
+      ocrText, today: '2026-12-06', categories: SAMPLE_CATEGORIES, accounts: SAMPLE_ACCOUNTS,
+    })
+    expect(bill.amountCents).toBe(Math.round(amount * 100))
   })
 
   test('覆盖京东无日期多价格、微信分栏零钱、支付宝储蓄卡与错别字纠偏等典型场景', () => {
@@ -483,6 +521,7 @@ describe('OCR 账单提示词与结果映射引擎', () => {
     expect(jd.categoryId).toBe('cat-home')
     expect(jd.categoryName).toBe('购物 › 家居家电')
     expect(jd.accountId).toBeNull()
+    expect(buildOcrSummary(jd, false)).toContain('日期按 2026-12-05')
 
     // 2. 微信账单：中文日期 + 零钱自动映射到微信钱包 + 过滤超长商户单号
     const wx = resolveOcrBill(
@@ -698,6 +737,28 @@ describe('POST /api/transactions/ocr 接口行为', () => {
     expect(mockExtractBill).toHaveBeenLastCalledWith(
       expect.objectContaining({ ocrText: '花小猪平台商户\n-15.19\n江南出行' }),
     )
+  })
+
+  test.each([
+    { ocrText: '订单详情\n已支付 0.99 元\n已省 94.99 元', model: { isBill: true, amount: 94.99 } },
+    { ocrText: '订单详情\n已付款 1.50 元\n实付 0.99 元', model: { isBill: true, amount: 1.50 } },
+    { ocrText: '实付 0 元\n已省 8.55 元', model: { isBill: true, amount: 8.55 } },
+    { ocrText: '账单\n超市 -13.00\n公交 -13.00', model: { isBill: false, reason: '有多笔账单，请打开单笔交易详情。' } },
+  ])('实付金额或目标交易无法确认时不写入账簿 %#', async ({ ocrText, model }) => {
+    const { extractBillFromOcr } = await vi.importActual<typeof import('../../server/_lib/ocr-bill.ts')>(
+      '../../server/_lib/ocr-bill.ts',
+    )
+    mockExtractBill.mockImplementationOnce((ctx) => extractBillFromOcr(ctx, {
+      fetchImpl: async () => Response.json({ choices: [{ message: { content: JSON.stringify(model) } }] }),
+    }))
+    const response = await callEndpoint({
+      headers: { authorization: `Bearer ${ACCESS_KEY}` },
+      body: { ocrText },
+    })
+
+    expect(response.status).toBe(422)
+    expect(response.body.code).toBe('ocr_parse_failed')
+    expect(mockInsert).not.toHaveBeenCalled()
   })
 
   test('客户端传入 UUID 幂等重试命中已有记录时返回 200', async () => {

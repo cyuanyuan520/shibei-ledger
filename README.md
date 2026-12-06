@@ -133,7 +133,7 @@ CRON_SECRET
 ```
 
 **iOS 快捷指令编排建议**（配合「轻点背面」或操作按钮一键记账）：
-1. **截屏**（Take Screenshot）
+1. **截屏**（Take Screenshot）。优先打开微信、支付宝等支付平台的单笔交易详情，保留实付金额、交易时间、商户和付款方式。美团等订单详情保留订单内容和已支付区域即可，广告和问卷可以裁掉。
 2. **从图像中提取文本**（Extract Text from Image）
 3. **获取 URL 内容**（Get Contents of URL）：
    - URL：`https://<你的域名>/api/transactions/ocr`
@@ -143,7 +143,7 @@ CRON_SECRET
 4. **获取词典值**（Get Dictionary Value）：取键 `summary`（失败时可取 `error`）
 5. **显示通知**（Show Notification）：显示该摘要
 
-调试时可在请求体里加 `"dryRun": true`，只返回解析结果和 `summary`，不写入数据库。
+在请求体里加 `"dryRun": true` 可在入账前核对解析结果和 `summary`。明确实付金额冲突时，接口会返回错误，请打开单笔支付详情重新截图。
 
 ## 开发与验证
 

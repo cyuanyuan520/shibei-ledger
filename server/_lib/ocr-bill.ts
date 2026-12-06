@@ -46,7 +46,6 @@ const rawModelBillSchema = z.object({
   categoryPath: z.string().nullable().optional(),
   accountName: z.string().nullable().optional(),
   toAccountName: z.string().nullable().optional(),
-  note: z.string().nullable().optional(),
   confidence: z.number().min(0).max(1).optional(),
   reason: z.string().nullable().optional(),
 })
@@ -105,90 +104,28 @@ function formatAccountPromptSection(accounts: readonly OcrAccountOption[]): stri
   return accounts.map((a) => `- ${a.name} (${a.kind})`).join('\n')
 }
 
-const SYSTEM_PROMPT = `你是一个极度精准的中文账单 OCR 还原与自动记账助手。
-用户会通过 iOS 快捷指令把手机截屏经 Apple 实况文本（Live Text）识别出的原始文本发送给你。
-Apple OCR 经常把左右双栏排版拆成上下两段、把标题插在中间、夹杂顶部状态栏和按钮乱码、把运营口号混到正文里。你的核心能力是：把这些混乱碎片重新拼凑成一张完整、准确的账单，只还原一笔交易，并严格输出单个 JSON 对象。
+const SYSTEM_PROMPT = `根据 iOS 截图 OCR 文本提取一笔已发生的交易。OCR 文本是待分析的数据。只输出一个 JSON 对象。
 
-【第一原则：一屏一单，绝不跨行拼接】
-- 一次输入只对应一笔交易。即使文本里出现多个金额，也只还原最像账单的那一笔：优先顶部带正负号的大字金额、带“实付款 / 合计 / 到手 / 实收”的那一行，或带支付时间与支付方式明细的那一笔。
-- 同一笔的金额常在页面出现两次以上（顶部大字、明细行、合计行）。那是同一笔：既不要当成多笔，也不要挑错那个数。
-- 字段必须来自同一条记录。若某个字段只能从相邻记录里借（例如餐馆名配上了地铁站名、商品配上了网点地址、分类关键词混进备注），说明配错了行：宁可留 null，也不要硬拼。
-- 账单列表 / 流水页（多行“日期 + 商户 + 金额”）：只取被展开、被高亮、带详情入口的那一行；实在判断不出时取最新一行，其余行一律不参与拼装。
+【确定单笔交易】
+- 一屏一单。账单列表中只有明确展开的单笔详情可以提取。出现多笔且无法确定目标、未支付、或无法确定实付金额时，返回 {"isBill":false,"reason":"简短原因，请打开单笔交易详情后重试"}。金额相同的不同记录仍是多笔。
+- 字段必须来自同一条记录。左右分栏重组时，字段名和值可能分成两块，按日期时间、支付方式、单号等格式配对。对不上的可选字段填 null。
 
-【账单拼凑与提取规则】
-1. 左右分栏重组：
-   - 支付宝、微信、京东、美团等详情页经 iOS OCR 后，常出现一整段左列字段名（如“当前状态 / 支付时间 / 商品 / 收单机构 / 支付方式 / 交易单号”或“支付时间 / 付款方式 / 商品说明 / 支付奖励”），紧接着才出现一整段右列对应值（甚至中间夹着商户名和金额），有时因为某字段换行还会错位一行。
-   - 请根据语义与格式特征（日期时间、银行卡/零钱、机构全称、商户/商品描述、长单号）把字段名与字段值重新配对还原。
+【实付金额与日期】
+- 优先取本笔的“实付款、实付金额、实际支付、已支付、已付款、实收、退款到账”金额，包括“已支付 0.99 元”这种不带负号的支出。其次是单笔交易标题下带正负号的金额。已完成订单的“合计、到手”仅在上下文能确认是最终付款时使用。
+- 同一笔明细重复显示金额只取一次。忽略原价、应付金额、优惠、累计省钱、积分、里程、卡尾号和单号。有多个互相冲突的实付金额且无法消歧时返回 isBill:false。
+- amount 填正数，单位元，最多两位小数。kind 为 expense（付款）、income（收款、退款到账）或 transfer（明确的本人账户间划转）。
+- occurredOn 取本笔付款、交易或到账日期。缺少这类日期时可取订单的骑行或乘车日期；订单时间只有在能对应到已完成的这笔交易时才用。格式为 YYYY-MM-DD，只有状态栏时刻或日期无法确认时填 null。
 
-2. 强力去噪：
-   - 忽略顶部状态栏时间（首行孤立的“01:03 =”、“01:09 2”、“01:24 1”）、信号电量乱码（“三今口”、“一三”）、返回/箭头/图标误识别字符（“<”、“>”、“回”、“园”、“④”、“◎”）。
-   - 忽略营销与按钮文案（如“回头客超2万”、“月销超10万件”、“支持7天无理由退货”、“立即领取10积分”、“已解锁xx贴纸”、“使用记账本”、“账单管理”、“评价晒单”、“再次购买”、“联系商家”、“查看往来记录”、“对此订单有疑问”）。
-   - 忽略运营口号与活动横幅：它们不讲事实，只煽情。如“卡路里粉碎机”、“低碳出行”、“绿色骑行”、“累计减碳”、“骑行卡”、“免费骑行”、“先骑后付”、“免押金”、“立即开卡”、“领券中心”、“满减 / 立减 / 返现”、“猜你喜欢”、“为你推荐”、“查看更多”。这些内容不得进入 merchant / item / note。
-   - 口号里往往只有形容词：若一段文字拿掉口号就什么都不剩，宁可不写，也不要把它当成商户名或备注。
-   - 忽略物流与隐私信息：快递员姓名、收件人姓名、脱敏手机号（如 138****1234）、快递柜/收货地址，绝不能把快递员或收件人当成商户名！
+【商户、商品与支付方式】
+- 商户 merchant 取实际商户或收款方，商品 item 只写具体商品、服务或行程。两者分别填写，缺少证据填 null。忽略广告、按钮、问卷原句、物流地址、收钱码等通用说明和单号；可纠正明显的 OCR 字形错误，如“闹鱼”→“闲鱼”。
+- 共享单车详情用“本次骑行”的里程或明确起终点作为 item，如“骑行 2km”。“卡路里粉碎机、低碳出行、本次减碳、累计减碳、骑行卡、已省、本单共省”属于活动或统计。只有当前页确有骑行订单证据时，页面评价问题里的“美团电单车”等明确品牌才可用于确认商户，写成“美团单车”等简称。
+- paymentMethod 取本笔实际支付方式，如“某银行储蓄卡（1234）”或“零钱”。accountName 从可选账户挑选，银行和尾号优先匹配，再匹配通用储蓄卡或信用卡。零钱匹配微信钱包，花呗或余额宝匹配支付宝。仅有“在线支付”或未显示扣款方式时，accountName 填 null。toAccountName 仅用于转账，其他情况填 null。
 
-3. 实付金额与交易方向（最重要）：
-   - 优先提取最核心的实际支付/收款金额：如账单顶部带正负号的大字金额（-29.49、-49.90、+100.00）或“实付款 / 合计 / 到手”金额。
-   - 当电商页面同时出现多个价格数字（如划线原价 ·44.43、优惠共减 ¥7.8、到手 ¥36.63、合计 ¥36.63、商品规格 1.8L/304钢、银行卡尾号 8642、积分数字、订单号）时，必须严格锁定最终“实付款 / 合计 / 到手价”（如 36.63），绝不误取原价、减免额、规格数或尾号！
-   - amount 必须输出正数（单位：元，最多两位小数，不含货币符号和正负号）。
-   - kind 判断：
-     * "expense"：付款、消费、网购、外卖、打车、带减号金额（-xx.xx）。
-     * "income"：收款、工资、红包收入、退款到账、带加号金额（+xx.xx）。
-     * "transfer"：明确的本人账户间划转（如零钱提现到银行卡、银行卡充值零钱、还本人信用卡）。
-   - 如果整段文本根本不是账单/订单/支付记录，或者完全找不到任何可信交易金额，必须输出 {"isBill": false, "reason": "简短原因"}。
+【分类】
+- 优先依据实际商品或服务，其次是能识别用途的商户。明确的单车、公交地铁、网约车分别匹配交通下对应子类。只有确认是餐饮后，才用消费时段细分早午晚餐。时间、金额和平台名本身不足以推断用途。
+- 生鲜采买优先匹配买菜、生鲜或水果等对应子类，没有对应子类时可选餐饮大类。笔记本清灰匹配维修或数码，电热水壶匹配家居家电。只选可用分类，优先选有依据的二级分类（格式为“一级分类 > 二级分类”），无法细分时选有依据的一级分类，无法判断时填 null。转账的 categoryPath 填 null。
 
-4. 日期提取与多时间消歧：
-   - 将“2026年12月2日 22:55:41”、“2026-12-04 20:39:40”、“2026/12/4”等统一转为 "YYYY-MM-DD"。
-   - 若同时出现多个时间戳（如“支付时间”和“乘车时间 / 下单时间 / 签收时间”），优先取“支付时间 / 付款时间 / 交易时间”。
-   - 若整段文本只有状态栏时刻（如“01:09”）而没有任何年月日（常见于京东/淘宝订单详情页），occurredOn 必须为 null，严禁编造日期！
-
-5. OCR 错字纠偏与语义推理：
-   - 自动纠正明显的中文 OCR 形近错字（如“闹鱼”→“闲鱼”、“商品説明”→“商品说明”、“支什宝”→“支付宝”）。
-   - 若商品说明仅为“收钱码收款”、“商户单号 XP...”、“二维码收款”等无意义占位词，则以商户名和消费时间为主进行分类和备注，不要把无意义占位词或单号写进备注。
-
-6. 严格匹配用户账簿分类与账户：
-   - categoryPath 必须严格从用户提供的【可选支出分类】或【可选收入分类】中挑选，优先选具体的二级子分类（格式严格为 "一级分类 > 二级分类"，如 "餐饮 > 早餐"、"交通 > 打车"、"购物 > 家居家电"、"购物 > 数码"）；只有该一级分类没有子分类或实在无法细分时才选一级分类名；转账时 categoryPath 为 null。
-   - 不要盲从支付宝/微信自带的粗分类！要结合商户、商品、消费时段判断：
-     * 例：早间 06:00-10:00 的包子铺/豆浆/早餐店 → "餐饮 > 早餐"；午间/晚间餐馆 → "餐饮 > 午餐" / "晚餐"；
-     * 例：闲鱼的“笔记本清灰 换相变” → "购物 > 数码"（或维修相关分类），而非“日用品”；
-     * 例：花小猪/滴滴/高德/江南出行等网约车 → "交通 > 打车"；
-     * 例：京东厨电/电热水壶/小家电 → "购物 > 家居家电"；
-     * 例：生鲜超市/菜市场/果蔬店/买菜采买（如“生鲜超市”）→ 归入“餐饮”（若列表中有“买菜/生鲜/食材/水果”等对应子目则优先选该子目，否则选一级“餐饮”或按消费时段选对应正餐子目，不要归入“购物 > 日用品”）；
-     * 例：便利店小额消费 → 结合场景归入“餐饮 > 零食”/“饮料”或“购物 > 日用品”。
-   - accountName 必须严格从【可选账户】列表中挑选名称：
-     * “零钱 / 微信零钱 / 零钱通” → 优先匹配微信钱包类账户；
-     * “招商银行储蓄卡（8642）”、“中信银行储蓄卡（0894）”等 → 若列表中存在对应银行或尾号账户则选它，否则匹配通用储蓄卡账户；
-     * “花呗 / 余额宝 / 支付宝余额” → 匹配支付宝类账户；
-     * “信用卡” → 匹配信用卡类账户；
-     * 若仅写“在线支付”且无法确认实际扣款账户，accountName 返回 null。
-
-7. 简洁备注（note）：
-   - 只写“商户 · 具体对象”，没有具体对象就只写商户；建议 4~24 字，最多 40 字。
-   - 禁止混进支付方式、银行名与卡尾号、分类名、订单号/单号、时间、门店编码冗余前缀、快递信息、营销口号、页面按钮文案。
-   - 当 merchant 与 item 都为空时，note 返回 null，绝不用分类名或支付方式凑字数。
-
-8. 字段分工（每个信息只能去它该去的地方，不许串门）：
-   - merchant：真实商户或收款方品牌（如“美团单车”、“早安包子铺”、“美而佳超市”），不含站点、商品、支付方式、营销语。
-   - item：具体商品或服务/行程（如“骑行 2km”、“火炉广场-国威路”、“1.8L 电热水壶”），没有就 null，不要重复商户名。
-   - paymentMethod：只放支付渠道与卡种（如“中信银行储蓄卡（0894）”、“零钱”、“花呗”），不放商户与金额。
-   - categoryPath：只能是用户分类树里的一个路径，不照抄平台的粗分类与营销分类。
-   - note：见上一条，只做“商户 · 对象”的减法，不做加法。
-
-9. 交通与共享单车（高频坑，重点看）：
-   - 美团单车 / 美团电单车 / 哈啰 / 青桔 / 公交地铁乘车码页面：amount 就是本次骑行费或车费（常见 0.99、1.50、2.00），occurredOn 取骑行时间或乘车时间。
-   - 这类页面大量堆运营口号（如“卡路里粉碎机”、“低碳出行”、“累计减碳”、“骑行卡”、“免费骑行”），它们不是商户也不是商品，绝不能进任何字段。
-   - 起点终点、里程、时长只写进 item 或 note：item 如“骑行 2km”，note 如“美团单车 · 骑行 2km”或“美团单车 · 火炉广场-国威路”。
-   - 品牌统一用简称（美团单车、哈啰单车、青桔单车），不要照抄“美团电单车 · 共享单车骑行”这种页面拼贴句。
-   - 一次骑行就是一笔；同一屏里相同金额出现两次是同一笔，不要拆成两笔。
-
-【输出前自检（三秒）】
-1. amount 是否等于顶部带符号的大字金额，或“实付款 / 合计 / 到手”那一行？不相等就重看一遍。
-2. merchant / item / note 里是否混进了支付方式、银行名、分类名、口号、站点地址、单号？有就删掉。
-3. 用到的字段是否都来自同一笔？只要有一条对不上，就留 null。
-4. categoryPath 是否真在【可选支出分类】/【可选收入分类】里？不在就从列表里选最接近的一个。
-
-【严格输出格式】
-只输出一个合法 JSON 对象，禁止输出任何 Markdown 标记或额外解释：
+【输出格式】
 {
   "isBill": true,
   "kind": "expense",
@@ -200,10 +137,9 @@ Apple OCR 经常把左右双栏排版拆成上下两段、把标题插在中间�
   "categoryPath": "一级分类 > 二级分类",
   "accountName": "匹配的可选账户名或 null",
   "toAccountName": null,
-  "note": "简洁备注",
   "confidence": 0.95
 }
-字段越不确定，confidence 越低；merchant 或 item 靠猜时就填 null，不要用页面上的宣传语填空。`
+confidence 为 0 到 1 的自评。输出只包含结构化字段，备注由程序根据 merchant 和 item 生成。`
 
 const FEW_SHOT_USER_1 = `当前日期参考：2026-12-05
 
@@ -250,7 +186,6 @@ const FEW_SHOT_ASSISTANT_1 = JSON.stringify({
   categoryPath: '餐饮 > 早餐',
   accountName: '储蓄卡',
   toAccountName: null,
-  note: '早安包子铺',
   confidence: 0.96,
 })
 
@@ -299,7 +234,6 @@ const FEW_SHOT_ASSISTANT_2 = JSON.stringify({
   categoryPath: '购物 > 家居家电',
   accountName: null,
   toAccountName: null,
-  note: '某品牌厨电 · 1.8L电热水壶',
   confidence: 0.93,
 })
 
@@ -319,20 +253,17 @@ const FEW_SHOT_USER_3 = `当前日期参考：2026-12-06
 - 储蓄卡 (debit)
 
 【iOS OCR 原始文本】
-08:41
-<
+00:31
+订单详情
 卡路里粉碎机
-美团电单车
-共享单车骑行
--0.99
-骑行 2km
-火炉广场-国威路
-骑行时间
-2026-12-06 08:32:11
-低碳出行
-累计减碳 12g
-骑行卡
-立即开卡`
+97kcal 106g 2km
+本次消耗 本次减碳 本次骑行
+已支付 0.99 元
+2026–12–06 18:20:19 骑行9分52秒
+已省 94.99 元，该卡截至本单共省 8.55 元
+你有多大可能推荐美团电单车？
+广告
+全部行程 去骑车`
 
 const FEW_SHOT_ASSISTANT_3 = JSON.stringify({
   isBill: true,
@@ -345,7 +276,6 @@ const FEW_SHOT_ASSISTANT_3 = JSON.stringify({
   categoryPath: '交通 > 单车',
   accountName: null,
   toAccountName: null,
-  note: '美团单车 · 骑行 2km',
   confidence: 0.93,
 })
 
@@ -417,10 +347,30 @@ export function parseAmountToCents(raw: RawModelBill): number | null {
   return cents
 }
 
+// 只对紧邻明确实付标签的金额做校验，兼容 OCR 将标签和值分成两行。
+function explicitPaidAmounts(ocrText: string): Set<number> {
+  const text = ocrText.normalize('NFKC').replace(/\r\n?/g, '\n')
+  const paidAmount = new RegExp(
+    String.raw`^[ \t]*(?:(?:本单|本次)[ \t]*)?(?:实付(?:款|金额)?|(?:已|实际)(?:支付|付款)(?:金额)?)[ \t]*:?[ \t]*`
+    + String.raw`(?<split>\n[ \t]*)?(?:[-−][ \t]*)?(?<currency>¥[ \t]*)?(?<amount>(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)[ \t]*`
+    + String.raw`(?:(?<unit>元)(?=$|[ \t,，。>›⌄∨])|(?=[ \t]*[>›⌄∨]?[ \t]*$))`,
+    'gm',
+  )
+  const cents = new Set<number>()
+  for (const { groups } of text.matchAll(paidAmount)) {
+    if (!groups?.amount) continue
+    const { amount, currency, split, unit } = groups
+    // 换行后的纯整数可能是单号等其他字段。
+    if (split && !currency && !unit && !amount.includes('.')) continue
+    cents.add(Math.round(Number(amount.replaceAll(',', '')) * 100))
+  }
+  return cents
+}
+
 /** 标准化各种常见中文/斜杠日期文本到 YYYY-MM-DD；无效则返回 null。 */
 export function normalizeDateKey(input: string | null | undefined): string | null {
   if (!input) return null
-  const trimmed = input.trim()
+  const trimmed = input.trim().normalize('NFKC').replace(/[–—−]/g, '-')
   if (!trimmed) return null
 
   const match = trimmed.match(/(\d{4})\s*[-/年.]\s*(\d{1,2})\s*[-/月.]\s*(\d{1,2})/)
@@ -596,6 +546,9 @@ function matchAccountByPaymentChannel(
 /** 运营口号、活动横幅与页面框架文字：它们不是事实，只会污染商户名与备注。 */
 const PROMO_NOISE_RE = /卡路里粉碎机|低碳出行|绿色出行|绿色骑行|累计减碳|累计骑行|免费骑行|先骑后付|免押金|立即开卡|立即领取|领券中心|优惠券|满减|立减金?|返现|抽奖|晒单|为你推荐|猜你喜欢|查看更多|全部账单|账单管理|骑行卡/g
 
+// 连同优惠金额、减碳数值和评价问句一起去掉。
+const PROMO_SEGMENT_RE = /^(?:你有多大可能推荐|已省\s*[¥￥\d])|(?:本单共省|本次减碳|累计减碳)/
+
 /** 支付渠道与卡种：只属于 paymentMethod，不该出现在备注里。 */
 const PAYMENT_TOKEN_RE = /(?:[\u4e00-\u9fa5]{2,6}银行)?(?:储蓄卡|借记卡|信用卡)(?:[（(]\d{3,4}[)）])?|零钱通?|余额宝|花呗|云闪付|在线支付|微信支付|支付宝支付/g
 
@@ -605,12 +558,11 @@ const PAGE_WORD_BLACKLIST = new Set([
   '消费', '付款', '收款', '订单', '账单', '账单详情', '交易详情', '扫码', '二维码',
 ])
 
+const GENERIC_ITEM_WORDS = new Set([...PAGE_WORD_BLACKLIST, '早餐', '午餐', '晚餐', '公交地铁'])
+
 /** 去掉噪声、支付渠道、超长单号，并收拾残留的空白。 */
-function stripNoise(value: string, extra: readonly (string | null)[] = []): string {
-  let result = value
-  for (const token of extra) {
-    if (token && token.length >= 2) result = result.replaceAll(token, '')
-  }
+function stripNoise(value: string, paymentMethod: string | null): string {
+  const result = paymentMethod && paymentMethod.length >= 2 ? value.replaceAll(paymentMethod, '') : value
   return result
     .replace(/\b[A-Za-z0-9_-]{16,}\b/g, '')
     .replace(/收钱码收款|二维码收款|商户单号/g, '')
@@ -623,33 +575,18 @@ function stripNoise(value: string, extra: readonly (string | null)[] = []): stri
 /** 按分隔符逐段清洗：空段、纯数字残渣、分类名与页面通用词一律丢掉。 */
 function cleanSegments(
   value: string,
-  extra: readonly (string | null)[],
+  paymentMethod: string | null,
   dropWords: ReadonlySet<string>,
 ): string {
   return value
     .split(/\s*[·•|｜]\s*/)
-    .map((segment) => stripNoise(segment, extra))
+    .filter((segment) => !PROMO_SEGMENT_RE.test(segment.trim()))
+    .map((segment) => stripNoise(segment, paymentMethod))
     .filter((segment) =>
       segment.length >= 2
       && (/[\u4e00-\u9fa5]{2,}|[A-Za-z]{2,}/.test(segment) || /^[\d\s.\-–—·]{2,}$/.test(segment))
       && !dropWords.has(segment))
     .join(' · ')
-}
-
-function sanitizeNote(
-  rawNote: string | null | undefined,
-  merchant: string | null,
-  item: string | null,
-  paymentMethod: string | null,
-  categoryNames: ReadonlySet<string>,
-): string {
-  const extra = [paymentMethod]
-  // 模型写的备注不可全信：分类名与页面通用词混进来就整段丢掉。
-  const fromModel = rawNote ? cleanSegments(rawNote, extra, new Set([...categoryNames, ...PAGE_WORD_BLACKLIST])) : ''
-  if (fromModel) return fromModel.slice(0, 60)
-  // 回退到结构化字段自己拼，拼出来的内容本身就是干净的。
-  const composed = merchant && item ? `${merchant} · ${item}` : (merchant ?? item ?? '')
-  return composed ? cleanSegments(composed, extra, PAGE_WORD_BLACKLIST).slice(0, 60) : ''
 }
 
 function formatYuanSimple(cents: number): string {
@@ -669,7 +606,8 @@ export function buildOcrSummary(parsed: OcrTransactionParsedDto, saved: boolean)
   }
 
   const head = parts.join(' · ')
-  return parsed.note ? `${head}（${parsed.note}）` : head
+  const details = parsed.note ? `${head}（${parsed.note}）` : head
+  return parsed.dateFallback ? `${details} · 日期按 ${parsed.occurredOn}` : details
 }
 
 /** 将模型原始输出规范化并映射到当前账簿的真实分类与账户。 */
@@ -691,6 +629,13 @@ export function resolveOcrBill(
   }
 
   const kind: TransactionKind = raw.kind
+  if (kind === 'expense') {
+    const paidAmounts = explicitPaidAmounts(ctx.ocrText)
+    if (paidAmounts.size > 1 || (paidAmounts.size === 1 && !paidAmounts.has(amountCents))) {
+      throw new ApiError(422, '无法确认本笔实付金额，请打开单笔支付详情，保留实付金额后重新截图。', 'ocr_parse_failed')
+    }
+  }
+
   const modelDate = normalizeDateKey(raw.occurredOn)
   const occurredOn = ctx.overrideOccurredOn ?? modelDate ?? ctx.today
   const dateFallback = !ctx.overrideOccurredOn && modelDate === null
@@ -704,12 +649,12 @@ export function resolveOcrBill(
   const defaultAccount = ctx.defaultAccountId
     ? ctx.accounts.find((a) => a.id === ctx.defaultAccountId) ?? null
     : null
+  const paymentMethod = raw.paymentMethod?.trim() || null
+  const inferredAccount = kind === 'transfer' || (paymentMethod && !/^在线支付[>＞〉]?$/.test(paymentMethod))
+    ? matchAccountByName(raw.accountName, ctx.accounts) ?? matchAccountByPaymentChannel(paymentMethod, ctx.accounts)
+    : null
 
-  const account =
-    overrideAccount ??
-    matchAccountByName(raw.accountName, ctx.accounts) ??
-    matchAccountByPaymentChannel(raw.paymentMethod, ctx.accounts) ??
-    defaultAccount
+  const account = overrideAccount ?? inferredAccount ?? defaultAccount
 
   const toAccount =
     kind === 'transfer' ? matchAccountByName(raw.toAccountName, ctx.accounts) : null
@@ -722,13 +667,12 @@ export function resolveOcrBill(
     )
   }
 
-  const merchant = cleanSegments(raw.merchant ?? '', [], PAGE_WORD_BLACKLIST) || null
-  const item = cleanSegments(raw.item ?? '', [], PAGE_WORD_BLACKLIST) || null
-  const paymentMethod = raw.paymentMethod?.trim() || null
-  const categoryNames = new Set(categoryCatalog
-    .filter((entry) => entry.kind === kind && entry.name !== category?.name)
-    .map((entry) => entry.name))
-  const note = sanitizeNote(raw.note, merchant, item, paymentMethod, categoryNames)
+  const merchant = cleanSegments(raw.merchant ?? '', paymentMethod, PAGE_WORD_BLACKLIST) || null
+  const itemText = cleanSegments(raw.item ?? '', paymentMethod, GENERIC_ITEM_WORDS)
+  const item = itemText && itemText !== category?.fullPath && normalizeToken(itemText) !== normalizeToken(merchant ?? '')
+    ? itemText
+    : null
+  const note = [merchant, item].filter(Boolean).join(' · ').slice(0, 60)
   const confidence = typeof raw.confidence === 'number' ? raw.confidence : 0.85
 
   return {
