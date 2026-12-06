@@ -363,6 +363,11 @@ describe('每日与趋势', () => {
       expect(flat(wrapper)).not.toContain(removed)
     }
     const columns = wrapper.findAll('[aria-controls="stats-day-detail"]')
+    // 已过 15 天可点，剩下的未来空白日只是占位的柱子。
+    expect(columns).toHaveLength(15)
+    expect(wrapper.findAll('[aria-label="查看日期"] option')).toHaveLength(15)
+    expect(wrapper.find('button[aria-label^="2026-03-16"]').exists()).toBe(false)
+    expect(wrapper.find('button[aria-label^="2026-03-31"]').exists()).toBe(false)
     await columns[0]!.trigger('click')
     expect(wrapper.find('#stats-day-detail').text()).toContain('结余+40.00')
     await columns[0]!.trigger('keydown', { key: 'ArrowRight' })
@@ -371,6 +376,13 @@ describe('每日与趋势', () => {
     expect(wrapper.findAll('[aria-controls="stats-day-detail"][tabindex="0"]')).toHaveLength(1)
     await wrapper.find('[aria-label="查看日期"]').setValue('2026-03-03')
     expect(flat(wrapper.find('#stats-day-detail'))).toContain('支出0.00')
+    // 方向键不会越过最后一个可选日期，落到未来的空白日上。
+    await wrapper.find('[aria-label="查看日期"]').setValue('2026-03-15')
+    const lastButton = wrapper.findAll('[aria-controls="stats-day-detail"]').at(-1)!
+    await lastButton.trigger('keydown', { key: 'ArrowRight' })
+    expect(await wrapper.find('[aria-label="查看日期"]').element).toHaveProperty('value', '2026-03-15')
+    await lastButton.trigger('keydown', { key: 'End' })
+    expect(await wrapper.find('[aria-label="查看日期"]').element).toHaveProperty('value', '2026-03-15')
     await wrapper.setProps({ side: 'income' })
     expect(flat(wrapper)).toContain('每日收入')
     expect(flat(wrapper)).toContain('日均收入3.33')
@@ -381,9 +393,27 @@ describe('每日与趋势', () => {
     wrappers.push(wrapper)
     expect(flat(wrapper)).toContain('月份未开始，暂无天数统计')
     expect(flat(wrapper)).not.toContain('日均支出')
+    // 只有记过账的未来日期才可点，空白未来日不可点。
+    expect(wrapper.findAll('[aria-controls="stats-day-detail"]')).toHaveLength(2)
+    expect(wrapper.findAll('[aria-label="查看日期"] option')).toHaveLength(2)
+    expect(wrapper.find('button[aria-label^="2026-04-03"]').exists()).toBe(false)
     await wrapper.find('[aria-label="查看日期"]').setValue('2026-04-02')
     expect(flat(wrapper.find('#stats-day-detail'))).toContain('支出20.00')
     expect(flat(wrapper.find('#stats-day-detail'))).toContain('未来日期')
+  })
+
+  test('当月未来日期里只有记过账的那些可以选', async () => {
+    const stats = makeStats('2026-03', 6, [statsGroup('2026-03-20', 'expense', 3000)])
+    const wrapper = mount(DailyStats, { props: { stats, side: 'expense' } })
+    wrappers.push(wrapper)
+    // 3 月 1–15 日 + 唯一记了账的 20 日。
+    expect(wrapper.findAll('[aria-controls="stats-day-detail"]')).toHaveLength(16)
+    expect(wrapper.findAll('[aria-label="查看日期"] option')).toHaveLength(16)
+    expect(wrapper.find('button[aria-label^="2026-03-21"]').exists()).toBe(false)
+    await wrapper.find('[aria-label="查看日期"]').setValue('2026-03-20')
+    expect(flat(wrapper.find('#stats-day-detail'))).toContain('支出30.00')
+    expect(flat(wrapper.find('#stats-day-detail'))).toContain('未来日期')
+    expect(wrapper.find('[aria-label="查看日期"]').element).toHaveProperty('value', '2026-03-20')
   })
 
   test('趋势跳过开头的空月份，月均只算有账目的已结束月份', async () => {
