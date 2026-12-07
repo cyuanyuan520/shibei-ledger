@@ -5,7 +5,7 @@ import { alias } from 'drizzle-orm/pg-core'
 import { accounts, categories, recurringRules, transactions } from '../../db/schema.ts'
 import { db } from '../_lib/db.ts'
 import { todayInAppZone } from '../_lib/period.ts'
-import { nextOccurrenceAfter, type RecurringRuleShape } from '../_lib/recurring.ts'
+import { catchUpAfterRuleSave, nextOccurrenceAfter, type RecurringRuleShape } from '../_lib/recurring.ts'
 import { json, parseBody, route } from '../_lib/route.ts'
 import { recurringCreateSchema } from '../_lib/validators.ts'
 
@@ -117,6 +117,7 @@ export default route({
       })
       .returning({ id: recurringRules.id })
 
+    await catchUpAfterRuleSave(todayInAppZone())
     json(res, 201, { rule: created ? await loadRecurringRule(created.id, todayInAppZone()) : null })
   },
 })

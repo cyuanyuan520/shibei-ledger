@@ -28,11 +28,12 @@ test('底栏保持固定且不遮住卷尾，键盘可打开记账面板', { tim
       '/api/auth/session': { authenticated: true },
       '/api/accounts': { accounts: [account], netWorthCents: 10000 },
       '/api/categories': { all: [], tree: { expense: [], income: [] } },
-      '/api/recurring/run': { rules: 0, created: 0, pending: false },
       '/api/offline': { items: transactions, next: null, timeZone: 'Asia/Shanghai' },
     }
+    const requested = []
     await context.route('**/api/**', (route) => {
       const path = new URL(route.request().url()).pathname
+      requested.push(path)
       return path in responses ? route.fulfill({ json: responses[path] }) : route.abort()
     })
     const page = await context.newPage()
@@ -42,6 +43,8 @@ test('底栏保持固定且不遮住卷尾，键盘可打开记账面板', { tim
     const ledger = nav.getByRole('link', { name: '流水' })
     await expect(ledger).toHaveAttribute('aria-current', 'page')
     await expect(nav).toHaveCSS('background-color', 'rgb(10, 10, 10)')
+    // 周期补记只发生在服务端定时任务与规则保存时，打开应用不再触发。
+    assert.equal(requested.includes('/api/recurring/run'), false)
     const footer = page.locator('[data-ledger-end]')
     await expect(footer).toBeAttached()
     await page.evaluate(() => document.fonts.ready)

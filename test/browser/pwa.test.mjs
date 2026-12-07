@@ -23,7 +23,6 @@ test('PWA 离线重开、记账、同步和动画无障碍', { timeout: 90000 },
     if (url.pathname === '/api/auth/session') value = { authenticated: true }
     else if (url.pathname === '/api/accounts') value = { accounts: [account, bank], netWorthCents: 10000 }
     else if (url.pathname === '/api/categories') value = { all: [category], tree: { expense: [{ ...category, children: [] }], income: [] } }
-    else if (url.pathname === '/api/recurring/run') value = { rules: 0, created: 0, pending: false }
     else if (url.pathname === '/api/offline') value = { items: [...transactions.values()], next: null, timeZone: 'Asia/Shanghai' }
     else if (url.pathname === '/api/budgets') value = { month: url.searchParams.get('month'), overall: null, categories: [] }
     else if (url.pathname === '/api/transactions' && request.method() === 'POST') {

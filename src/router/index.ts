@@ -1,5 +1,4 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
-import { ensureRecurringCaughtUp } from '@/lib/recurring-runner'
 import { useSessionStore } from '@/stores/session'
 import { localDb } from '@/lib/offline-db'
 import { syncOffline } from '@/lib/offline'
@@ -69,8 +68,6 @@ router.beforeEach(async (to) => {
     return { name: 'unlock', query: to.fullPath === '/' ? {} : { next: to.fullPath } }
   }
 
-  // 页面读取数据前完成周期补记，避免首次展示遗漏新账目。
-  await ensureRecurringCaughtUp()
   if (!await localDb.meta.get('ready')) await syncOffline()
 
   return true

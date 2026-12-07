@@ -6,7 +6,6 @@ import { offlineReady, online, pendingCount, syncError, syncing, syncOffline } f
 import { useLedgerStore } from '@/stores/ledger'
 import { useSessionStore } from '@/stores/session'
 import { useRouter } from 'vue-router'
-import { ensureRecurringCaughtUp } from '@/lib/recurring-runner'
 
 const ledger = useLedgerStore()
 const session = useSessionStore()
@@ -32,7 +31,6 @@ let lastPull = 0
 async function refresh() {
   online.value = navigator.onLine
   if (online.value && session.authenticated) {
-    await ensureRecurringCaughtUp()
     await syncOffline()
     lastPull = Date.now()
   }

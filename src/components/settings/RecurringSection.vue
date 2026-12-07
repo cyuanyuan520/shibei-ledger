@@ -138,7 +138,7 @@ async function toggle(rule: RecurringRuleDto): Promise<void> {
     </p>
 
     <p class="px-5 pb-4 text-[0.75rem] leading-relaxed text-ink-faint">
-      打开应用时自动补记，停用后保留已有账目
+      保存后补记历史，每天凌晨自动补记，停用后保留已有账目
     </p>
 
     <RecurringSheet v-model:open="sheetOpen" :rule="editing" @saved="afterChange" @deleted="afterChange" />

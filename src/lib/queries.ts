@@ -12,7 +12,6 @@ import type {
   CategoryDto,
   RecurringRuleDto,
   RecurringRulesResponse,
-  RecurringRunResponse,
   StatsResponse,
   SummaryResponse,
   TransactionListResponse,
@@ -115,8 +114,6 @@ export const queries = {
   deleteRecurringRule: (id: string) => api.delete<{ ok: true }>(`/api/recurring/${id}`),
 
   /** 把该发生的周期账补出来。幂等，可以放心重复调。 */
-  runRecurring: () => api.post<RecurringRunResponse>('/api/recurring/run', {}),
-
   transactions: (params: {
     month?: string
     from?: string

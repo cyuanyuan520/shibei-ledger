@@ -219,7 +219,7 @@ async function remove(): Promise<void> {
     <SheetContent side="bottom" class="max-h-[92dvh] overflow-y-auto">
       <SheetHeader>
         <SheetTitle>{{ isEdit ? '修改周期记账' : '新增周期记账' }}</SheetTitle>
-        <SheetDescription>打开应用时自动补记到期账目</SheetDescription>
+        <SheetDescription>保存后补记历史，每天凌晨自动补记到期账目</SheetDescription>
       </SheetHeader>
 
       <div class="space-y-5 px-4 pt-2 pb-6">
@@ -433,7 +433,7 @@ async function remove(): Promise<void> {
           删除规则后停止自动记账，已生成账目保留
         </p>
         <p v-else class="machine leading-relaxed">
-          打开应用时补记到期账目，不重复生成
+          保存后补记历史，之后每天凌晨补记到期账目，不重复生成
         </p>
       </div>
     </SheetContent>

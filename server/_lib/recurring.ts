@@ -1,4 +1,4 @@
-/** 打开应用时补记到期账目；唯一索引防重，生成进度仅用于跳过已处理日期。 */
+/** 定时任务补记到期账目；唯一索引防重，生成进度仅用于跳过已处理日期。 */
 import { and, eq, lte, or, isNull, sql as raw } from 'drizzle-orm'
 import { recurringRules, transactions } from '../../db/schema.ts'
 import type { RecurrenceFrequency, TransactionKind } from '../../shared/domain.ts'
@@ -219,6 +219,16 @@ export interface CatchUpResult {
   created: number
   /** 仍有待补记账目时为 true，调用方可继续请求。 */
   pending: boolean
+}
+
+/** 规则保存后立即补一次，兑现「保存后约补记 N 笔」；失败只记日志，不影响保存结果。 */
+export async function catchUpAfterRuleSave(today: string): Promise<void> {
+  try {
+    const result = await runCatchUp(today)
+    if (result.created > 0) console.info('[recurring:after-save]', result)
+  } catch (err) {
+    console.error('[recurring:after-save]', err)
+  }
 }
 
 /** 补记到期账目，流水与生成进度在同一 batch 中原子提交。 */

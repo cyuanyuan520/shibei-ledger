@@ -4,6 +4,7 @@ import { recurringRules } from '../../db/schema.ts'
 import { db, isCheckViolation, isReferenceViolation } from '../_lib/db.ts'
 import { previousDay, todayInAppZone } from '../_lib/period.ts'
 import { ApiError, json, parseBody, route } from '../_lib/route.ts'
+import { catchUpAfterRuleSave } from '../_lib/recurring.ts'
 import { pathId, recurringUpdateSchema } from '../_lib/validators.ts'
 import { loadRecurringRule } from './index.ts'
 
@@ -53,6 +54,7 @@ export default route({
 
     if (!updated[0]) throw new ApiError(404, '这条周期规则已经不存在了', 'recurring_not_found')
 
+    await catchUpAfterRuleSave(todayInAppZone())
     json(res, 200, { rule: await loadRecurringRule(id, todayInAppZone()) })
   },
 
