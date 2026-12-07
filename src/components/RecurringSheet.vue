@@ -219,7 +219,7 @@ async function remove(): Promise<void> {
     <SheetContent side="bottom" class="max-h-[92dvh] overflow-y-auto">
       <SheetHeader>
         <SheetTitle>{{ isEdit ? '修改周期记账' : '新增周期记账' }}</SheetTitle>
-        <SheetDescription>每天自动补记到期账目</SheetDescription>
+        <SheetDescription class="sr-only">填写周期记账规则</SheetDescription>
       </SheetHeader>
 
       <div class="space-y-5 px-4 pt-2 pb-6">
@@ -350,9 +350,6 @@ async function remove(): Promise<void> {
                 {{ day }}
               </button>
             </div>
-            <p class="machine mt-2 leading-relaxed">
-              当月无此日期时按月末记账，下月仍按原日期
-            </p>
           </div>
 
           <!-- 每周星期几 -->
@@ -407,12 +404,6 @@ async function remove(): Promise<void> {
 
         <!-- 保存前提示历史补记影响。 -->
         <p v-if="warning" class="alert text-[0.8125rem]">{{ warning }}</p>
-        <p v-else-if="!isEdit" class="machine leading-relaxed">
-          从开始日期起自动记账
-        </p>
-        <p v-else class="machine leading-relaxed">
-          提前开始日期会补记历史，已删除的周期账目可能重新生成；推迟不会删除已有账目
-        </p>
 
         <div class="flex gap-2 pt-1">
           <Button
@@ -428,13 +419,6 @@ async function remove(): Promise<void> {
             {{ saving ? '保存中…' : isEdit ? '保存修改' : '创建规则' }}
           </Button>
         </div>
-
-        <p v-if="isEdit" class="machine leading-relaxed">
-          删除规则后停止自动记账，已生成账目保留
-        </p>
-        <p v-else class="machine leading-relaxed">
-          保存后补记历史，不重复生成
-        </p>
       </div>
     </SheetContent>
   </Sheet>

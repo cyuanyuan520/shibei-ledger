@@ -89,52 +89,101 @@ async function toggle(rule: RecurringRuleDto): Promise<void> {
       <div v-for="rule in rules" :key="rule.id" class="py-3">
         <button
           type="button"
-          class="block w-full text-left transition-colors active:bg-paper-sunk"
+          class="flex w-full items-baseline justify-between gap-3 text-left transition-colors active:bg-paper-sunk"
           @click="open(rule)"
         >
-          <div class="flex items-baseline justify-between gap-3">
-            <span class="flex min-w-0 items-center gap-2">
-              <component
-                :is="resolveIcon(rule.categoryIcon)"
-                v-if="resolveIcon(rule.categoryIcon)"
-                :size="14"
-                :stroke-width="1.75"
-                class="shrink-0 text-ink-soft"
-                aria-hidden="true"
-              />
-              <span class="truncate text-[0.9375rem]" :class="rule.isActive ? 'text-ink' : 'text-ink-faint'">
-                {{ rule.categoryName ?? (rule.kind === 'transfer' ? '转账' : '未分类') }}
-                <span v-if="rule.note" class="text-ink-soft"> · {{ rule.note }}</span>
-              </span>
+          <span class="flex min-w-0 items-center gap-2">
+            <component
+              :is="resolveIcon(rule.categoryIcon)"
+              v-if="resolveIcon(rule.categoryIcon)"
+              :size="14"
+              :stroke-width="1.75"
+              class="shrink-0 text-ink-soft"
+              aria-hidden="true"
+            />
+            <span class="truncate text-[0.9375rem]" :class="rule.isActive ? 'text-ink' : 'text-ink-faint'">
+              {{ rule.categoryName ?? (rule.kind === 'transfer' ? '转账' : '未分类') }}
+              <span v-if="rule.note" class="text-ink-soft"> · {{ rule.note }}</span>
             </span>
-            <span class="num shrink-0 text-[0.9375rem]" :class="rule.isActive ? 'text-ink' : 'text-ink-faint'">
-              {{ rule.kind === 'income' ? '+' : rule.kind === 'expense' ? '\u2212' : '' }}{{ formatYuan(rule.amountCents) }}
-            </span>
-          </div>
+          </span>
+          <span class="num shrink-0 text-[0.9375rem]" :class="rule.isActive ? 'text-ink' : 'text-ink-faint'">
+            {{ rule.kind === 'income' ? '+' : rule.kind === 'expense' ? '\u2212' : '' }}{{ formatYuan(rule.amountCents) }}
+          </span>
+        </button>
 
-          <p class="machine mt-1">
+        <div class="mt-1 flex items-baseline justify-between gap-3">
+          <p class="machine min-w-0">
+            {{ describeSchedule(rule) }}
+            ·
+            <template v-if="rule.nextOccurrence">下次 {{ shortDateKey(rule.nextOccurrence) }}</template>
+            <template v-else-if="!rule.isActive">已停用</template>
+            <template v-else>已结束</template>
+          </p>
+          <button
+            type="button"
+            class="machine relative shrink-0 underline decoration-rule decoration-1 underline-offset-2 disabled:no-underline after:absolute after:-inset-x-2 after:-inset-y-1.5 after:content-['']"
+            :disabled="toggling === rule.id"
+            @click="toggle(rule)"
+          >
+            {{ toggling === rule.id ? '处理中…' : rule.isActive ? '停用' : '重新启用' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <p v-else-if="page.initial.value" class="px-5 py-4 text-[0.8125rem] text-ink-faint">
+      正在加载规则…
+    </p>
+
+    <div v-else-if="rules.length > 0" class="divide-y divide-rule-soft px-5 py-1 pb-4">
+      <div v-for="rule in rules" :key="rule.id" class="flex items-start gap-3 py-3">
+        <button
+          type="button"
+          class="min-w-0 flex-1 text-left transition-colors active:bg-paper-sunk"
+          @click="open(rule)"
+        >
+          <span class="flex min-w-0 items-center gap-2">
+            <component
+              :is="resolveIcon(rule.categoryIcon)"
+              v-if="resolveIcon(rule.categoryIcon)"
+              :size="14"
+              :stroke-width="1.75"
+              class="shrink-0 text-ink-soft"
+              aria-hidden="true"
+            />
+            <span class="truncate text-[0.9375rem]" :class="rule.isActive ? 'text-ink' : 'text-ink-faint'">
+              {{ rule.categoryName ?? (rule.kind === 'transfer' ? '转账' : '未分类') }}
+              <span v-if="rule.note" class="text-ink-soft"> · {{ rule.note }}</span>
+            </span>
+          </span>
+          <span class="machine mt-1 block">
             {{ describeSchedule(rule) }}
             ·
             <template v-if="rule.nextOccurrence">下次 {{ shortDateKey(rule.nextOccurrence) }}</template>
             <template v-else-if="!rule.isActive">已停用</template>
             <template v-else>已结束</template>
             · 已生成 {{ rule.generatedCount }} 笔
-          </p>
+          </span>
         </button>
 
-        <button
-          type="button"
-          class="machine relative mt-1.5 underline decoration-rule decoration-1 underline-offset-2 disabled:no-underline after:absolute after:-inset-x-2 after:-inset-y-1.5 after:content-['']"
-          :disabled="toggling === rule.id"
-          @click="toggle(rule)"
-        >
-          {{ toggling === rule.id ? '处理中…' : rule.isActive ? '停用' : '重新启用' }}
-        </button>
+        <span class="flex shrink-0 flex-col items-end gap-1">
+          <span class="num text-[0.9375rem]" :class="rule.isActive ? 'text-ink' : 'text-ink-faint'">
+            {{ rule.kind === 'income' ? '+' : rule.kind === 'expense' ? '\u2212' : '' }}{{ formatYuan(rule.amountCents) }}
+          </span>
+          <button
+            type="button"
+            class="machine relative underline decoration-rule decoration-1 underline-offset-2 disabled:no-underline after:absolute after:-inset-x-2 after:-inset-y-1.5 after:content-['']"
+            :disabled="toggling === rule.id"
+            @click="toggle(rule)"
+          >
+            {{ toggling === rule.id ? '处理中…' : rule.isActive ? '停用' : '重新启用' }}
+          </button>
+        </span>
       </div>
     </div>
 
     <p v-else class="px-5 py-4 text-[0.8125rem] text-ink-faint">
-      暂无规则，可添加房租、订阅等固定收支。
+      暂无规则
     </p>
 
     <RecurringSheet v-model:open="sheetOpen" :rule="editing" @saved="afterChange" @deleted="afterChange" />
