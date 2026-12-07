@@ -73,7 +73,7 @@ function progress(budget: BudgetDto): number {
       正在加载预算…
     </p>
 
-    <div v-else-if="view && (view.overall || view.categories.length > 0)" class="px-5 py-1">
+    <div v-else-if="view && (view.overall || view.categories.length > 0)" class="px-5 py-1 pb-4">
       <button
         v-if="view.overall"
         type="button"
@@ -113,10 +113,6 @@ function progress(budget: BudgetDto): number {
 
     <p v-else class="px-5 py-4 text-[0.8125rem] text-ink-faint">
       {{ monthPeriodLabel(month) }}还没有设预算
-    </p>
-
-    <p class="px-5 pb-4 text-[0.75rem] leading-relaxed text-ink-faint">
-      预算用于查看支出进度，超支不影响记账
     </p>
 
     <BudgetSheet

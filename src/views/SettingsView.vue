@@ -415,10 +415,6 @@ async function logout(): Promise<void> {
           <ReceiptRule variant="solid" />
         </div>
 
-        <p class="pt-3 text-[0.75rem] leading-relaxed text-ink-soft">
-          退出会清除本机账目，已同步的账目保留。
-        </p>
-
         <Button variant="outline" size="lg" class="mt-3.5 w-full" :disabled="loggingOut" @click="logout">
           <LogOut :size="16" aria-hidden="true" />
           {{ loggingOut ? '正在退出' : '退出登录' }}
