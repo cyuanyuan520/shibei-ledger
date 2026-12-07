@@ -85,7 +85,7 @@ async function toggle(rule: RecurringRuleDto): Promise<void> {
       正在加载规则…
     </p>
 
-    <div v-else-if="rules.length > 0" class="divide-y divide-rule-soft px-5 py-1">
+    <div v-else-if="rules.length > 0" class="divide-y divide-rule-soft px-5 py-1 pb-4">
       <div v-for="rule in rules" :key="rule.id" class="py-3">
         <button
           type="button"
@@ -135,10 +135,6 @@ async function toggle(rule: RecurringRuleDto): Promise<void> {
 
     <p v-else class="px-5 py-4 text-[0.8125rem] text-ink-faint">
       暂无规则，可添加房租、订阅等固定收支。
-    </p>
-
-    <p class="px-5 pb-4 text-[0.75rem] leading-relaxed text-ink-faint">
-      保存后补记历史，每天凌晨自动补记，停用后保留已有账目
     </p>
 
     <RecurringSheet v-model:open="sheetOpen" :rule="editing" @saved="afterChange" @deleted="afterChange" />
