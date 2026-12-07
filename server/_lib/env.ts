@@ -52,6 +52,24 @@ export function accessKey(): string | null {
   return value
 }
 
+/**
+ * 定时任务密钥，与访问密钥相互独立：Vercel Cron 只会把同名变量
+ * 放进 Authorization: Bearer，所以名字固定，值由自己定。
+ */
+export function cronSecret(): string | null {
+  const value = readOptional('CRON_SECRET')
+  if (value === null) return null
+
+  if (value.length < MIN_ACCESS_KEY_LENGTH) {
+    throw new ApiError(
+      500,
+      `CRON_SECRET 过短，至少 ${MIN_ACCESS_KEY_LENGTH} 位，建议使用随机字符串。`,
+      'weak_cron_secret',
+    )
+  }
+  return value
+}
+
 
 /*
  * 会话 Cookie 由 SESSION_SECRET 签名，泄漏它等于可以伪造登录状态。

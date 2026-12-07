@@ -8,6 +8,7 @@ import budgets from './budgets/index.ts'
 import budget from './budgets/[id].ts'
 import categories from './categories/index.ts'
 import category from './categories/[id].ts'
+import cronRun from './cron/run.ts'
 import exportData from './export.ts'
 import health from './health.ts'
 import offline from './offline.ts'
@@ -28,6 +29,7 @@ const exactRoutes = new Map<string, Handler>([
   ['auth/session', session],
   ['budgets', budgets],
   ['categories', categories],
+  ['cron', cronRun],
   ['export', exportData],
   ['health', health],
   ['offline', offline],

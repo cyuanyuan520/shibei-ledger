@@ -1,7 +1,7 @@
 /** 访问密钥按明文环境变量校验，会话由 HttpOnly 签名 Cookie 保存。 */
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { SignJWT, jwtVerify } from 'jose'
-import { accessKey, sessionSecret, sessionTtlDays } from './env.ts'
+import { accessKey, cronSecret, sessionSecret, sessionTtlDays } from './env.ts'
 import { ApiError, type ApiRequest, type ApiResponse } from './http.ts'
 
 /** Cookie 名。带前缀，便于与自部署者同域部署的其它应用区分。 */
@@ -26,6 +26,19 @@ export async function verifyAccessKey(candidate: string): Promise<boolean> {
     )
   }
   return timingSafeEqual(digest(candidate), digest(plain))
+}
+
+/** 校验定时任务密钥：与访问密钥互不干涉，可以单独轮换。 */
+export async function verifyCronSecret(candidate: string): Promise<boolean> {
+  const secret = cronSecret()
+  if (secret === null) {
+    throw new ApiError(
+      500,
+      '缺少环境变量 CRON_SECRET。定时任务需要它作为 Bearer 密钥，请参考 .env.example 配置。',
+      'missing_env',
+    )
+  }
+  return timingSafeEqual(digest(candidate), digest(secret))
 }
 
 function secretKey(): Uint8Array {

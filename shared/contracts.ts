@@ -267,6 +267,24 @@ export interface RecurringRunResponse {
   pending: boolean
 }
 
+/** GET /api/cron 中单个任务的执行结果 */
+export interface CronJobResult {
+  /** 任务名，与 server/_lib/cron-jobs.ts 中的清单对应 */
+  name: string
+  ok: boolean
+  /** 本次耗时，便于看哪个任务拖慢整轮 */
+  durationMs: number
+  /** 任务返回的字段，失败时不返回 */
+  result?: Record<string, unknown>
+  /** 失败原因，成功时不返回 */
+  error?: string
+}
+
+/** GET /api/cron 的结果：一次调用按顺序跑完的任务清单 */
+export interface CronRunResponse {
+  jobs: CronJobResult[]
+}
+
 /** POST /api/transactions/ocr 的解析明细 */
 export interface OcrTransactionParsedDto {
   kind: TransactionKind
@@ -345,6 +363,7 @@ export type ApiErrorCode =
   | 'missing_env'
   | 'bad_key_hash'
   | 'weak_session_secret'
+  | 'weak_cron_secret'
 
 export interface ApiErrorBody {
   error: string

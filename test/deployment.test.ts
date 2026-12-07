@@ -51,8 +51,10 @@ describe('Vercel Function 拓扑', () => {
     expect(config.regions).toEqual(['sin1'])
   })
 
-  test('不配置任何 Cron：周期账目由打开应用时补记，无需 CRON_SECRET', () => {
-    expect(json('vercel.json').crons).toBeUndefined()
+  test('只配置一个 Cron 入口，每天跑完整份任务清单', () => {
+    expect(json('vercel.json').crons).toEqual([
+      { path: '/api/cron', schedule: '0 17 * * *' },
+    ])
   })
 
   test('本地开发与部署共用入口，业务和请求参数只由共享路由处理', () => {
