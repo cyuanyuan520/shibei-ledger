@@ -1,5 +1,5 @@
 /** 前后端共用的接口类型，仅包含类型定义。 */
-import type { AccountKind, CategoryKind, RecurrenceFrequency, TransactionKind } from './domain.ts'
+import type { AccountKind, AiProtocol, CategoryKind, RecurrenceFrequency, TransactionKind } from './domain.ts'
 
 export interface AccountDto {
   id: string
@@ -314,6 +314,32 @@ export interface OcrTransactionResponse {
   summary: string
 }
 
+// AI 渠道
+
+export interface AiChannelDto {
+  id: string
+  name: string
+  protocol: AiProtocol
+  baseUrl: string
+  /** 脱敏展示，避免在接口响应中回传明文 API Key */
+  apiKeyPreview: string
+  model: string
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AiChannelsResponse {
+  channels: AiChannelDto[]
+}
+
+export interface AiChannelTestResponse {
+  ok: true
+  parsed: OcrTransactionParsedDto
+  summary: string
+  durationMs: number
+}
+
 /** 非成功响应的错误码使用穷举联合，防止客户端拼写错误。 */
 export type ApiErrorCode =
   // 鉴权与请求形状
@@ -345,6 +371,7 @@ export type ApiErrorCode =
   | 'parent_not_found'
   | 'budget_not_found'
   | 'recurring_not_found'
+  | 'ai_channel_not_found'
   | 'export_too_large'
   // 金额与转账形态
   | 'amount_invalid'
@@ -357,6 +384,7 @@ export type ApiErrorCode =
   // OCR 自动记账
   | 'ocr_parse_failed'
   | 'ai_service_error'
+  | 'ai_not_configured'
   // 服务端自身
   | 'insert_failed'
   | 'internal_error'

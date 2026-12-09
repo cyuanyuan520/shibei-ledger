@@ -21,17 +21,19 @@ import {
 // 业务枚举由 shared/domain 统一定义。
 import {
   ACCOUNT_KINDS,
+  AI_PROTOCOLS,
   CATEGORY_KINDS,
   RECURRENCE_FREQUENCIES,
   TRANSACTION_KINDS,
   type AccountKind,
+  type AiProtocol,
   type CategoryKind,
   type RecurrenceFrequency,
   type TransactionKind,
 } from '../shared/domain.ts'
 
-export { ACCOUNT_KINDS, CATEGORY_KINDS, RECURRENCE_FREQUENCIES, TRANSACTION_KINDS }
-export type { AccountKind, CategoryKind, RecurrenceFrequency, TransactionKind }
+export { ACCOUNT_KINDS, AI_PROTOCOLS, CATEGORY_KINDS, RECURRENCE_FREQUENCIES, TRANSACTION_KINDS }
+export type { AccountKind, AiProtocol, CategoryKind, RecurrenceFrequency, TransactionKind }
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 const updatedAt = () => timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
@@ -286,6 +288,36 @@ export const budgets = pgTable(
   ],
 )
 
+//
+// AI 渠道
+//
+
+export const aiChannels = pgTable(
+  'ai_channels',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: text('name').notNull(),
+    protocol: text('protocol').notNull().$type<AiProtocol>(),
+    baseUrl: text('base_url').notNull(),
+    apiKey: text('api_key').notNull(),
+    model: text('model').notNull(),
+    isActive: boolean('is_active').notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check('ai_channels_name_not_blank', sql`btrim(${t.name}) <> ''`),
+    check('ai_channels_protocol_valid', sql`${t.protocol} in (${inList(AI_PROTOCOLS)})`),
+    check('ai_channels_base_url_not_blank', sql`btrim(${t.baseUrl}) <> ''`),
+    check('ai_channels_api_key_not_blank', sql`btrim(${t.apiKey}) <> ''`),
+    check('ai_channels_model_not_blank', sql`btrim(${t.model}) <> ''`),
+    /** 同一时刻最多只有一个启用的 AI 渠道。 */
+    uniqueIndex('ai_channels_single_active_unique')
+      .on(t.isActive)
+      .where(sql`${t.isActive} = true`),
+  ],
+)
+
 // 
 // 推导类型
 // 
@@ -300,6 +332,8 @@ export type Budget = typeof budgets.$inferSelect
 export type NewBudget = typeof budgets.$inferInsert
 export type RecurringRule = typeof recurringRules.$inferSelect
 export type NewRecurringRule = typeof recurringRules.$inferInsert
+export type AiChannel = typeof aiChannels.$inferSelect
+export type NewAiChannel = typeof aiChannels.$inferInsert
 
 /** 供 drizzle() 使用，启用 db.query.* 的类型推导 */
 export const schema = {
@@ -308,4 +342,5 @@ export const schema = {
   transactions,
   budgets,
   recurringRules,
+  aiChannels,
 }

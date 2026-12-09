@@ -15,6 +15,13 @@
       "when": 1791741349480,
       "tag": "0001_past_rattler",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796802072470,
+      "tag": "0002_white_madame_hydra",
+      "breakpoints": true
     }
   ]
 }
