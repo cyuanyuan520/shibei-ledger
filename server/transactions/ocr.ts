@@ -158,5 +158,5 @@ export default route(
       json(res, created ? 201 : 200, payload)
     },
   },
-  { auth: false },
+  { auth: false, errorSummary: (message) => `记账失败：${message}` },
 )

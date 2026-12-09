@@ -306,7 +306,7 @@ export interface OcrTransactionParsedDto {
   confidence: number
 }
 
-/** POST /api/transactions/ocr 的响应，供 iOS 快捷指令直接弹出通知或回显 */
+/** POST /api/transactions/ocr 的成功响应，供 iOS 快捷指令直接弹出通知或回显 */
 export interface OcrTransactionResponse {
   saved: boolean
   transaction: TransactionDto | null

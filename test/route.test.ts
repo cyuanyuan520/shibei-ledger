@@ -71,7 +71,7 @@ test('未声明的方法返回 405，并带上 Allow 头', async () => {
 
   assert.equal(res.state.statusCode, 405)
   assert.equal(res.state.headers.allow, 'POST')
-  assert.equal(parsed(res).code, 'method_not_allowed')
+  assert.deepEqual(parsed(res), { error: '不支持的请求方法', code: 'method_not_allowed' })
 })
 
 test('鉴权默认为开启：没有会话时返回 401', async () => {

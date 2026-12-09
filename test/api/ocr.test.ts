@@ -759,6 +759,8 @@ describe('POST /api/transactions/ocr 接口行为', () => {
 
     expect(response.status).toBe(422)
     expect(response.body.code).toBe('ocr_parse_failed')
+    expect(response.body.error).toMatch(/\S/)
+    expect(response.body.summary).toBe(`记账失败：${response.body.error}`)
     expect(mockInsert).not.toHaveBeenCalled()
   })
 
@@ -788,6 +790,7 @@ describe('POST /api/transactions/ocr 接口行为', () => {
     })
     expect(wrongKey.status).toBe(401)
     expect(wrongKey.body.code).toBe('unauthorized')
+    expect(wrongKey.body.summary).toBe('记账失败：访问密钥无效')
 
     const empty = await callEndpoint({
       headers: { authorization: `Bearer ${ACCESS_KEY}` },
@@ -796,6 +799,7 @@ describe('POST /api/transactions/ocr 接口行为', () => {
     })
     expect(empty.status).toBe(400)
     expect(empty.body.code).toBe('invalid_input')
+    expect(empty.body.summary).toContain('ocrText 不能为空')
 
     const wrongMethod = await callEndpoint({
       method: 'GET',
@@ -804,5 +808,25 @@ describe('POST /api/transactions/ocr 接口行为', () => {
     })
     expect(wrongMethod.status).toBe(405)
     expect(wrongMethod.headers.allow).toBe('POST')
+    expect(wrongMethod.body.summary).toBe('记账失败：不支持的请求方法')
+  })
+
+  test('未预期错误的摘要只显示通用错误消息', async () => {
+    mockSelect.mockReset().mockImplementationOnce(() => {
+      throw new Error('模拟内部数据库错误')
+    })
+
+    const response = await callEndpoint({
+      headers: { 'x-api-key': ACCESS_KEY },
+      body: { ocrText: '订单详情 -49.90' },
+    })
+
+    expect(response.status).toBe(500)
+    expect(response.body).toEqual({
+      error: '服务器内部错误',
+      code: 'internal_error',
+      summary: '记账失败：服务器内部错误',
+    })
+    expect(mockInsert).not.toHaveBeenCalled()
   })
 })

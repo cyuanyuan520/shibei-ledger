@@ -5,6 +5,7 @@ import {
   ApiError,
   assertSameOrigin,
   json,
+  type ApiResponse,
   type Handler,
   type HttpMethod,
 } from './http.ts'
@@ -26,13 +27,20 @@ export interface RouteOptions {
   auth?: boolean
   /** 是否做同源校验。默认 true。 */
   sameOrigin?: boolean
+  /** 为需要直接显示结果的客户端生成错误摘要。 */
+  errorSummary?: (message: string) => string
 }
 
 export function route(
   handlers: Partial<Record<HttpMethod, Handler>>,
   options: RouteOptions = {},
 ): Handler {
-  const { auth = true, sameOrigin = true } = options
+  const { auth = true, sameOrigin = true, errorSummary } = options
+
+  function sendError(res: ApiResponse, { status, message, code }: RouteError): void {
+    const body = { error: message, code }
+    json(res, status, errorSummary ? { ...body, summary: errorSummary(message) } : body)
+  }
 
   return async (req, res) => {
     const method = (req.method ?? 'GET').toUpperCase() as HttpMethod
@@ -41,7 +49,7 @@ export function route(
     try {
       if (!handler) {
         res.setHeader('allow', Object.keys(handlers).join(', '))
-        json(res, 405, { error: '不支持的请求方法', code: 'method_not_allowed' })
+        sendError(res, { status: 405, message: '不支持的请求方法', code: 'method_not_allowed' })
         return
       }
 
@@ -57,7 +65,7 @@ export function route(
       }
 
       if (err instanceof ApiError) {
-        json(res, err.status, { error: err.message, code: err.code })
+        sendError(res, err)
         return
       }
 
@@ -65,25 +73,25 @@ export function route(
       const mapped = mapDatabaseError(err, method)
       if (mapped) {
         console.error('[api] 数据库约束拦下了一次写入:', pgErrorCode(err), '-', err)
-        json(res, mapped.status, { error: mapped.message, code: mapped.code })
+        sendError(res, mapped)
         return
       }
 
       // 未预期的错误：完整堆栈只进服务端日志，客户端只拿到笼统信息
       console.error('[api] 未处理异常:', err)
-      json(res, 500, { error: '服务器内部错误', code: 'internal_error' })
+      sendError(res, { status: 500, message: '服务器内部错误', code: 'internal_error' })
     }
   }
 }
 
-interface MappedError {
+interface RouteError {
   status: number
   message: string
   code: string
 }
 
 /** 按操作类型映射约束错误：删除引用冲突为 409，写入关联缺失为 400。 */
-function mapDatabaseError(err: unknown, method: HttpMethod): MappedError | null {
+function mapDatabaseError(err: unknown, method: HttpMethod): RouteError | null {
   if (isUniqueViolation(err)) {
     return { status: 409, message: '和已有数据冲突了，请检查是否重复。', code: 'conflict' }
   }
