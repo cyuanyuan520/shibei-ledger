@@ -2,6 +2,12 @@
 
 面向个人的自部署记账 PWA，采用纸质小票风格界面。无需注册账号，使用单一访问密钥登录，所有账目数据保存在用户自己的 PostgreSQL 数据库中。
 
+<p>
+  <img src="./docs/screenshots/overview.png" alt="概览页" width="280" />
+  &nbsp;&nbsp;
+  <img src="./docs/screenshots/stats.png" alt="统计页" width="280" />
+</p>
+
 ## 功能特性
 
 - **日常记账**：支持支出、收入与转账，提供两级分类和多账户管理，账户余额随流水自动更新。
