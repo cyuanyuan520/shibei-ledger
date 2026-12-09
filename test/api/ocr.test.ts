@@ -229,6 +229,7 @@ describe('Vercel AI SDK 多协议客户端', () => {
     expect(headers.get('authorization')).toBe('Bearer sk-compat-key-001')
     const sent = JSON.parse(String(init.body))
     expect(sent.model).toBe('deepseek-chat')
+    expect(sent.reasoning_effort).toBe('none')
     expect(sent.messages[0]).toEqual({ role: 'system', content: 'sys rule' })
   })
 

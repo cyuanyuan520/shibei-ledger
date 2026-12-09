@@ -149,6 +149,7 @@ export async function callAiJson(options: AiJsonCallOptions): Promise<string> {
       messages: conversation,
       temperature,
       maxOutputTokens,
+      reasoning: 'none',
       maxRetries: 0,
       abortSignal: AbortSignal.timeout(timeoutMs),
     })
