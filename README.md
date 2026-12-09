@@ -1,12 +1,45 @@
-# 拾贝记账
+<div align="center">
 
-面向个人的自部署记账 PWA，采用纸质小票风格界面。无需注册账号，使用单一访问密钥登录，所有账目数据保存在用户自己的 PostgreSQL 数据库中。
+<img src="./public/icon.svg" alt="拾贝记账" width="72" />
+
+<h1>拾贝记账</h1>
+
+<p>面向个人的 Serverless 自部署记账 PWA，纸质小票界面，无需注册账号，数据保存在用户自己的 PostgreSQL 数据库中。</p>
+
+<p>
+  <img src="https://img.shields.io/badge/Web-PWA-EA580C?style=flat" alt="Web PWA" />
+  <img src="https://img.shields.io/badge/iOS-000000?style=flat&logo=apple&logoColor=white" alt="iOS" />
+  <img src="https://img.shields.io/badge/Android-3DDC84?style=flat&logo=android&logoColor=white" alt="Android" />
+  <img src="https://img.shields.io/badge/Serverless-111111?style=flat" alt="Serverless" />
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-2563EB?style=flat" alt="License AGPL-3.0" /></a>
+</p>
+
+<p>
+  <a href="#功能特性">功能特性</a> /
+  <a href="#部署指南">部署指南</a> /
+  <a href="#截屏自动记账">截屏自动记账</a> /
+  <a href="#本地开发">本地开发</a>
+</p>
+
+<p>
+  <a href="https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fcyuanyuan520%2Fshibei-ledger&env=DATABASE_URL,DATABASE_URL_UNPOOLED,APP_ACCESS_KEY,SESSION_SECRET,CRON_SECRET&project-name=shibei-ledger&repository-name=shibei-ledger">
+    <img src="https://vercel.com/button" alt="Deploy with Vercel" height="32" />
+  </a>
+  &nbsp;
+  <a href="https://console.neon.tech/signup">
+    <img src="./docs/assets/neon-button.svg" alt="Create Neon Database" height="32" />
+  </a>
+</p>
+
+<br />
 
 <p>
   <img src="./docs/screenshots/overview.png" alt="概览页" width="280" />
   &nbsp;&nbsp;
   <img src="./docs/screenshots/stats.png" alt="统计页" width="280" />
 </p>
+
+</div>
 
 ## 功能特性
 

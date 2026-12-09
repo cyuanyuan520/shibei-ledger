@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="142" height="32" viewBox="0 0 142 32" fill="none">
+  <rect x="0.5" y="0.5" width="141" height="31" rx="5.5" fill="#0C0D0D" stroke="#2D3131" />
+  <rect x="12" y="8" width="16" height="16" rx="3.5" fill="#00E599" />
+  <path d="M16 20V12.6C16 12.27 16.27 12 16.6 12H17.3L22.2 17.5V12.6C22.2 12.27 22.47 12 22.8 12H23.4C23.73 12 24 12.27 24 12.6V19.4C24 19.73 23.73 20 23.4 20H22.7L17.8 14.5V19.4C17.8 19.73 17.53 20 17.2 20H16Z" fill="#0C0D0D" />
+  <line x1="36" y1="6" x2="36" y2="26" stroke="#2D3131" />
+  <text x="89" y="20" text-anchor="middle" fill="#F5F7F7" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="500">Neon DB</text>
+</svg>
