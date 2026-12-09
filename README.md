@@ -20,9 +20,9 @@
 
 ## 部署
 
-需要 Node.js 20.19+、一个 Neon 数据库和一个 Vercel 账户。
+开始前先装好 Node.js 20.19 或更高版本，再准备一个 Neon 数据库和一个 Vercel 账户。
 
-### 1. 拉代码
+### 1. 下载代码
 
 ```bash
 git clone https://github.com/cyuanyuan520/shibei-ledger.git
@@ -31,66 +31,74 @@ npm install
 cp .env.example .env.local
 ```
 
+`cp` 这一步是把配置模板复制成 `.env.local`，后面的变量都填在这个文件里。
+
 ### 2. 填环境变量
 
-在 `.env.local` 里填这 5 个变量，稍后 Vercel 里填一样的值：
+打开 `.env.local`，把这 5 个变量填上。后面部署到 Vercel 时还要再填一遍，值保持一致。
 
 | 变量 | 填什么 |
 |---|---|
-| `DATABASE_URL` | 应用连数据库用。填 Neon 的 `-pooler` 地址，保留 `sslmode=require` |
-| `DATABASE_URL_UNPOOLED` | 建表、迁移用。填 Neon 的直连地址，同样保留 `sslmode=require` |
-| `APP_ACCESS_KEY` | 登录时输入的访问密钥，至少 16 位 |
-| `SESSION_SECRET` | 会话签名密钥，至少 32 位，不能和访问密钥相同 |
-| `CRON_SECRET` | 定时任务密钥，至少 16 位，不要复用访问密钥；不填的话每天的补记任务会失败 |
+| `DATABASE_URL` | 应用运行时连数据库的地址。填 Neon 上带 `-pooler` 的那个，结尾保留 `sslmode=require` |
+| `DATABASE_URL_UNPOOLED` | 建表用的直连地址。填 Neon 上不带 `-pooler` 的那个，同样保留 `sslmode=require` |
+| `APP_ACCESS_KEY` | 登录时要输入的访问密钥，至少 16 位 |
+| `SESSION_SECRET` | 给登录状态签名的密钥，至少 32 位，不能和访问密钥一样 |
+| `CRON_SECRET` | 定时任务用的密钥，至少 16 位，不要和访问密钥一样；不填的话每天的自动补记会失败 |
 
-不想自己编密码，跑 `npm run secrets`，它会把 `APP_ACCESS_KEY` 和 `SESSION_SECRET` 打印成能直接粘贴的两行。
+不想自己设密码，可以运行：
 
-`SESSION_TTL_DAYS` 可选，表示登录保持多少天，默认 400。
+```bash
+npm run secrets
+```
 
-### 3. 建表并写入预置数据
+它会直接打印 `APP_ACCESS_KEY` 和 `SESSION_SECRET` 两行，复制过去就能用。
+
+`SESSION_TTL_DAYS` 不是必填。它决定登录状态能保持多少天，默认 400 天。
+
+### 3. 建表、写入预置数据
 
 ```bash
 npm run db:setup
 ```
 
-跑完就有表、96 个分类和 5 个账户。命令可以重复执行，不会覆盖你改过的名字、归档状态和初始余额。
+执行完，数据库里会建好表，还会预置 96 个分类和 5 个账户，装好就能直接记账。这个命令可以重复跑，不会覆盖你改过的名称、归档状态和初始余额。
 
 ### 4. 部署到 Vercel
 
-把代码推到自己 fork 的 GitHub 仓库，在 Vercel 导入项目，填上第 2 步的 5 个变量，部署。
+把代码推到自己 fork 出来的 GitHub 仓库，在 Vercel 里导入它，填上第 2 步那 5 个变量，然后点部署。
 
-`vercel.json` 把函数固定在 `sin1`（新加坡）。Neon 数据库也建在新加坡，否则每次查询都要跨区跑。想换区域就同时改 Neon 和 `vercel.json` 里的 `regions`。
+有一点要注意：`vercel.json` 把函数固定在新加坡（`sin1`），Neon 数据库也建在新加坡，不然每次查数据库都要跨区域来回跑，会明显变慢。真要换区域，记得把 Neon 和 `vercel.json` 里的 `regions` 一起改。
 
-部署完打开网址，输入 `APP_ACCESS_KEY` 即可使用。
+部署完成后打开网址，输入 `APP_ACCESS_KEY` 就能用了。
 
 ### 5. 定时任务
 
-`vercel.json` 只有一条 cron：每天 UTC 17:00（北京时间次日 1 点）请求 `GET /api/cron`，按 `server/_lib/cron-jobs.ts` 里的任务数组依次执行。现在只有一个任务：把到期的周期账目补记进去，单次最多 800 笔，没补完下次接着补。
+`vercel.json` 里只配了一条定时任务：每天 UTC 17:00（北京时间第二天凌晨 1 点）访问一次 `GET /api/cron`。它按 `server/_lib/cron-jobs.ts` 里的任务列表顺序往下跑，目前只有一个任务，负责补记到期的周期账目。一次最多补 800 笔，没补完就留到下次接着补。
 
-Vercel 调用时会把 `CRON_SECRET` 放进 `Authorization: Bearer`，所以变量名不能改。保存或修改周期规则时会立刻补记一次，打开应用不会触发。想手动补，可以带登录 Cookie 调 `POST /api/recurring/run`。
+Vercel 调用这个地址时，会把 `CRON_SECRET` 的值放进请求头 `Authorization: Bearer` 里，所以这个变量名不能改。新建或修改周期规则时也会马上补记一次；只打开应用不会触发补记。想立刻补，可以带着登录 Cookie 调一下 `POST /api/recurring/run`。
 
 ### 6. 安装到手机
 
-- iPhone：用 Safari 打开，分享 → 添加到主屏幕。
-- Android：用 Chrome 打开，菜单 → 安装应用。
+- iPhone：用 Safari 打开，点分享，再选「添加到主屏幕」。
+- Android：用 Chrome 打开，点菜单，再选「安装应用」。
 
 ### 7. iOS 快捷指令自动记账（可选）
 
-配好 AI 接口后，`POST /api/transactions/ocr` 能把截屏文字解析成账目，直接写进数据库。
+配置好 AI 接口以后，就可以调用 `POST /api/transactions/ocr`，把截屏里的文字解析成账目写进数据库。
 
-默认用智谱的接口：先到 [智谱开放平台](https://open.bigmodel.cn) 注册账号、完成实名认证，再创建 API Key 填到 `AI_API_KEY`。没实名认证就拿不到能用的 Key。
+默认走智谱：先到 [智谱开放平台](https://open.bigmodel.cn) 注册，完成实名认证，再创建一个 API Key 填到 `AI_API_KEY`。没有实名认证就拿不到能用的 Key。
 
-想换成自定义模型：`AI_API_URL` 填完整接口地址，OpenAI 兼容端点直接填 `.../v1/chat/completions`，Anthropic 兼容端点填 `.../v1/messages`；`AI_MODEL` 填对方支持的模型名。变量也认 `ZHIPU_API_KEY`、`ZHIPU_API_URL`、`ZHIPU_MODEL` 这些别名。换别的服务后，智谱的实名认证和 Key 都不需要。
+不想用智谱也行。`AI_API_URL` 填对方完整的接口地址，OpenAI 兼容的服务填到 `.../v1/chat/completions`，Anthropic 兼容的填到 `.../v1/messages`；`AI_MODEL` 填对方支持的模型名。这几个变量也认 `ZHIPU_API_KEY`、`ZHIPU_API_URL`、`ZHIPU_MODEL` 这类别名。换了服务之后，智谱的账号和 Key 都用不上。
 
 | 变量 | 说明 |
 |---|---|
-| `AI_API_KEY` | 必填，模型服务的 API Key，也可写 `ZHIPU_API_KEY` |
-| `AI_API_URL` | 完整请求地址，默认 `https://open.bigmodel.cn/api/paas/v4/chat/completions`；换别的服务要填完整路径，程序不会补 |
-| `AI_MODEL` | 主模型，默认 `glm-4.7-flash` |
-| `AI_FALLBACK_MODELS` | 主模型报 429、529 或 5xx 时换用的模型，逗号分隔；用默认智谱地址和模型时默认 `glm-4.5-flash` |
-| `AI_THINKING` | `disabled` 或 `enabled`；不填时 GLM 4.5+ 默认关闭思考，其他模型不传这个参数 |
+| `AI_API_KEY` | 必填。模型服务的 API Key，也可以写成 `ZHIPU_API_KEY` |
+| `AI_API_URL` | 完整的接口地址，默认用智谱的 `https://open.bigmodel.cn/api/paas/v4/chat/completions`。换别的服务时路径要写全，程序不会帮你补 |
+| `AI_MODEL` | 使用的主模型，默认 `glm-4.7-flash` |
+| `AI_FALLBACK_MODELS` | 主模型返回 429、529 或 5xx 时改用的模型，多个用逗号隔开。用默认的智谱地址和模型时，默认是 `glm-4.5-flash` |
+| `AI_THINKING` | 填 `disabled` 或 `enabled`。不填的话，GLM 4.5 及以上默认关闭思考，其他模型就不传这个参数 |
 
-请求示例：
+可以先用 curl 试一下：
 
 ```bash
 curl -X POST https://<你的域名>/api/transactions/ocr \
@@ -99,14 +107,14 @@ curl -X POST https://<你的域名>/api/transactions/ocr \
   -d '{"ocrText": "截屏识别出的文字"}'
 ```
 
-返回里的 `summary` 是给人看的一句话结果。加 `"dryRun": true` 只解析、不写库。
+返回的 `summary` 是一句可以直接拿去显示的结果，比如记了多少钱、记到哪个分类。想先看看解析得对不对、暂时不写库，就在请求体里加 `"dryRun": true`。
 
-快捷指令这样做：
+快捷指令可以这样搭：
 
-1. 截屏。微信、支付宝的单笔账单详情最好，金额、时间、商户、付款方式都在。
-2. 从图像中提取文本。
-3. 获取 URL 内容：`POST https://<你的域名>/api/transactions/ocr`，标头 `Authorization: Bearer <APP_ACCESS_KEY>`，请求体选 JSON，`ocrText` 填上一步的文本。
-4. 取返回的 `summary`，用「显示通知」弹出来。
+1. 截屏。最好是微信、支付宝的单笔账单详情页，金额、时间、商户、付款方式都能拍全。
+2. 用「从图像中提取文本」把截屏里的字取出来。
+3. 用「获取 URL 内容」发请求：地址填 `POST https://<你的域名>/api/transactions/ocr`，标头加 `Authorization: Bearer <APP_ACCESS_KEY>`，请求体选 JSON，把 `ocrText` 设成上一步取到的文字。
+4. 从返回结果里取出 `summary`，用「显示通知」弹出来。
 
 ## 开发与验证
 
