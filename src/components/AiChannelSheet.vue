@@ -212,7 +212,11 @@ async function remove(): Promise<void> {
 
 <template>
   <Sheet :open="open" @update:open="emit('update:open', $event)">
-    <SheetContent side="bottom" class="gap-0 p-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <SheetContent
+      side="bottom"
+      class="gap-0 p-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      @open-auto-focus.prevent
+    >
       <SheetHeader class="page-x pt-5 pb-3 text-left">
         <SheetTitle class="font-mono text-[1.0625rem] font-semibold text-ink">
           {{ isEdit ? '编辑 AI 渠道' : '添加 AI 渠道' }}
@@ -302,12 +306,7 @@ async function remove(): Promise<void> {
 
         <div class="page-x mt-5">
           <label class="flex items-center justify-between gap-4" for="ai-channel-active">
-            <span>
-              <span class="block text-[0.9375rem] text-ink">设为当前使用</span>
-              <span class="mt-0.5 block text-[0.75rem] text-ink-faint">
-                同一时刻仅启用一个渠道，保存后自动切换
-              </span>
-            </span>
+            <span class="text-[0.9375rem] text-ink">设为当前使用</span>
             <Switch id="ai-channel-active" v-model="isActive" />
           </label>
         </div>
