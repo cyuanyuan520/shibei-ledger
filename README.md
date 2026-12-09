@@ -1,22 +1,22 @@
 # 拾贝记账
 
-一个自部署给自己用的记账 PWA，界面做成纸质小票的样子。不用注册账号，也不用管什么会员和云同步服务，一把访问密钥登录，所有账目都存在你自己的数据库里。
+面向个人的自部署记账 PWA，采用纸质小票风格界面。无需注册账号，使用单一访问密钥登录，所有账目数据保存在用户自己的 PostgreSQL 数据库中。
 
-## 主要功能
+## 功能特性
 
-- **日常记账**：支出、收入、转账，两级分类 + 多账户，账户余额随流水自动变动。
-- **预算与周期账**：支持月度总预算和一级分类预算（超支只提醒不拦着记账）；房租、订阅这类固定开支可以设周期规则，由定时任务每天自动补记。
-- **统计与导出**：概览页看当月收支和预算进度，统计页看分类占比、同比、近 6/12 个月趋势和消费习惯；支持 JSON 全量备份和 CSV 流水导出。
-- **离线 PWA**：装到手机主屏幕后，没网也能看流水、记账、改删，联网自动同步。
-- **截屏自动记账**：配合 iOS 快捷指令，把微信/支付宝账单截屏文字丢给 `/api/transactions/ocr`，让 AI 自动解析金额、分类和账户并入账。
+- **日常记账**：支持支出、收入与转账，提供两级分类和多账户管理，账户余额随流水自动更新。
+- **预算与周期账**：支持月度总预算与一级支出分类预算（超支仅提示，不限制记账）；支持按天、周、月、年设置周期规则，由定时任务每日自动补记。
+- **统计与导出**：概览页展示月度收支、结余与预算进度；统计页提供分类占比、同期对比、近 6/12 个月趋势与消费习惯分析；支持全量 JSON 备份与 CSV 流水导出。
+- **离线使用**：支持安装至手机主屏幕，首次联网同步后可在离线状态下查看、新增、修改和删除账目，恢复网络后自动同步。
+- **截屏自动记账**：提供 `/api/transactions/ocr` 接口，可配合 iOS 快捷指令提取微信或支付宝账单截屏文字，交由大模型解析后自动入账。
 
-定位是单人自用，目前**不做**多币种、深色模式、账单导入、标签和全文搜索。
+当前定位为单人自用，暂不支持多币种、深色模式、账单导入、标签及全文搜索。
 
-## 快速部署
+## 部署指南
 
-需要 **Node.js 20.19+**，以及一个 **Neon**（PostgreSQL）和一个 **Vercel** 账号，两者免费额度就够用。
+部署前需准备 **Node.js 20.19+**，以及 **Neon**（PostgreSQL）和 **Vercel** 账号，使用两者的免费额度即可运行。
 
-### 1. 拉代码并准备环境变量
+### 1. 获取代码并配置环境变量
 
 ```bash
 git clone https://github.com/cyuanyuan520/shibei-ledger.git
@@ -25,17 +25,17 @@ npm install
 cp .env.example .env.local
 ```
 
-在 `.env.local` 里填好下面 5 个必填变量（后面配 Vercel 时填同一套值）：
+编辑 `.env.local`，配置以下 5 个必填环境变量（后续在 Vercel 中使用相同配置）：
 
 | 变量 | 说明 |
 |---|---|
-| `DATABASE_URL` | Neon 带 `-pooler` 的连接串，保留 `sslmode=require`（应用读写用） |
-| `DATABASE_URL_UNPOOLED` | Neon 不带 `-pooler` 的直连串，保留 `sslmode=require`（建表迁移用） |
-| `APP_ACCESS_KEY` | 登录时输入的访问密钥，至少 16 位 |
-| `SESSION_SECRET` | 会话签名密钥，至少 32 位，别和 `APP_ACCESS_KEY` 相同 |
-| `CRON_SECRET` | 定时任务密钥，至少 16 位，也别和 `APP_ACCESS_KEY` 相同；不配的话周期账自动补记会失败 |
+| `DATABASE_URL` | Neon 带 `-pooler` 的连接地址，保留 `sslmode=require`，供应用运行时读写 |
+| `DATABASE_URL_UNPOOLED` | Neon 不带 `-pooler` 的直连地址，保留 `sslmode=require`，供数据库迁移使用 |
+| `APP_ACCESS_KEY` | 登录时使用的访问密钥，长度至少 16 位 |
+| `SESSION_SECRET` | 会话签名密钥，长度至少 32 位，不可与 `APP_ACCESS_KEY` 相同 |
+| `CRON_SECRET` | 定时任务校验密钥，长度至少 16 位，不可与 `APP_ACCESS_KEY` 相同；未配置时周期账每日补记将失败 |
 
-懒得自己编密钥可以直接跑 `npm run secrets`，会直接生成 `APP_ACCESS_KEY` 和 `SESSION_SECRET`。另外还有个可选的 `SESSION_TTL_DAYS`，控制登录态保留天数，默认 400 天。
+可运行 `npm run secrets` 生成随机的 `APP_ACCESS_KEY` 与 `SESSION_SECRET`。另提供可选变量 `SESSION_TTL_DAYS`，用于设置登录会话有效天数，默认及上限均为 400 天。
 
 ### 2. 初始化数据库
 
@@ -43,49 +43,44 @@ cp .env.example .env.local
 npm run db:setup
 ```
 
-会建好表并写入一套预置分类和常用账户，装完就能直接记。命令是幂等的，重复跑不会覆盖你改过的名字、归档状态和初始余额。
+该命令会创建数据表并写入预置分类与常用账户。重复执行时仅补齐缺失的预置项，不会覆盖已修改的名称、归档状态或初始余额。
 
 ### 3. 部署到 Vercel
 
-把仓库 fork 到自己账号，在 Vercel 导入并填好上面的环境变量即可部署。
+将仓库 fork 至个人账号后，在 Vercel 中导入项目并配置上述环境变量即可完成部署。
 
-> `vercel.json` 默认把函数固定在新加坡（`sin1`），Neon 建库时也建议选新加坡，不然跨区查库延迟会很明显。要换区域的话，Neon 和 `vercel.json` 里的 `regions` 一起改。
+- **区域选择**：`vercel.json` 默认将函数部署在新加坡区域（`sin1`），建议将 Neon 数据库建在同一区域以减少跨区延迟。如需更换区域，请同步修改 Neon 区域与 `vercel.json` 中的 `regions`。
+- **定时任务**：`vercel.json` 已配置每日北京时间凌晨 1:00（UTC 17:00）调用 `GET /api/cron`，用于补记到期的周期账目。只要在 Vercel 中配置了 `CRON_SECRET` 即可自动生效；新建或修改周期规则时也会立即补记一次。
 
-周期记账的定时任务已经写在 `vercel.json` 里（每天北京时间凌晨 1:00 触发 `GET /api/cron`），只要 Vercel 里配了 `CRON_SECRET` 就会自动跑起来。新建或修改周期规则时也会立即补记一次。
+部署完成后，访问站点并输入 `APP_ACCESS_KEY` 即可登录，并可将应用安装到手机主屏幕：
 
-部署完打开站点，用 `APP_ACCESS_KEY` 登录就能用：
+- **iOS**：使用 Safari 打开页面，点击分享按钮并选择「添加到主屏幕」。
+- **Android**：使用 Chrome 打开页面，点击浏览器菜单并选择「安装应用」。
 
-- **iPhone**：Safari 打开 → 分享 →「添加到主屏幕」
-- **Android**：Chrome 打开 → 菜单 →「安装应用」
+## 截屏自动记账（可选）
 
-## 截屏自动记账（iOS 快捷指令，可选）
+该功能通过 `POST /api/transactions/ocr` 将截屏识别出的账单文本解析为结构化记录并写入数据库。默认对接智谱开放平台，完成账号注册与实名认证后创建 API Key 并填入 `AI_API_KEY` 即可使用。
 
-想用截屏自动记账，先在环境变量里配上 AI 接口。默认对接智谱免费模型，去[智谱开放平台](https://open.bigmodel.cn)注册并完成实名认证，创建一个 API Key 填到 `AI_API_KEY` 就行。
-
-也可以换成任意 OpenAI 兼容或 Anthropic 兼容服务，把完整接口地址和模型名填上即可：
+接口同时支持任意 OpenAI 兼容或 Anthropic 兼容的大模型服务，可通过以下环境变量切换：
 
 | 变量 | 说明 |
 |---|---|
 | `AI_API_KEY` | 必填，模型服务的 API Key |
-| `AI_API_URL` | 完整接口地址，默认智谱 `https://open.bigmodel.cn/api/paas/v4/chat/completions`；换别家时要写到 `.../chat/completions` 或 `.../messages`，程序不会自动拼路径 |
-| `AI_MODEL` | 主模型，默认 `glm-4.7-flash` |
-| `AI_FALLBACK_MODELS` | 主模型遇到 429/529/5xx 时的备用模型，逗号分隔（默认智谱下自动回退 `glm-4.5-flash`） |
-| `AI_THINKING` | 可填 `disabled` / `enabled`；不填时仅对 GLM 4.5+ 默认关闭思考，其他模型不传该字段 |
+| `AI_API_URL` | 完整接口地址，默认使用智谱 `https://open.bigmodel.cn/api/paas/v4/chat/completions`；更换服务时需填写完整路径（`.../chat/completions` 或 `.../messages`），程序不做路径补全 |
+| `AI_MODEL` | 主模型名称，默认 `glm-4.7-flash` |
+| `AI_FALLBACK_MODELS` | 主模型返回 429、529 或 5xx 时的备用模型列表，多个模型以逗号分隔；使用默认智谱配置时自动回退至 `glm-4.5-flash` |
+| `AI_THINKING` | 思考模式开关，可填 `disabled` 或 `enabled`；未设置时仅对 GLM 4.5 及以上模型默认关闭思考，其他模型不传此字段 |
 
-（以上变量也兼容旧的 `ZHIPU_API_KEY`、`ZHIPU_API_URL`、`ZHIPU_MODEL` 等写法。）
+上述变量同时兼容 `ZHIPU_API_KEY`、`ZHIPU_API_URL`、`ZHIPU_MODEL`、`ZHIPU_FALLBACK_MODELS` 与 `ZHIPU_THINKING` 等旧名称。
 
-**iOS 快捷指令搭法：**
+### iOS 快捷指令配置
 
-1. **截屏**（微信或支付宝的单笔账单详情页最全，金额、时间、商户、付款方式都在里面）
-2. **从图像中提取文本**
-3. **获取 URL 内容**：
-   - URL：`https://<你的域名>/api/transactions/ocr`
-   - 方法：`POST`
-   - 请求头：`Authorization: Bearer <APP_ACCESS_KEY>`
-   - 请求体（JSON）：`{"ocrText": <上一步提取的文本>}`
-4. **显示通知**：从返回 JSON 里取出 `summary` 字段弹出来——成功时是入账摘要，失败时会直接告诉你报错原因。
+1. **截屏**：建议截取微信或支付宝的单笔账单详情页，以保留完整的金额、时间、商户与付款方式信息。
+2. **从图像中提取文本**：提取截屏中的原始文字。
+3. **获取 URL 内容**：向 `https://<你的域名>/api/transactions/ocr` 发送 `POST` 请求，添加请求头 `Authorization: Bearer <APP_ACCESS_KEY>`，请求体选择 JSON 并传入 `{"ocrText": <提取的文本>}`。
+4. **显示通知**：从响应 JSON 中读取 `summary` 字段作为通知内容。入账成功时返回记账摘要，接口异常时返回错误说明。
 
-搭之前可以先用 `curl` 测一下，加上 `"dryRun": true` 可以只看解析结果、不写库：
+配置前可通过 `curl` 验证接口是否正常；在请求体中加入 `"dryRun": true` 可仅返回解析结果而不写入数据库：
 
 ```bash
 curl -X POST https://<你的域名>/api/transactions/ocr \
@@ -94,28 +89,28 @@ curl -X POST https://<你的域名>/api/transactions/ocr \
   -d '{"ocrText": "美团外卖 支出 28.50 招商银行储蓄卡", "dryRun": true}'
 ```
 
-## 离线与数据说明
+## 离线与安全说明
 
-- **数据只走自己的库**：没有第三方统计和遥测，字体也是本地打包的；访问密钥只在服务端校验，登录态走 HttpOnly Cookie。想把所有设备踢下线，改掉 `SESSION_SECRET` 重新部署就行。
-- **离线怎么用**：首次必须联网登录并同步一次；之后离线可正常查看已同步账目并新增、修改、删除，恢复网络后自动补传。账户、分类、预算和周期规则的管理需要联网。
-- **注意浏览器清理**：未同步账目暂存在本机 IndexedDB，清除浏览器数据或卸载 PWA 会丢掉还没传上去的记录；退出登录前如果还有未同步记录会被拦住，避免误删。
+- **隐私与鉴权**：应用不包含第三方统计或遥测，字体随应用本地打包。访问密钥仅在服务端校验，会话通过 HttpOnly Cookie 维护；如需使所有设备的登录态失效，更换 `SESSION_SECRET` 并重新部署即可。
+- **离线能力**：首次使用须联网登录并完成初始同步；之后离线状态下可查看已同步账目并进行新增、修改和删除操作，恢复网络后自动同步。账户、分类、预算与周期规则管理需在联网状态下进行。
+- **本地存储**：未同步操作暂存于浏览器 IndexedDB 中，清除浏览器数据或卸载 PWA 可能导致尚未同步的记录丢失。存在待同步记录时，应用会阻止退出登录以避免误删。
 
 ## 本地开发
 
 ```bash
-npm run dev        # 启动开发服务（默认 http://127.0.0.1:5173，前后端一起起）
-npm run dev:lan    # 局域网真机调试（会暴露开发服务，仅在可信网络用）
+npm run dev        # 启动本地开发服务（默认 http://127.0.0.1:5173，同时提供前端与 API）
+npm run dev:lan    # 面向局域网开放开发服务，便于真机调试，仅限可信网络使用
 npm run typecheck  # 类型检查
-npm test           # 单元测试
-npm run build      # 生产构建
+npm test           # 运行单元测试
+npm run build      # 构建生产产物
 ```
 
-数据库迁移、演示数据、浏览器测试、字体子集生成等脚本都在 [package.json](./package.json) 里。注意 `npm run test:e2e` 会直接读写真实数据库，千万别对着生产库跑。
+数据库迁移、演示数据写入、浏览器测试及资源生成等其他脚本请查阅 [package.json](./package.json)。执行 `npm run test:e2e` 时会直接读写真实数据库，请务必使用独立的测试数据库。
 
-## 技术栈与协议
+## 技术栈与许可
 
-Vue 3、TypeScript、Vite、Tailwind CSS v4、shadcn-vue、Pinia、Dexie、Drizzle ORM、Neon PostgreSQL、Vercel Serverless。
+项目基于 Vue 3、TypeScript、Vite、Tailwind CSS v4、shadcn-vue、Pinia、Dexie、Drizzle ORM、Neon PostgreSQL 与 Vercel Serverless 构建。
 
-数字和英文用 [IBM Plex Mono](https://github.com/IBM/plex)，中文用 [缝合像素字体](https://github.com/TakWolf/fusion-pixel-font)子集，字体协议均为 OFL-1.1（见 [OFL.txt](./src/assets/fonts/OFL.txt)）。
+界面中的数字与拉丁字符使用 [IBM Plex Mono](https://github.com/IBM/plex)，中文使用 [缝合像素字体](https://github.com/TakWolf/fusion-pixel-font) 子集，两者均采用 OFL-1.1 许可（详见 [OFL.txt](./src/assets/fonts/OFL.txt)）。
 
-代码采用 [AGPL-3.0](./LICENSE) 协议开源。自用免费、随便改；如果把改过的版本部署出来给别人用，需要公开修改后的源码。
+本项目基于 [AGPL-3.0](./LICENSE) 协议开源：可自由使用与修改，若将修改后的版本部署对外提供网络服务，须公开相应的修改源码。
