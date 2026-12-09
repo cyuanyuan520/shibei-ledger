@@ -72,8 +72,14 @@ npm run db:setup
 
 1. **截屏**：建议截取微信或支付宝的单笔账单详情页，以保留完整的金额、时间、商户与付款方式信息。
 2. **从图像中提取文本**：提取截屏中的原始文字。
-3. **获取 URL 内容**：向 `https://<你的域名>/api/transactions/ocr` 发送 `POST` 请求，添加请求头 `Authorization: Bearer <APP_ACCESS_KEY>`，请求体选择 JSON 并传入 `{"ocrText": <提取的文本>}`。
-4. **显示通知**：从响应 JSON 中读取 `summary` 字段作为通知内容。入账成功时返回记账摘要，接口异常时返回错误说明。
+3. **获取 URL 内容**：向 `https://<你的域名>/api/transactions/ocr` 发送 `POST` 请求，请求头添加 `X-Api-Key: <APP_ACCESS_KEY>`（也支持 `Authorization: Bearer <APP_ACCESS_KEY>`）和 `Content-Type: application/json`，请求体选择 JSON，传入 `ocrText`（设为「图像中的文本」）以及可选布尔字段 `dryRun`（正式记账填 `False`）。
+4. **获取词典值并显示通知**：在「URL 的内容」中获取 `summary` 的值，并通过「显示通知」展示。入账成功时返回记账摘要，接口异常时返回错误说明。
+
+<p>
+  <img src="./docs/screenshots/shortcut-1.jpg" alt="快捷指令配置示例（截屏与请求部分）" width="280" />
+  <br />
+  <img src="./docs/screenshots/shortcut-2.png" alt="快捷指令配置示例（解析响应与通知部分）" width="280" />
+</p>
 
 配置前可通过 `curl` 验证接口是否正常；在请求体中加入 `"dryRun": true` 可仅返回解析结果而不写入数据库：
 
