@@ -436,7 +436,7 @@ async function logout(): Promise<void> {
           </div>
           <div class="flex items-baseline justify-between gap-4 py-2.5">
             <dt class="text-[0.875rem] text-ink-soft">许可证</dt>
-            <dd class="text-[0.875rem] text-ink">MIT</dd>
+            <dd class="text-[0.875rem] text-ink">AGPL-3.0</dd>
           </div>
         </dl>
 

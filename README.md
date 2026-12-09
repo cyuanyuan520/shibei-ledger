@@ -225,4 +225,4 @@ Vue 3、TypeScript、Vite、Tailwind CSS v4、shadcn-vue、Pinia、Vue Router、
 
 数字与拉丁字母使用 [IBM Plex Mono](https://github.com/IBM/plex)，中文使用 [缝合像素字体](https://github.com/TakWolf/fusion-pixel-font)的子集。字体许可为 OFL-1.1，见 `src/assets/fonts/OFL.txt`。
 
-项目采用 MIT 许可，见 [LICENSE](./LICENSE)。
+项目采用 [AGPL-3.0](./LICENSE)，Copyright © 2026 cyuanyuan520。可以免费用、随便改；如果把改过的版本放到网上给别人用，就要公开改过的源码。
