@@ -18,7 +18,8 @@
   <a href="#功能特性">功能特性</a> /
   <a href="#部署指南">部署指南</a> /
   <a href="#自动记账">自动记账</a> /
-  <a href="#本地开发">本地开发</a>
+  <a href="#本地开发">本地开发</a> /
+  <a href="https://linux.do/">LINUX DO</a>
 </p>
 
 <p>
