@@ -110,7 +110,7 @@ npm run db:setup
 | OpenAI | `@ai-sdk/openai` | `https://api.openai.com/v1` |
 | Anthropic | `@ai-sdk/anthropic` | `https://api.anthropic.com/v1` |
 
-<p>
+<p align="center">
   <img src="./docs/screenshots/ai-channel-list.jpg" alt="设置页 AI 渠道列表" width="280" />
   <br />
   <img src="./docs/screenshots/ai-channel-form.jpg" alt="添加 AI 渠道表单" width="280" />
@@ -123,7 +123,7 @@ npm run db:setup
 3. **获取 URL 内容**：向 `https://<你的域名>/api/transactions/ocr` 发送 `POST` 请求，请求头添加 `X-Api-Key: <APP_ACCESS_KEY>`（也支持 `Authorization: Bearer <APP_ACCESS_KEY>`）和 `Content-Type: application/json`，请求体选择 JSON，传入 `ocrText`（设为「图像中的文本」）以及可选布尔字段 `dryRun`（正式记账填 `False`）。
 4. **获取词典值并显示通知**：在「URL 的内容」中获取 `summary` 的值，并通过「显示通知」展示。入账成功时返回记账摘要，接口异常时返回错误说明。
 
-<p>
+<p align="center">
   <img src="./docs/screenshots/shortcut-1.jpg" alt="快捷指令配置示例（截屏与请求部分）" width="280" />
   <br />
   <img src="./docs/screenshots/shortcut-2.png" alt="快捷指令配置示例（解析响应与通知部分）" width="280" />
