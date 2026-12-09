@@ -17,7 +17,7 @@
 <p>
   <a href="#功能特性">功能特性</a> /
   <a href="#部署指南">部署指南</a> /
-  <a href="#截屏自动记账">截屏自动记账</a> /
+  <a href="#自动记账">自动记账</a> /
   <a href="#本地开发">本地开发</a>
 </p>
 
@@ -47,7 +47,7 @@
 - **预算与周期账**：支持月度总预算与一级支出分类预算（超支仅提示，不限制记账）；支持按天、周、月、年设置周期规则，由定时任务每日自动补记。
 - **统计与导出**：概览页展示月度收支、结余与预算进度；统计页提供分类占比、同期对比、近 6/12 个月趋势与消费习惯分析；支持全量 JSON 备份与 CSV 流水导出。
 - **离线使用**：支持安装至手机主屏幕，首次联网同步后可在离线状态下查看、新增、修改和删除账目，恢复网络后自动同步。
-- **截屏自动记账**：提供 `/api/transactions/ocr` 接口，可配合 iOS 快捷指令提取微信或支付宝账单截屏文字，交由大模型解析后自动入账。
+- **自动记账**：提供 `/api/transactions/ocr` 接口，可配合 iOS 快捷指令提取微信或支付宝账单截屏文字，交由大模型解析后自动入账。
 
 当前定位为单人自用，暂不支持多币种、深色模式、账单导入、标签及全文搜索。
 
@@ -96,11 +96,11 @@ npm run db:setup
 - **iOS**：使用 Safari 打开页面，点击分享按钮并选择「添加到主屏幕」。
 - **Android**：使用 Chrome 打开页面，点击浏览器菜单并选择「安装应用」。
 
-## 截屏自动记账
+## 自动记账
 
 该功能通过 `POST /api/transactions/ocr` 将截屏识别出的账单文本解析为结构化记录并写入数据库。AI 渠道在应用内「设置 → AI 渠道」配置并保存在数据库中，不绑定特定平台，支持添加多个渠道、单选切换启用，并内置账单解析测试。
 
-### AI 渠道协议
+### AI 渠道配置
 
 底层使用 Vercel AI SDK，支持三种协议，填写对应服务的 Base URL、API Key 与模型名称即可：
 
@@ -109,6 +109,12 @@ npm run db:setup
 | OpenAI 兼容 | `@ai-sdk/openai-compatible` | `https://api.deepseek.com/v1` |
 | OpenAI | `@ai-sdk/openai` | `https://api.openai.com/v1` |
 | Anthropic | `@ai-sdk/anthropic` | `https://api.anthropic.com/v1` |
+
+<p>
+  <img src="./docs/screenshots/ai-channel-list.jpg" alt="设置页 AI 渠道列表" width="280" />
+  <br />
+  <img src="./docs/screenshots/ai-channel-form.jpg" alt="添加 AI 渠道表单" width="280" />
+</p>
 
 ### iOS 快捷指令配置
 
