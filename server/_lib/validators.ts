@@ -2,6 +2,7 @@
 import { z } from 'zod'
 import {
   ACCOUNT_KINDS,
+  AI_PROTOCOLS,
   CATEGORY_KINDS,
   RECURRENCE_FREQUENCIES,
   TRANSACTION_KINDS,
@@ -283,6 +284,65 @@ export const recurringUpdateSchema = z
   })
 
 // 
+// AI 渠道
+// 
+
+const aiProtocol = z.enum(AI_PROTOCOLS)
+
+const aiBaseUrl = z
+  .string()
+  .trim()
+  .min(1, 'Base URL 不能为空')
+  .max(500, 'Base URL 过长')
+  .refine((value) => {
+    try {
+      const parsed = new URL(value)
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+    } catch {
+      return false
+    }
+  }, 'Base URL 必须是合法的 http(s) 地址')
+  .transform((value) => value.replace(/\/+$/, ''))
+
+const aiApiKey = z.string().trim().min(1, 'API Key 不能为空').max(500, 'API Key 过长')
+const aiModel = name(120, '模型名')
+
+export const aiChannelCreateSchema = z.object({
+  name: name(40, '渠道名'),
+  protocol: aiProtocol,
+  baseUrl: aiBaseUrl,
+  apiKey: aiApiKey,
+  model: aiModel,
+  isActive: z.boolean().optional(),
+})
+
+export const aiChannelUpdateSchema = z.object({
+  name: name(40, '渠道名').optional(),
+  protocol: aiProtocol.optional(),
+  baseUrl: aiBaseUrl.optional(),
+  apiKey: aiApiKey.optional(),
+  model: aiModel.optional(),
+  isActive: z.boolean().optional(),
+})
+
+export const aiChannelTestSchema = z
+  .object({
+    channelId: uuid.optional(),
+    protocol: aiProtocol.optional(),
+    baseUrl: aiBaseUrl.optional(),
+    apiKey: aiApiKey.optional(),
+    model: aiModel.optional(),
+    ocrText: z.string().trim().min(1, '测试文本不能为空').max(20_000, '测试文本过长'),
+  })
+  .superRefine((value, ctx) => {
+    if (value.channelId) return
+    if (!value.protocol) ctx.addIssue({ code: 'custom', message: '请选择协议', path: ['protocol'] })
+    if (!value.baseUrl) ctx.addIssue({ code: 'custom', message: 'Base URL 不能为空', path: ['baseUrl'] })
+    if (!value.apiKey) ctx.addIssue({ code: 'custom', message: 'API Key 不能为空', path: ['apiKey'] })
+    if (!value.model) ctx.addIssue({ code: 'custom', message: '模型名不能为空', path: ['model'] })
+  })
+
+// 
 // 导出
 // 
 
@@ -313,6 +373,9 @@ export type BudgetQueryInput = z.infer<typeof budgetQuerySchema>
 export type RecurringCreateInput = z.infer<typeof recurringCreateSchema>
 export type RecurringUpdateInput = z.infer<typeof recurringUpdateSchema>
 export type ExportQueryInput = z.infer<typeof exportQuerySchema>
+export type AiChannelCreateInput = z.infer<typeof aiChannelCreateSchema>
+export type AiChannelUpdateInput = z.infer<typeof aiChannelUpdateSchema>
+export type AiChannelTestInput = z.infer<typeof aiChannelTestSchema>
 
 /** 为了在导出与预算接口里复用 */
 export { amountCents, dateKey, monthKey, uuid }

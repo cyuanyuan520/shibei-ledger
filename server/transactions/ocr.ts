@@ -1,14 +1,12 @@
-/** iOS 快捷指令 OCR 自动记账接口：接收原始 OCR 文本，调用智谱 glm-4.7-flash 解析并落库。 */
-import { asc, isNull } from 'drizzle-orm'
+/** iOS 快捷指令 OCR 自动记账接口：接收原始 OCR 文本，调用已启用的 AI 渠道解析并落库。 */
 import type { OcrTransactionResponse } from '../../shared/contracts.ts'
-import { accounts, categories, transactions } from '../../db/schema.ts'
+import { transactions } from '../../db/schema.ts'
+import { loadActiveAiChannel, loadActiveCatalog } from '../_lib/ai-channels.ts'
 import { readSession, verifyAccessKey } from '../_lib/auth.ts'
 import { db } from '../_lib/db.ts'
 import {
   buildOcrSummary,
   extractBillFromOcr,
-  type OcrAccountOption,
-  type OcrCategoryOption,
 } from '../_lib/ocr-bill.ts'
 import { todayInAppZone } from '../_lib/period.ts'
 import { loadTransaction } from '../_lib/queries.ts'
@@ -50,37 +48,6 @@ async function authenticateOcrRequest(req: ApiRequest, res: ApiResponse): Promis
   }
 }
 
-async function loadActiveCatalog(): Promise<{
-  categories: OcrCategoryOption[]
-  accounts: OcrAccountOption[]
-}> {
-  const [catRows, accRows] = await Promise.all([
-    db()
-      .select({
-        id: categories.id,
-        name: categories.name,
-        kind: categories.kind,
-        parentId: categories.parentId,
-        seedKey: categories.seedKey,
-      })
-      .from(categories)
-      .where(isNull(categories.archivedAt))
-      .orderBy(asc(categories.sortOrder), asc(categories.name)),
-    db()
-      .select({
-        id: accounts.id,
-        name: accounts.name,
-        kind: accounts.kind,
-        seedKey: accounts.seedKey,
-      })
-      .from(accounts)
-      .where(isNull(accounts.archivedAt))
-      .orderBy(asc(accounts.sortOrder), asc(accounts.name)),
-  ])
-
-  return { categories: catRows, accounts: accRows }
-}
-
 export default route(
   {
     POST: async (req, res) => {
@@ -92,18 +59,26 @@ export default route(
       }
       const input = parseBody(req, ocrTransactionCreateSchema)
 
+      const activeChannel = await loadActiveAiChannel()
+      if (!activeChannel) {
+        throw new ApiError(400, '尚未在设置中配置并启用 AI 渠道。', 'ai_not_configured')
+      }
+
       const { categories: activeCategories, accounts: activeAccounts } = await loadActiveCatalog()
       const today = todayInAppZone()
 
-      const parsed = await extractBillFromOcr({
-        ocrText: input.ocrText,
-        today,
-        categories: activeCategories,
-        accounts: activeAccounts,
-        overrideOccurredOn: input.occurredOn,
-        overrideAccountId: input.accountId,
-        defaultAccountId: input.defaultAccountId,
-      })
+      const parsed = await extractBillFromOcr(
+        {
+          ocrText: input.ocrText,
+          today,
+          categories: activeCategories,
+          accounts: activeAccounts,
+          overrideOccurredOn: input.occurredOn,
+          overrideAccountId: input.accountId,
+          defaultAccountId: input.defaultAccountId,
+        },
+        { channel: activeChannel },
+      )
 
       if (input.dryRun) {
         const payload: OcrTransactionResponse = {

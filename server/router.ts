@@ -1,6 +1,9 @@
 /** 所有公开 API 由同一入口分发，静态路径优先，路径参数不读取查询字符串。 */
 import accounts from './accounts/index.ts'
 import account from './accounts/[id].ts'
+import aiChannels from './ai-channels/index.ts'
+import aiChannel from './ai-channels/[id].ts'
+import testAiChannel from './ai-channels/test.ts'
 import login from './auth/login.ts'
 import logout from './auth/logout.ts'
 import session from './auth/session.ts'
@@ -24,6 +27,8 @@ import { json, type ApiRequest, type ApiResponse, type Handler } from './_lib/ht
 
 const exactRoutes = new Map<string, Handler>([
   ['accounts', accounts],
+  ['ai-channels', aiChannels],
+  ['ai-channels/test', testAiChannel],
   ['auth/login', login],
   ['auth/logout', logout],
   ['auth/session', session],
@@ -43,6 +48,7 @@ const exactRoutes = new Map<string, Handler>([
 
 const resourceRoutes = new Map<string, Handler>([
   ['accounts', account],
+  ['ai-channels', aiChannel],
   ['budgets', budget],
   ['categories', category],
   ['recurring', recurringRule],

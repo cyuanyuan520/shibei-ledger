@@ -4,7 +4,7 @@ import type { OcrTransactionParsedDto } from '../../shared/contracts.ts'
 import type { AccountKind, CategoryKind, TransactionKind } from '../../shared/domain.ts'
 import { ApiError } from './http.ts'
 import { MAX_AMOUNT_CENTS } from './validators.ts'
-import { callZhipuJson, type ChatMessage } from './zhipu.ts'
+import { callAiJson, type AiChannelConfig, type ChatMessage } from './ai.ts'
 
 export interface OcrCategoryOption {
   id: string
@@ -281,7 +281,7 @@ const FEW_SHOT_ASSISTANT_3 = JSON.stringify({
   confidence: 0.93,
 })
 
-/** 构造发往智谱 glm-4.7-flash 的完整提示词消息序列。 */
+/** 构造发往大模型的完整提示词消息序列。 */
 export function buildOcrBillMessages(ctx: OcrExtractionContext): ChatMessage[] {
   const userContent = [
     `当前日期参考：${ctx.today}（仅作参考；若原文没有出现年月日，occurredOn 必须返回 null）`,
@@ -696,13 +696,14 @@ export function resolveOcrBill(
   }
 }
 
-/** 端到端执行：构造提示词 → 调用智谱 glm-4.7-flash → 校验映射。 */
+/** 端到端执行：构造提示词 → 调用已选 AI 渠道 → 校验映射。 */
 export async function extractBillFromOcr(
   ctx: OcrExtractionContext,
-  options: { fetchImpl?: typeof fetch; timeoutMs?: number } = {},
+  options: { channel: AiChannelConfig; fetchImpl?: typeof fetch; timeoutMs?: number },
 ): Promise<OcrTransactionParsedDto> {
   const messages = buildOcrBillMessages(ctx)
-  const jsonText = await callZhipuJson({
+  const jsonText = await callAiJson({
+    channel: options.channel,
     messages,
     fetchImpl: options.fetchImpl,
     timeoutMs: options.timeoutMs,

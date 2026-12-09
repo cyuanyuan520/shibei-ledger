@@ -12,7 +12,13 @@ import {
   type OcrAccountOption,
   type OcrCategoryOption,
 } from '../../server/_lib/ocr-bill.ts'
-import { callZhipuJson, extractJsonText, resolveAiEndpoint } from '../../server/_lib/zhipu.ts'
+import {
+  callAiJson,
+  extractJsonText,
+  maskApiKey,
+  normalizeBaseUrl,
+  type AiChannelConfig,
+} from '../../server/_lib/ai.ts'
 import handler from '../../server/transactions/ocr.ts'
 
 const {
@@ -57,7 +63,16 @@ vi.mock('../../server/_lib/ocr-bill.ts', async (importOriginal) => {
 })
 
 const ACCESS_KEY = 'ocr-test-access-key-0001'
-const ZHIPU_KEY = 'zhipu-test-secret-key-0001'
+
+const SAMPLE_CHANNEL: AiChannelConfig & { id: string; name: string; isActive: boolean } = {
+  id: '22222222-2222-4222-8222-222222222222',
+  name: '测试渠道',
+  protocol: 'openai-compatible',
+  baseUrl: 'https://api.example.com/v1',
+  apiKey: 'sk-test-channel-key-0001',
+  model: 'deepseek-chat',
+  isActive: true,
+}
 
 const SAMPLE_CATEGORIES: OcrCategoryOption[] = [
   { id: 'cat-dining', name: '餐饮', kind: 'expense', parentId: null, seedKey: 'expense.dining' },
@@ -89,8 +104,18 @@ function makeSelectChain(rows: unknown[]) {
     from: () => ({
       where: () => ({
         orderBy: async () => rows,
+        limit: async () => rows,
       }),
     }),
+  }
+}
+
+function queueOcrSelects(channel: typeof SAMPLE_CHANNEL | null = SAMPLE_CHANNEL) {
+  mockSelect.mockReturnValueOnce(makeSelectChain(channel ? [channel] : []))
+  if (channel) {
+    mockSelect
+      .mockReturnValueOnce(makeSelectChain(SAMPLE_CATEGORIES))
+      .mockReturnValueOnce(makeSelectChain(SAMPLE_ACCOUNTS))
   }
 }
 
@@ -136,15 +161,12 @@ async function callEndpoint(options: {
 
 beforeEach(() => {
   vi.stubEnv('APP_ACCESS_KEY', ACCESS_KEY)
-  vi.stubEnv('ZHIPU_API_KEY', ZHIPU_KEY)
   vi.stubEnv('APP_TIME_ZONE', 'Asia/Shanghai')
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-12-05T02:00:00+08:00'))
 
   mockSelect.mockReset()
-  mockSelect
-    .mockReturnValueOnce(makeSelectChain(SAMPLE_CATEGORIES))
-    .mockReturnValueOnce(makeSelectChain(SAMPLE_ACCOUNTS))
+  queueOcrSelects()
   mockInsert.mockReset()
   mockLoadTransaction.mockReset()
   mockReadSession.mockReset().mockResolvedValue(null)
@@ -161,139 +183,151 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('智谱 glm-4.7-flash 客户端', () => {
-  test('extractJsonText 可剥离 <think> 标签、Markdown 代码块与前后多余文案', () => {
+describe('Vercel AI SDK 多协议客户端', () => {
+  test('extractJsonText、normalizeBaseUrl 与 maskApiKey 行为正确', () => {
     const raw = `<think>分析左右分栏...</think>\n\`\`\`json\n{"isBill":true,"amount":36.63}\n\`\`\`\n完成`
     expect(extractJsonText(raw)).toBe('{"isBill":true,"amount":36.63}')
+    expect(normalizeBaseUrl('https://api.example.com/v1///')).toBe('https://api.example.com/v1')
+    expect(() => normalizeBaseUrl('not-a-url')).toThrow(/合法的 http\(s\) 地址/)
+    expect(maskApiKey('sk-1234567890abcd')).toBe('sk-1••••abcd')
+    expect(maskApiKey('short')).toBe('••••')
   })
 
-  test('默认以 glm-4.7-flash、关闭思考和 json_object 格式调用官方接口', async () => {
+  test('通过 @ai-sdk/openai-compatible 调用 /chat/completions 并解析响应', async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({
-      choices: [{ message: { content: '{"isBill":true,"amount":15.19}' } }],
-    }), { status: 200 }))
+      id: 'chatcmpl-1',
+      object: 'chat.completion',
+      created: 1700000000,
+      model: 'deepseek-chat',
+      choices: [{
+        index: 0,
+        message: { role: 'assistant', content: '{"isBill":true,"amount":15.19}' },
+        finish_reason: 'stop',
+      }],
+      usage: { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 },
+    }), { status: 200, headers: { 'content-type': 'application/json' } }))
 
-    const result = await callZhipuJson({
-      messages: [{ role: 'user', content: '测试' }],
+    const result = await callAiJson({
+      channel: {
+        protocol: 'openai-compatible',
+        baseUrl: 'https://api.example.com/v1/',
+        apiKey: 'sk-compat-key-001',
+        model: 'deepseek-chat',
+      },
+      messages: [
+        { role: 'system', content: 'sys rule' },
+        { role: 'user', content: '测试' },
+      ],
       fetchImpl: fetchMock as unknown as typeof fetch,
     })
 
     expect(result).toBe('{"isBill":true,"amount":15.19}')
     expect(fetchMock).toHaveBeenCalledTimes(1)
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
-    expect(url).toBe('https://open.bigmodel.cn/api/paas/v4/chat/completions')
-    expect((init.headers as Record<string, string>).authorization).toBe(`Bearer ${ZHIPU_KEY}`)
+    expect(url).toBe('https://api.example.com/v1/chat/completions')
+    const headers = new Headers(init.headers)
+    expect(headers.get('authorization')).toBe('Bearer sk-compat-key-001')
     const sent = JSON.parse(String(init.body))
-    expect(sent.model).toBe('glm-4.7-flash')
-    expect(sent.thinking).toEqual({ type: 'disabled' })
-    expect(sent.response_format).toEqual({ type: 'json_object' })
-    expect(sent.temperature).toBe(0.1)
+    expect(sent.model).toBe('deepseek-chat')
+    expect(sent.messages[0]).toEqual({ role: 'system', content: 'sys rule' })
   })
 
-  test('缺少 ZHIPU_API_KEY 抛出 missing_env，超时返回 504，上游错误返回 502', async () => {
-    vi.stubEnv('ZHIPU_API_KEY', '')
-    await expect(callZhipuJson({ messages: [] })).rejects.toMatchObject({
-      status: 500,
-      code: 'missing_env',
+  test('通过 @ai-sdk/openai 调用官方协议端点并解析响应', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({
+      id: 'resp_1',
+      object: 'response',
+      created_at: 1700000000,
+      model: 'gpt-4.1-mini',
+      output: [{
+        type: 'message',
+        id: 'msg_1',
+        role: 'assistant',
+        status: 'completed',
+        content: [{ type: 'output_text', text: '{"isBill":true,"amount":24.50}', annotations: [] }],
+      }],
+      usage: { input_tokens: 10, output_tokens: 10, total_tokens: 20 },
+    }), { status: 200, headers: { 'content-type': 'application/json' } }))
+
+    const result = await callAiJson({
+      channel: {
+        protocol: 'openai',
+        baseUrl: 'https://api.openai.com/v1',
+        apiKey: 'sk-openai-key-002',
+        model: 'gpt-4.1-mini',
+      },
+      messages: [
+        { role: 'system', content: 'sys rule' },
+        { role: 'user', content: 'bill text' },
+      ],
+      fetchImpl: fetchMock as unknown as typeof fetch,
     })
 
-    vi.stubEnv('ZHIPU_API_KEY', ZHIPU_KEY)
+    expect(result).toBe('{"isBill":true,"amount":24.50}')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('https://api.openai.com/v1/responses')
+    const headers = new Headers(init.headers)
+    expect(headers.get('authorization')).toBe('Bearer sk-openai-key-002')
+  })
+
+  test('通过 @ai-sdk/anthropic 调用 /messages 并解析响应', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({
+      id: 'msg_anthropic_1',
+      type: 'message',
+      role: 'assistant',
+      model: 'claude-3-5-haiku-latest',
+      content: [{ type: 'text', text: '{"isBill":true,"amount":8.88}' }],
+      stop_reason: 'end_turn',
+      usage: { input_tokens: 10, output_tokens: 10 },
+    }), { status: 200, headers: { 'content-type': 'application/json' } }))
+
+    const result = await callAiJson({
+      channel: {
+        protocol: 'anthropic',
+        baseUrl: 'https://api.anthropic.com/v1',
+        apiKey: 'sk-ant-key-003',
+        model: 'claude-3-5-haiku-latest',
+      },
+      messages: [
+        { role: 'system', content: 'sys rule' },
+        { role: 'user', content: 'bill text' },
+      ],
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    })
+
+    expect(result).toBe('{"isBill":true,"amount":8.88}')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('https://api.anthropic.com/v1/messages')
+    const headers = new Headers(init.headers)
+    expect(headers.get('x-api-key')).toBe('sk-ant-key-003')
+    expect(headers.get('anthropic-version')).toBeTruthy()
+    const sent = JSON.parse(String(init.body))
+    expect(sent.model).toBe('claude-3-5-haiku-latest')
+  })
+
+  test('超时返回 504，上游错误返回 502 且脱敏 API Key', async () => {
     const timeoutErr = Object.assign(new Error('timeout'), { name: 'TimeoutError' })
     await expect(
-      callZhipuJson({
-        messages: [],
+      callAiJson({
+        channel: SAMPLE_CHANNEL,
+        messages: [{ role: 'user', content: '测试' }],
         fetchImpl: vi.fn().mockRejectedValue(timeoutErr) as unknown as typeof fetch,
       }),
     ).rejects.toMatchObject({ status: 504, code: 'ai_service_error' })
 
     const badStatusFetch = vi.fn(async () => new Response(JSON.stringify({
-      error: { code: '1302', message: '并发超限' },
-    }), { status: 429 }))
-    await expect(
-      callZhipuJson({
-        messages: [],
-        fetchImpl: badStatusFetch as unknown as typeof fetch,
-      }),
-    ).rejects.toMatchObject({ status: 502, code: 'ai_service_error' })
-  })
+      error: { message: `invalid key ${SAMPLE_CHANNEL.apiKey}` },
+    }), { status: 401, headers: { 'content-type': 'application/json' } }))
 
-  test('主模型 glm-4.7-flash 返回 429/1305 拥堵时自动降级到 glm-4.5-flash', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ error: { code: '1305', message: '该模型当前访问量过大' } }), { status: 429 }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ choices: [{ message: { content: '{"isBill":true,"amount":36.63}' } }] }), { status: 200 }),
-      )
+    const err = await callAiJson({
+      channel: SAMPLE_CHANNEL,
+      messages: [{ role: 'user', content: '测试' }],
+      fetchImpl: badStatusFetch as unknown as typeof fetch,
+    }).catch((e) => e)
 
-    const result = await callZhipuJson({
-      messages: [{ role: 'user', content: '测试降级' }],
-      fetchImpl: fetchMock as unknown as typeof fetch,
-    })
-
-    expect(result).toBe('{"isBill":true,"amount":36.63}')
-    expect(fetchMock).toHaveBeenCalledTimes(2)
-    expect(JSON.parse(String(fetchMock.mock.calls[0]![1].body)).model).toBe('glm-4.7-flash')
-    expect(JSON.parse(String(fetchMock.mock.calls[1]![1].body)).model).toBe('glm-4.5-flash')
-  })
-
-  test('支持通过 AI_API_URL / AI_MODEL / AI_API_KEY 修改完整接口地址、模型与密钥，不自动补全路径', async () => {
-    expect(resolveAiEndpoint('https://open.bigmodel.cn/api/paas/v4/chat/completions')).toEqual({
-      protocol: 'openai',
-      url: 'https://open.bigmodel.cn/api/paas/v4/chat/completions',
-    })
-    expect(resolveAiEndpoint('https://api.example.com/custom/endpoint')).toEqual({
-      protocol: 'openai',
-      url: 'https://api.example.com/custom/endpoint',
-    })
-    expect(resolveAiEndpoint('https://open.bigmodel.cn/api/anthropic/v1/messages')).toEqual({
-      protocol: 'anthropic',
-      url: 'https://open.bigmodel.cn/api/anthropic/v1/messages',
-    })
-    expect(() => resolveAiEndpoint('not-a-url')).toThrow(/完整的 http\(s\) 接口地址/)
-
-    // 自定义第三方 OpenAI 兼容服务：按原样请求完整地址，不带 GLM 专属 thinking，也不盲目降级到 glm-4.5-flash
-    vi.stubEnv('AI_API_URL', 'https://api.example.com/v1/chat/completions')
-    vi.stubEnv('AI_MODEL', 'deepseek-chat')
-    vi.stubEnv('AI_API_KEY', 'custom-ai-key-001')
-
-    const openaiFetch = vi.fn(async () => new Response(JSON.stringify({
-      choices: [{ message: { content: '{"isBill":true,"amount":12.34}' } }],
-    }), { status: 200 }))
-
-    const res1 = await callZhipuJson({
-      messages: [{ role: 'system', content: 'sys' }, { role: 'user', content: 'hi' }],
-      fetchImpl: openaiFetch as unknown as typeof fetch,
-    })
-    expect(res1).toBe('{"isBill":true,"amount":12.34}')
-    const [url1, init1] = openaiFetch.mock.calls[0] as unknown as [string, RequestInit]
-    expect(url1).toBe('https://api.example.com/v1/chat/completions')
-    expect((init1.headers as Record<string, string>).authorization).toBe('Bearer custom-ai-key-001')
-    const body1 = JSON.parse(String(init1.body))
-    expect(body1.model).toBe('deepseek-chat')
-    expect(body1.thinking).toBeUndefined()
-
-    // Anthropic 兼容端点（填写完整 /v1/messages 地址）
-    vi.stubEnv('AI_API_URL', 'https://open.bigmodel.cn/api/anthropic/v1/messages')
-    vi.stubEnv('AI_MODEL', 'glm-4.5-flash')
-    vi.stubEnv('AI_API_KEY', 'anthropic-key-002')
-
-    const anthropicFetch = vi.fn(async () => new Response(JSON.stringify({
-      content: [{ type: 'text', text: '{"isBill":true,"amount":8.88}' }],
-    }), { status: 200 }))
-
-    const res2 = await callZhipuJson({
-      messages: [{ role: 'system', content: 'sys rule' }, { role: 'user', content: 'bill text' }],
-      fetchImpl: anthropicFetch as unknown as typeof fetch,
-    })
-    expect(res2).toBe('{"isBill":true,"amount":8.88}')
-    const [url2, init2] = anthropicFetch.mock.calls[0] as unknown as [string, RequestInit]
-    expect(url2).toBe('https://open.bigmodel.cn/api/anthropic/v1/messages')
-    expect((init2.headers as Record<string, string>)['x-api-key']).toBe('anthropic-key-002')
-    expect((init2.headers as Record<string, string>)['anthropic-version']).toBe('2023-06-01')
-    const body2 = JSON.parse(String(init2.body))
-    expect(body2.system).toBe('sys rule')
-    expect(body2.messages).toEqual([{ role: 'user', content: 'bill text' }])
+    expect(err).toMatchObject({ status: 502, code: 'ai_service_error' })
+    expect(err.message).not.toContain(SAMPLE_CHANNEL.apiKey)
   })
 })
 
@@ -723,9 +757,7 @@ describe('POST /api/transactions/ocr 接口行为', () => {
     expect(mockInsert).not.toHaveBeenCalled()
 
     // 纯文本 body + 已登录会话
-    mockSelect
-      .mockReturnValueOnce(makeSelectChain(SAMPLE_CATEGORIES))
-      .mockReturnValueOnce(makeSelectChain(SAMPLE_ACCOUNTS))
+    queueOcrSelects()
     mockReadSession.mockResolvedValueOnce({ expiresAt: Date.now() + 60_000 })
     mockExtractBill.mockResolvedValueOnce(sampleParsed)
     makeInsertChain([{ id: sampleDto.id }])
@@ -737,7 +769,27 @@ describe('POST /api/transactions/ocr 接口行为', () => {
     expect(plain.status).toBe(201)
     expect(mockExtractBill).toHaveBeenLastCalledWith(
       expect.objectContaining({ ocrText: '花小猪平台商户\n-15.19\n江南出行' }),
+      expect.objectContaining({ channel: SAMPLE_CHANNEL }),
     )
+  })
+
+  test('未配置或未启用 AI 渠道时返回 400 ai_not_configured 与失败摘要', async () => {
+    mockSelect.mockReset()
+    queueOcrSelects(null)
+
+    const response = await callEndpoint({
+      headers: { authorization: `Bearer ${ACCESS_KEY}` },
+      body: { ocrText: '美团外卖 -28.50' },
+    })
+
+    expect(response.status).toBe(400)
+    expect(response.body).toEqual({
+      error: '尚未在设置中配置并启用 AI 渠道。',
+      code: 'ai_not_configured',
+      summary: '记账失败：尚未在设置中配置并启用 AI 渠道。',
+    })
+    expect(mockExtractBill).not.toHaveBeenCalled()
+    expect(mockInsert).not.toHaveBeenCalled()
   })
 
   test.each([
@@ -749,8 +801,20 @@ describe('POST /api/transactions/ocr 接口行为', () => {
     const { extractBillFromOcr } = await vi.importActual<typeof import('../../server/_lib/ocr-bill.ts')>(
       '../../server/_lib/ocr-bill.ts',
     )
-    mockExtractBill.mockImplementationOnce((ctx) => extractBillFromOcr(ctx, {
-      fetchImpl: async () => Response.json({ choices: [{ message: { content: JSON.stringify(model) } }] }),
+    mockExtractBill.mockImplementationOnce((ctx, opts) => extractBillFromOcr(ctx, {
+      ...opts,
+      fetchImpl: async () => new Response(JSON.stringify({
+        id: 'chatcmpl-test',
+        object: 'chat.completion',
+        created: 1700000000,
+        model: SAMPLE_CHANNEL.model,
+        choices: [{
+          index: 0,
+          message: { role: 'assistant', content: JSON.stringify(model) },
+          finish_reason: 'stop',
+        }],
+        usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+      }), { status: 200, headers: { 'content-type': 'application/json' } }),
     }))
     const response = await callEndpoint({
       headers: { authorization: `Bearer ${ACCESS_KEY}` },

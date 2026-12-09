@@ -18,6 +18,8 @@ const KEY = 'router-access-key-0001'
 const protectedRoutes = [
   ['GET', '/api/accounts'], ['POST', '/api/accounts'],
   ['PATCH', `/api/accounts/${ID}`], ['DELETE', `/api/accounts/${ID}`],
+  ['GET', '/api/ai-channels'], ['POST', '/api/ai-channels'], ['POST', '/api/ai-channels/test'],
+  ['PATCH', `/api/ai-channels/${ID}`], ['DELETE', `/api/ai-channels/${ID}`],
   ['GET', '/api/categories'], ['POST', '/api/categories'],
   ['PATCH', `/api/categories/${ID}`], ['DELETE', `/api/categories/${ID}`],
   ['GET', '/api/transactions'], ['POST', '/api/transactions'], ['POST', '/api/transactions/ocr'],
@@ -78,6 +80,8 @@ describe('部署入口与原 API URL', () => {
     expect(resolveApiRoute('/api/recurring/run')?.handler).not.toBe(resolveApiRoute(`/api/recurring/${ID}`)?.handler)
     expect(resolveApiRoute('/api/transactions/ocr')?.params).toEqual({})
     expect(resolveApiRoute('/api/transactions/ocr')?.handler).not.toBe(resolveApiRoute(`/api/transactions/${ID}`)?.handler)
+    expect(resolveApiRoute('/api/ai-channels/test')?.params).toEqual({})
+    expect(resolveApiRoute('/api/ai-channels/test')?.handler).not.toBe(resolveApiRoute(`/api/ai-channels/${ID}`)?.handler)
   })
 
   test('路径 ID 不被同名查询参数或重复参数覆盖', () => {
