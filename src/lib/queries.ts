@@ -1,11 +1,14 @@
 /** 数据访问层，集中管理接口路径与请求参数。 */
-import { api } from '@/lib/api'
+import { api, apiFetch } from '@/lib/api'
 import { localDb } from '@/lib/offline-db'
 import { localQueries, onlineMutation, queueTransaction } from '@/lib/offline'
-import type { RecurrenceFrequency, TransactionKind } from '@shared/domain'
+import type { AiProtocol, RecurrenceFrequency, TransactionKind } from '@shared/domain'
 import type {
   AccountDto,
   AccountsResponse,
+  AiChannelDto,
+  AiChannelsResponse,
+  AiChannelTestResponse,
   BudgetDto,
   BudgetsResponse,
   CategoriesResponse,
@@ -71,6 +74,24 @@ export interface BudgetInput {
   month: string
   categoryId?: string | null
   amountCents: number
+}
+
+export interface AiChannelInput {
+  name: string
+  protocol: AiProtocol
+  baseUrl: string
+  apiKey: string
+  model: string
+  isActive?: boolean
+}
+
+export interface AiChannelTestInput {
+  channelId?: string
+  protocol?: AiProtocol
+  baseUrl?: string
+  apiKey?: string
+  model?: string
+  ocrText: string
 }
 
 export const queries = {
@@ -156,4 +177,21 @@ export const queries = {
     onlineMutation(api.patch<{ category: CategoryDto }>(`/api/categories/${id}`, clean(input))),
 
   deleteCategory: (id: string) => onlineMutation(api.delete<{ ok: true }>(`/api/categories/${id}`)),
+
+  aiChannels: () => api.get<AiChannelsResponse>('/api/ai-channels'),
+
+  createAiChannel: (input: AiChannelInput) =>
+    api.post<{ channel: AiChannelDto }>('/api/ai-channels', clean(input)),
+
+  updateAiChannel: (id: string, input: Partial<AiChannelInput>) =>
+    api.patch<{ channel: AiChannelDto }>(`/api/ai-channels/${id}`, clean(input)),
+
+  deleteAiChannel: (id: string) => api.delete<{ ok: true }>(`/api/ai-channels/${id}`),
+
+  testAiChannel: (input: AiChannelTestInput) =>
+    apiFetch<AiChannelTestResponse>('/api/ai-channels/test', {
+      method: 'POST',
+      body: JSON.stringify(clean(input)),
+      signal: AbortSignal.timeout(18_000),
+    }),
 }

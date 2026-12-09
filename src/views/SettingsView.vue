@@ -17,6 +17,7 @@ import { useLedgerStore } from '@/stores/ledger'
 import { useSessionStore } from '@/stores/session'
 import { ACCOUNT_KIND_LABELS } from '@shared/domain'
 import type { AccountDto, CategoryDto, CategoryNodeDto } from '@shared/contracts'
+import AiChannelSection from '@/components/settings/AiChannelSection.vue'
 import BudgetSection from '@/components/settings/BudgetSection.vue'
 import ExportSection from '@/components/settings/ExportSection.vue'
 import RecurringSection from '@/components/settings/RecurringSection.vue'
@@ -328,6 +329,11 @@ async function logout(): Promise<void> {
       <!-- 周期记账 -->
       <ReceiptPaper flush>
         <RecurringSection />
+      </ReceiptPaper>
+
+      <!-- AI 渠道 -->
+      <ReceiptPaper flush>
+        <AiChannelSection />
       </ReceiptPaper>
 
       <!-- 导出 -->
