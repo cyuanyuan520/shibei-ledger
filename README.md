@@ -20,7 +20,7 @@
 
 ## 部署指南
 
-部署前需准备 **Node.js 20.19+**，以及 **Neon**（PostgreSQL）和 **Vercel** 账号，使用两者的免费额度即可运行。
+部署前需准备 **Node.js 20.19+**，以及 **Neon**（PostgreSQL）、**Vercel** 和[智谱开放平台](https://open.bigmodel.cn)账号（如需改用其他大模型服务，见「自定义模型」）。
 
 ### 1. 获取代码并配置环境变量
 
@@ -31,7 +31,7 @@ npm install
 cp .env.example .env.local
 ```
 
-编辑 `.env.local`，配置以下 5 个必填环境变量（后续在 Vercel 中使用相同配置）：
+编辑 `.env.local`，配置以下 6 个必填环境变量（后续在 Vercel 中使用相同配置）：
 
 | 变量 | 说明 |
 |---|---|
@@ -40,6 +40,7 @@ cp .env.example .env.local
 | `APP_ACCESS_KEY` | 登录时使用的访问密钥，长度至少 16 位 |
 | `SESSION_SECRET` | 会话签名密钥，长度至少 32 位，不可与 `APP_ACCESS_KEY` 相同 |
 | `CRON_SECRET` | 定时任务校验密钥，长度至少 16 位，不可与 `APP_ACCESS_KEY` 相同；未配置时周期账每日补记将失败 |
+| `AI_API_KEY` | 模型服务的 API Key，用于截屏自动记账；默认使用智谱开放平台（需完成实名认证后创建），兼容旧名称 `ZHIPU_API_KEY` |
 
 可运行 `npm run secrets` 生成随机的 `APP_ACCESS_KEY` 与 `SESSION_SECRET`。另提供可选变量 `SESSION_TTL_DAYS`，用于设置登录会话有效天数，默认及上限均为 400 天。
 
@@ -63,21 +64,9 @@ npm run db:setup
 - **iOS**：使用 Safari 打开页面，点击分享按钮并选择「添加到主屏幕」。
 - **Android**：使用 Chrome 打开页面，点击浏览器菜单并选择「安装应用」。
 
-## 截屏自动记账（可选）
+## 截屏自动记账
 
-该功能通过 `POST /api/transactions/ocr` 将截屏识别出的账单文本解析为结构化记录并写入数据库。默认对接智谱开放平台，完成账号注册与实名认证后创建 API Key 并填入 `AI_API_KEY` 即可使用。
-
-接口同时支持任意 OpenAI 兼容或 Anthropic 兼容的大模型服务，可通过以下环境变量切换：
-
-| 变量 | 说明 |
-|---|---|
-| `AI_API_KEY` | 必填，模型服务的 API Key |
-| `AI_API_URL` | 完整接口地址，默认使用智谱 `https://open.bigmodel.cn/api/paas/v4/chat/completions`；更换服务时需填写完整路径（`.../chat/completions` 或 `.../messages`），程序不做路径补全 |
-| `AI_MODEL` | 主模型名称，默认 `glm-4.7-flash` |
-| `AI_FALLBACK_MODELS` | 主模型返回 429、529 或 5xx 时的备用模型列表，多个模型以逗号分隔；使用默认智谱配置时自动回退至 `glm-4.5-flash` |
-| `AI_THINKING` | 思考模式开关，可填 `disabled` 或 `enabled`；未设置时仅对 GLM 4.5 及以上模型默认关闭思考，其他模型不传此字段 |
-
-上述变量同时兼容 `ZHIPU_API_KEY`、`ZHIPU_API_URL`、`ZHIPU_MODEL`、`ZHIPU_FALLBACK_MODELS` 与 `ZHIPU_THINKING` 等旧名称。
+该功能通过 `POST /api/transactions/ocr` 将截屏识别出的账单文本解析为结构化记录并写入数据库。配置好 `AI_API_KEY` 后，默认调用智谱 `glm-4.7-flash`（异常时自动回退至 `glm-4.5-flash`）。
 
 ### iOS 快捷指令配置
 
@@ -94,6 +83,19 @@ curl -X POST https://<你的域名>/api/transactions/ocr \
   -H "Content-Type: application/json" \
   -d '{"ocrText": "美团外卖 支出 28.50 招商银行储蓄卡", "dryRun": true}'
 ```
+
+### 自定义模型
+
+截屏自动记账同时支持任意 OpenAI 兼容或 Anthropic 兼容的大模型服务。如需切换默认智谱模型，可配置以下环境变量：
+
+| 变量 | 说明 |
+|---|---|
+| `AI_API_URL` | 完整接口地址，默认使用智谱 `https://open.bigmodel.cn/api/paas/v4/chat/completions`；更换服务时需填写完整路径（`.../chat/completions` 或 `.../messages`），程序不做路径补全 |
+| `AI_MODEL` | 主模型名称，默认 `glm-4.7-flash` |
+| `AI_FALLBACK_MODELS` | 主模型返回 429、529 或 5xx 时的备用模型列表，多个模型以逗号分隔；使用默认智谱配置时自动回退至 `glm-4.5-flash` |
+| `AI_THINKING` | 思考模式开关，可填 `disabled` 或 `enabled`；未设置时仅对 GLM 4.5 及以上模型默认关闭思考，其他模型不传此字段 |
+
+上述变量同时兼容 `ZHIPU_API_URL`、`ZHIPU_MODEL`、`ZHIPU_FALLBACK_MODELS` 与 `ZHIPU_THINKING` 等旧名称。
 
 ## 离线与安全说明
 
