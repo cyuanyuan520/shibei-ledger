@@ -7,7 +7,7 @@
 | 功能 | 说明 |
 |---|---|
 | 记账 | 支出、收入、转账；两级分类；多账户；余额随流水更新 |
-| 自动记账 API | `POST /api/transactions/ocr`，适配 iOS 快捷指令截屏 OCR，调用智谱 `glm-4.7-flash` 自动提取并落库 |
+| 自动记账 API | `POST /api/transactions/ocr`，适配 iOS 快捷指令截屏 OCR，调用智谱 `glm-4.7-flash` 自动提取并写入数据库 |
 | 概览 | 月度收支、结余、日均支出、最近账目和预算进度 |
 | 流水 | 按日分组，支持月份切换、记账日历和加载更多 |
 | 统计 | 分类占比圆环、收支与同期对比、分类排行、预算执行、近 6／12 个月趋势、每日收支和消费习惯 |
@@ -20,138 +20,89 @@
 
 ## 部署
 
-需要 Node.js 20.19 或更新版本，以及 Vercel 和 Neon 账户。
+需要 Node.js 20.19+、一个 Neon 数据库和一个 Vercel 账户。
 
-### 1. 获取代码
+### 1. 拉代码
 
 ```bash
 git clone https://github.com/cyuanyuan520/shibei-ledger.git
 cd shibei-ledger
 npm install
-```
-
-### 2. 配置数据库
-
-在 [Neon](https://neon.tech) 创建数据库，将两种连接地址填入 `.env.local`：
-
-```bash
 cp .env.example .env.local
 ```
 
-| 变量 | 用途 | 地址要求 |
-|---|---|---|
-| `DATABASE_URL` | 应用读写 | 主机名包含 `-pooler` |
-| `DATABASE_URL_UNPOOLED` | 数据库迁移 | 使用直连地址 |
+### 2. 填环境变量
 
-连接地址需保留 `sslmode=require`。其他可选配置见 `.env.example`。
+在 `.env.local` 里填这 5 个变量，稍后 Vercel 里填一样的值：
+
+| 变量 | 填什么 |
+|---|---|
+| `DATABASE_URL` | 应用连数据库用。填 Neon 的 `-pooler` 地址，保留 `sslmode=require` |
+| `DATABASE_URL_UNPOOLED` | 建表、迁移用。填 Neon 的直连地址，同样保留 `sslmode=require` |
+| `APP_ACCESS_KEY` | 登录时输入的访问密钥，至少 16 位 |
+| `SESSION_SECRET` | 会话签名密钥，至少 32 位，不能和访问密钥相同 |
+| `CRON_SECRET` | 定时任务密钥，至少 16 位，不要复用访问密钥；不填的话每天的补记任务会失败 |
+
+不想自己编密码，跑 `npm run secrets`，它会把 `APP_ACCESS_KEY` 和 `SESSION_SECRET` 打印成能直接粘贴的两行。
+
+`SESSION_TTL_DAYS` 可选，表示登录保持多少天，默认 400。
+
+### 3. 建表并写入预置数据
 
 ```bash
 npm run db:setup
 ```
 
-该命令执行迁移，并写入 96 个预置分类和 5 个账户。重复执行不会重建已改名的预置项，也不会覆盖用户的名称、归档状态或初始余额。
-
-### 3. 配置访问密钥
-
-在 `.env.local` 里直接填写明文访问密钥，至少 16 位；建议用密码管理器生成随机强密码：
-
-```bash
-APP_ACCESS_KEY="你的访问密钥"
-SESSION_SECRET="至少 32 位的随机串"
-```
-
-也可以运行下面的命令生成随机值，输出同样直接写入环境变量：
-
-```bash
-npm run secrets
-```
-
-`APP_ACCESS_KEY` 只在服务端读取，不会进入前端构建。部署平台的管理员能看到该变量，请使用足够强的随机密钥。
+跑完就有表、96 个分类和 5 个账户。命令可以重复执行，不会覆盖你改过的名字、归档状态和初始余额。
 
 ### 4. 部署到 Vercel
 
-将代码推送到自己的 GitHub 仓库，在 Vercel 导入项目，并设置以下环境变量：
+把代码推到自己 fork 的 GitHub 仓库，在 Vercel 导入项目，填上第 2 步的 5 个变量，部署。
 
-```text
-DATABASE_URL
-DATABASE_URL_UNPOOLED
-APP_ACCESS_KEY
-SESSION_SECRET
-CRON_SECRET
+`vercel.json` 把函数固定在 `sin1`（新加坡）。Neon 数据库也建在新加坡，否则每次查询都要跨区跑。想换区域就同时改 Neon 和 `vercel.json` 里的 `regions`。
+
+部署完打开网址，输入 `APP_ACCESS_KEY` 即可使用。
+
+### 5. 定时任务
+
+`vercel.json` 只有一条 cron：每天 UTC 17:00（北京时间次日 1 点）请求 `GET /api/cron`，按 `server/_lib/cron-jobs.ts` 里的任务数组依次执行。现在只有一个任务：把到期的周期账目补记进去，单次最多 800 笔，没补完下次接着补。
+
+Vercel 调用时会把 `CRON_SECRET` 放进 `Authorization: Bearer`，所以变量名不能改。保存或修改周期规则时会立刻补记一次，打开应用不会触发。想手动补，可以带登录 Cookie 调 `POST /api/recurring/run`。
+
+### 6. 安装到手机
+
+- iPhone：用 Safari 打开，分享 → 添加到主屏幕。
+- Android：用 Chrome 打开，菜单 → 安装应用。
+
+### 7. iOS 快捷指令自动记账（可选）
+
+配好 AI 接口后，`POST /api/transactions/ocr` 能把截屏文字解析成账目，直接写进数据库。
+
+| 变量 | 说明 |
+|---|---|
+| `AI_API_KEY` | 必填，模型服务的 API Key，也可写 `ZHIPU_API_KEY` |
+| `AI_API_URL` | 完整请求地址，默认 `https://open.bigmodel.cn/api/paas/v4/chat/completions`；换别的服务要填完整路径，程序不会补 |
+| `AI_MODEL` | 主模型，默认 `glm-4.7-flash` |
+| `AI_FALLBACK_MODELS` | 主模型报 429、529 或 5xx 时换用的模型，逗号分隔；用默认智谱地址和模型时默认 `glm-4.5-flash` |
+| `AI_THINKING` | `disabled` 或 `enabled`；不填时 GLM 4.5+ 默认关闭思考，其他模型不传这个参数 |
+
+请求示例：
+
+```bash
+curl -X POST https://<你的域名>/api/transactions/ocr \
+  -H "Authorization: Bearer <APP_ACCESS_KEY>" \
+  -H "Content-Type: application/json" \
+  -d '{"ocrText": "截屏识别出的文字"}'
 ```
 
-数据库与函数须在同一区域，否则每次查询都要跨区往返。本项目在 `vercel.json` 里把函数区域设为 `sin1`（新加坡），部署的数据库也应建在同一区域；换用其它区域时须同时修改这两处。已部署的项目可查看响应头 `x-vercel-id` 确认实际执行区域。
-部署后打开网址，输入访问密钥即可使用。
+返回里的 `summary` 是给人看的一句话结果。加 `"dryRun": true` 只解析、不写库。
 
-`CRON_SECRET` 自己生成（如 `openssl rand -hex 32`），**不要复用 `APP_ACCESS_KEY`**：它只用来让定时任务进得来，泄漏了也不会连带泄漏账目。变量名必须叫 `CRON_SECRET`，因为 Vercel Cron 只会把同名变量放进 `Authorization: Bearer`，改不了。
+快捷指令这样做：
 
-### 定时任务
-
-`vercel.json` 只配一条 cron（每天 UTC 17:00，即北京时间次日凌晨 1 点，Hobby 套餐照样够用），入口统一为 `GET /api/cron`。它按 `server/_lib/cron-jobs.ts` 里的**任务数组**顺序跑完所有任务，所以以后加任务只改那个数组，不用再动 `vercel.json`：
-
-| 任务 | 做什么 |
-| --- | --- |
-| `recurring-catch-up` | 补记到期周期账目：按规则中的发生日期入账，数据库唯一索引防重；单次最多 800 笔，未补完会在下次执行继续 |
-
-需要不同频率的任务，在任务自己里判断「今天该不该跑」，不要为它单开一条 cron。响应形如 `{ jobs: [{ name, ok, durationMs, result?, error? }] }`：单个任务失败不影响后面的任务，但有失败时整体返回 500，便于在 Vercel 的 Cron Jobs 日志里一眼看到。
-
-补记只在服务端发生：定时任务每天跑一次，另外新建或修改周期规则时会在保存请求里立刻补一次（兑现「保存后约补记 N 笔」）。打开应用不会触发补记，所以长期不打开时这些账目要等下一次定时任务才生成；到期账目仍按发生日期入账，重复执行不会产生重复记录。需要立刻补出来时，可带登录 Cookie 手动调 `POST /api/recurring/run`。
-
-### 5. 安装到手机
-
-- iPhone：Safari → 分享 → 添加到主屏幕。
-- Android：Chrome → 菜单 → 安装应用。
-
-安装名称为「拾贝记账」。已有主屏图标可能保留安装时的旧名称，重新安装可更新名称；服务端账目不受影响。
-
-### 6. iOS 快捷指令 OCR 自动记账
-
-在部署环境变量中配置 AI 接口即可通过 `POST /api/transactions/ocr` 自动解析截屏 OCR 文本并写入数据库。接口地址、模型、API Key 均支持环境变量自由修改（支持任意 OpenAI 兼容端点或 Anthropic 兼容端点，并兼容 `ZHIPU_*` 别名）：
-
-| 环境变量（兼容别名） | 默认值 | 说明 |
-|---|---|---|
-| `AI_API_KEY`（`ZHIPU_API_KEY`） | 必填 | 模型服务 API Key |
-| `AI_API_URL`（`ZHIPU_API_URL`） | `https://open.bigmodel.cn/api/paas/v4/chat/completions` | **完整接口请求地址**（按原样请求，不自动补全路径；如接 Anthropic 协议需填完整路径 `.../v1/messages`） |
-| `AI_MODEL`（`ZHIPU_MODEL`） | `glm-4.7-flash` | 主模型名称 |
-| `AI_FALLBACK_MODELS`（`ZHIPU_FALLBACK_MODELS`） | 智谱默认 `glm-4.5-flash` | 主模型遇 `429/529/5xx` 时的备用模型（逗号分隔，置空关闭） |
-| `AI_THINKING`（`ZHIPU_THINKING`） | GLM 4.5+ 默认 `disabled` | 推理思考开关（`disabled` / `enabled`） |
-
-- **接口地址**：`POST https://<你的域名>/api/transactions/ocr`
-- **鉴权方式**：请求头 `Authorization: Bearer <你的 APP_ACCESS_KEY>`（或 `X-Api-Key: <你的 APP_ACCESS_KEY>`；浏览器已登录会话也可直接调用）
-- **请求体（JSON）**：
-
-```json
-{
-  "ocrText": "从截屏提取的原始 OCR 文本",
-  "dryRun": false
-}
-```
-
-也支持直接以 `text/plain` 发送纯文本，或使用 `text` 作为 `ocrText` 的别名；可选传入 `occurredOn`（`YYYY-MM-DD` 覆盖日期）、`accountId`（强制账户）、`defaultAccountId`（未识别到账户时的默认账户）和 `id`（UUID 幂等去重）。
-
-- **响应示例**：
-
-```json
-{
-  "saved": true,
-  "summary": "已记账：支出 ¥49.90 · 购物 › 数码 · 储蓄卡（闲鱼 · 笔记本清灰换相变）",
-  "parsed": { "...": "AI 还原出的金额、日期、分类、账户与备注" },
-  "transaction": { "...": "已保存的完整流水记录" }
-}
-```
-
-**iOS 快捷指令编排建议**（配合「轻点背面」或操作按钮一键记账）：
-1. **截屏**（Take Screenshot）。优先打开微信、支付宝等支付平台的单笔交易详情，保留实付金额、交易时间、商户和付款方式。美团等订单详情保留订单内容和已支付区域即可，广告和问卷可以裁掉。
-2. **从图像中提取文本**（Extract Text from Image）
-3. **获取 URL 内容**（Get Contents of URL）：
-   - URL：`https://<你的域名>/api/transactions/ocr`
-   - 方法：`POST`
-   - 标头：`Authorization` = `Bearer <你的 APP_ACCESS_KEY>`、`Content-Type` = `application/json`
-   - 请求体：`JSON`，键 `ocrText` 设为上一步提取的文本
-4. **获取词典值**（Get Dictionary Value）：取键 `summary`（失败时可取 `error`）
-5. **显示通知**（Show Notification）：显示该摘要
-
-在请求体里加 `"dryRun": true` 可在入账前核对解析结果和 `summary`。明确实付金额冲突时，接口会返回错误，请打开单笔支付详情重新截图。
+1. 截屏。微信、支付宝的单笔账单详情最好，金额、时间、商户、付款方式都在。
+2. 从图像中提取文本。
+3. 获取 URL 内容：`POST https://<你的域名>/api/transactions/ocr`，标头 `Authorization: Bearer <APP_ACCESS_KEY>`，请求体选 JSON，`ocrText` 填上一步的文本。
+4. 取返回的 `summary`，用「显示通知」弹出来。
 
 ## 开发与验证
 
