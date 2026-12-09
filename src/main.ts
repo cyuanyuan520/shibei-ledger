@@ -7,7 +7,13 @@ import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import App from './App.vue'
 import { router } from './router'
+import { recoverFromChunkError } from './lib/chunk-recovery'
 import { installMotion } from './lib/motion'
+
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault()
+  recoverFromChunkError()
+})
 
 const app = createApp(App)
 installMotion()

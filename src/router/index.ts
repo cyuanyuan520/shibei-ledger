@@ -1,38 +1,49 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
-import { useSessionStore } from '@/stores/session'
+import AppShell from '@/components/AppShell.vue'
+import { isChunkLoadError, recoverFromChunkError } from '@/lib/chunk-recovery'
 import { localDb } from '@/lib/offline-db'
 import { syncOffline } from '@/lib/offline'
+import { useSessionStore } from '@/stores/session'
+import LedgerView from '@/views/LedgerView.vue'
+import OverviewView from '@/views/OverviewView.vue'
+import SettingsView from '@/views/SettingsView.vue'
+import StatsView from '@/views/StatsView.vue'
+import UnlockView from '@/views/UnlockView.vue'
 
+/**
+ * 4 个主导航页面与外壳静态引入：PWA 预缓存本就拉取全量资源，
+ * 避免后台 Service Worker 更新清理旧缓存时，已打开页面切页触发失效分包报错。
+ */
 const routes: RouteRecordRaw[] = [
   {
     path: '/unlock',
     name: 'unlock',
-    component: () => import('@/views/UnlockView.vue'),
+    component: UnlockView,
     meta: { public: true },
   },
   {
     path: '/',
-    component: () => import('@/components/AppShell.vue'),
+    component: AppShell,
     children: [
       {
         path: '',
         name: 'overview',
-        component: () => import('@/views/OverviewView.vue'),
+        component: OverviewView,
       },
       {
         path: 'ledger',
         name: 'ledger',
-        component: () => import('@/views/LedgerView.vue'),
+        component: LedgerView,
       },
       {
         path: 'stats',
         name: 'stats',
-        component: () => import('@/views/StatsView.vue'),
+        component: StatsView,
       },
       {
         path: 'settings',
         name: 'settings',
-        component: () => import('@/views/SettingsView.vue'),
+        component: SettingsView,
       },
     ],
   },
@@ -68,7 +79,17 @@ router.beforeEach(async (to) => {
     return { name: 'unlock', query: to.fullPath === '/' ? {} : { next: to.fullPath } }
   }
 
-  if (!await localDb.meta.get('ready')) await syncOffline()
+  if (!await localDb.meta.get('ready')) {
+    // 设置页展示运行状态与退出入口，不应被首次离线同步阻塞。
+    if (to.name === 'settings') void syncOffline()
+    else await syncOffline()
+  }
 
   return true
+})
+
+router.onError((error, to) => {
+  if (isChunkLoadError(error)) {
+    recoverFromChunkError(to.fullPath)
+  }
 })
