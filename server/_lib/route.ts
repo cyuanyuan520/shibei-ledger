@@ -102,7 +102,7 @@ function mapDatabaseError(err: unknown, method: HttpMethod): RouteError | null {
   if (referencesBlocking && method === 'DELETE') {
     return {
       status: 409,
-      message: '还有其它数据在引用它，不能删除。可以改为归档。',
+      message: '还有其它数据在引用它，不能删除。',
       code: 'in_use',
     }
   }

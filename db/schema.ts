@@ -62,15 +62,13 @@ export const accounts = pgTable(
     /** 是否计入净资产（例如「投资」账户的钱并未消失，但你可能不想混进日常余额） */
     includeInNetWorth: boolean('include_in_net_worth').notNull().default(true),
     sortOrder: integer('sort_order').notNull().default(0),
-    /** 归档而非删除：有流水引用的账户不能消失，否则历史账目会失去上下文 */
-    archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
     check('accounts_name_not_blank', sql`btrim(${t.name}) <> ''`),
     check('accounts_kind_valid', sql`${t.kind} in (${inList(ACCOUNT_KINDS)})`),
-    index('accounts_active_idx').on(t.archivedAt, t.sortOrder),
+    index('accounts_sort_idx').on(t.sortOrder),
     uniqueIndex('accounts_seed_key_unique')
       .on(t.seedKey)
       .where(sql`${t.seedKey} is not null`),

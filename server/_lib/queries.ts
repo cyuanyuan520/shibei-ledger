@@ -160,7 +160,6 @@ export interface RawAccountRow {
   balance_cents: string | number | null
   include_in_net_worth: boolean
   sort_order: number
-  archived_at: Date | string | null
   txn_count: string | number
 }
 
@@ -174,7 +173,6 @@ export function accountDtoFrom(row: RawAccountRow): AccountDto {
     balanceCents: toCents(row.balance_cents),
     includeInNetWorth: Boolean(row.include_in_net_worth),
     sortOrder: Number(row.sort_order),
-    archived: row.archived_at !== null,
     transactionCount: Number(row.txn_count),
   }
 }
@@ -190,7 +188,6 @@ export async function loadAccount(id: string): Promise<AccountDto | null> {
       a.initial_balance_cents,
       a.include_in_net_worth,
       a.sort_order,
-      a.archived_at,
       a.initial_balance_cents + coalesce(sum(
         case
           when t.kind = 'income'   and t.account_id    = a.id then  t.amount_cents

@@ -54,7 +54,6 @@ export async function loadActiveCatalog(): Promise<{
         seedKey: accounts.seedKey,
       })
       .from(accounts)
-      .where(isNull(accounts.archivedAt))
       .orderBy(asc(accounts.sortOrder), asc(accounts.name)),
   ])
 

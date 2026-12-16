@@ -198,12 +198,8 @@ async function logout(): Promise<void> {
               aria-hidden="true"
             />
             <span class="min-w-0 flex-1">
-              <span
-                class="block truncate text-[0.9375rem] leading-snug"
-                :class="account.archived ? 'text-ink-faint' : 'text-ink'"
-              >
+              <span class="block truncate text-[0.9375rem] leading-snug text-ink">
                 {{ account.name }}
-                <span v-if="account.archived" class="ml-1.5 text-[0.75rem]">已归档</span>
               </span>
               <span class="mt-0.5 block text-[0.75rem] text-ink-faint">
                 {{ ACCOUNT_KIND_LABELS[account.kind] }}

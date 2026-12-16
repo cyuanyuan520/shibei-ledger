@@ -100,12 +100,14 @@ const SAMPLE_ACCOUNTS: OcrAccountOption[] = [
 ]
 
 function makeSelectChain(rows: unknown[]) {
+  const chain = {
+    orderBy: async () => rows,
+    limit: async () => rows,
+  }
   return {
     from: () => ({
-      where: () => ({
-        orderBy: async () => rows,
-        limit: async () => rows,
-      }),
+      ...chain,
+      where: () => chain,
     }),
   }
 }

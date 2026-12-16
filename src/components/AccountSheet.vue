@@ -102,16 +102,19 @@ async function save(): Promise<void> {
   }
 }
 
-async function toggleArchived(): Promise<void> {
+async function remove(): Promise<void> {
   if (!props.account) return
+  saving.value = true
   try {
-    await queries.updateAccount(props.account.id, { archived: !props.account.archived })
+    await queries.deleteAccount(props.account.id)
     await ledger.refresh()
     ledger.touch()
-    toast.success(props.account.archived ? '已恢复' : '已归档')
+    toast.success('已删除')
     emit('update:open', false)
   } catch (err) {
-    toast.error(err instanceof ApiError ? err.message : '操作失败，请稍后重试。')
+    toast.error(err instanceof ApiError ? err.message : '删除失败，请稍后重试。')
+  } finally {
+    saving.value = false
   }
 }
 </script>
@@ -221,12 +224,14 @@ async function toggleArchived(): Promise<void> {
         </div>
 
         <div v-if="isEdit" class="page-x mt-6">
-          <Button variant="outline" class="w-full" @click="toggleArchived">
-            {{ account?.archived ? '恢复账户' : '归档账户' }}
+          <Button
+            variant="ghost"
+            class="w-full alert hover:bg-paper-sunk"
+            :disabled="saving"
+            @click="remove"
+          >
+            删除账户
           </Button>
-          <p class="pt-2 text-[0.75rem] leading-relaxed text-ink-faint">
-            归档后不可选用，历史流水保留，可随时恢复。
-          </p>
         </div>
       </div>
 

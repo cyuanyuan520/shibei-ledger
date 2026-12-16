@@ -15,7 +15,6 @@ interface RawAccountRow {
   balance_cents: string | number | null
   include_in_net_worth: boolean
   sort_order: number
-  archived_at: Date | string | null
   txn_count: string | number
 }
 
@@ -32,7 +31,6 @@ async function listAccounts(): Promise<AccountDto[]> {
       a.initial_balance_cents,
       a.include_in_net_worth,
       a.sort_order,
-      a.archived_at,
       a.initial_balance_cents + coalesce(sum(
         case
           when t.kind = 'income'   and t.account_id    = a.id then  t.amount_cents
@@ -46,7 +44,7 @@ async function listAccounts(): Promise<AccountDto[]> {
     from accounts a
     left join transactions t on (t.account_id = a.id or t.to_account_id = a.id)
     group by a.id
-    order by (a.archived_at is not null), a.sort_order, a.created_at
+    order by a.sort_order, a.created_at
   `) as unknown as RawAccountRow[]
 
   return rows.map(accountDtoFrom)
@@ -56,7 +54,7 @@ export default route({
   GET: async (_req, res) => {
     const list = await listAccounts()
     const netWorthCents = list
-      .filter((a) => !a.archived && a.includeInNetWorth)
+      .filter((a) => a.includeInNetWorth)
       .reduce((sum, a) => sum + a.balanceCents, 0)
 
     const payload: AccountsResponse = { accounts: list, netWorthCents }

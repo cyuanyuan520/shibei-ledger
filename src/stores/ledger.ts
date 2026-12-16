@@ -37,8 +37,8 @@ export const useLedgerStore = defineStore('ledger', () => {
     return map
   })
 
-  /** 未归档账户，按 sortOrder 排。归档的不再出现在选择器里。 */
-  const activeAccounts = computed(() => accounts.value.filter((account) => !account.archived))
+  /** 可选账户，按 sortOrder 排。 */
+  const activeAccounts = computed(() => accounts.value)
 
   /** 合并并发读取，以请求代次丢弃写入或登出前发出的旧响应。 */
   let inFlight: Promise<void> | null = null

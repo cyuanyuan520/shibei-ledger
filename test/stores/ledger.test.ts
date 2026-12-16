@@ -24,7 +24,6 @@ function account(id: string, name: string) {
     balanceCents: 0,
     includeInNetWorth: true,
     sortOrder: 0,
-    archived: false,
     transactionCount: 0,
   }
 }
@@ -208,11 +207,11 @@ describe('错误态', () => {
 })
 
 describe('派生状态', () => {
-  test('activeAccounts 排除已归档的（归档的账户不该出现在记账选择器里）', async () => {
+  test('activeAccounts 包含全部账户', async () => {
     accountsMock.mockResolvedValue(
       accountsResponse([
         account('a1', '现金'),
-        { ...account('a2', '旧卡'), archived: true },
+        account('a2', '旧卡'),
       ]),
     )
     categoriesMock.mockResolvedValue(categoriesResponse([]))
@@ -221,7 +220,7 @@ describe('派生状态', () => {
     await ledger.ensure()
 
     expect(ledger.accounts).toHaveLength(2)
-    expect(ledger.activeAccounts.map((a) => a.name)).toEqual(['现金'])
+    expect(ledger.activeAccounts.map((a) => a.name)).toEqual(['现金', '旧卡'])
   })
 
   test('categoryById / accountById 可按 id 查', async () => {

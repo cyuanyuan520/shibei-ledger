@@ -233,8 +233,8 @@ describe('AI 渠道接口', () => {
     // 1. 按 channelId 测试，允许不重填 apiKey 而覆盖 model
     mockSelect
       .mockReturnValueOnce({ from: () => ({ where: () => ({ limit: async () => [ROW_1] }) }) })
-      .mockReturnValueOnce({ from: () => ({ where: () => ({ orderBy: async () => [] }) }) })
-      .mockReturnValueOnce({ from: () => ({ where: () => ({ orderBy: async () => [] }) }) })
+      .mockReturnValueOnce({ from: () => ({ orderBy: async () => [], where: () => ({ orderBy: async () => [] }) }) })
+      .mockReturnValueOnce({ from: () => ({ orderBy: async () => [], where: () => ({ orderBy: async () => [] }) }) })
     mockExtractBill.mockResolvedValueOnce(sampleParsed)
 
     const savedTest = await call(testHandler, {
@@ -263,8 +263,8 @@ describe('AI 渠道接口', () => {
 
     // 2. 直接用表单未保存配置测试
     mockSelect
-      .mockReturnValueOnce({ from: () => ({ where: () => ({ orderBy: async () => [] }) }) })
-      .mockReturnValueOnce({ from: () => ({ where: () => ({ orderBy: async () => [] }) }) })
+      .mockReturnValueOnce({ from: () => ({ orderBy: async () => [], where: () => ({ orderBy: async () => [] }) }) })
+      .mockReturnValueOnce({ from: () => ({ orderBy: async () => [], where: () => ({ orderBy: async () => [] }) }) })
     mockExtractBill.mockResolvedValueOnce(sampleParsed)
 
     const draftTest = await call(testHandler, {

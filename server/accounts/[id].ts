@@ -1,6 +1,6 @@
-/** 修改与删除账户；被流水引用的账户仅可归档。 */
-import { eq } from 'drizzle-orm'
-import { accounts } from '../../db/schema.ts'
+/** 修改与删除账户；删除时解除非转账流水引用并移除关联转账。 */
+import { and, eq, ne, or } from 'drizzle-orm'
+import { accounts, transactions } from '../../db/schema.ts'
 import { db, isReferenceViolation } from '../_lib/db.ts'
 import { loadAccount } from '../_lib/queries.ts'
 import { ApiError, json, parseBody, route } from '../_lib/route.ts'
@@ -29,7 +29,6 @@ export default route({
       patch.includeInNetWorth = input.includeInNetWorth
     }
     if (input.sortOrder !== undefined) patch.sortOrder = input.sortOrder
-    if (input.archived !== undefined) patch.archivedAt = input.archived ? new Date() : null
 
     await db().update(accounts).set(patch).where(eq(accounts.id, id))
 
@@ -51,6 +50,19 @@ export default route({
     if (!existing) throw new ApiError(404, '账户不存在', 'account_not_found')
 
     try {
+      // 转账依赖两端账户，删账户时一并删除；其余流水保留金额与分类，只解除账户引用。
+      await db()
+        .delete(transactions)
+        .where(
+          and(
+            eq(transactions.kind, 'transfer'),
+            or(eq(transactions.accountId, id), eq(transactions.toAccountId, id)),
+          ),
+        )
+      await db()
+        .update(transactions)
+        .set({ accountId: null })
+        .where(and(eq(transactions.accountId, id), ne(transactions.kind, 'transfer')))
       await db().delete(accounts).where(eq(accounts.id, id))
     } catch (err) {
       // 约束兜底：应用层预检会有竞态，数据库约束不会。
@@ -65,7 +77,7 @@ export default route({
 function inUseError(): ApiError {
   return new ApiError(
     409,
-    '这个账户还有账目在引用它，不能删除。请改为归档 —— 归档会把它从日常视图里收起来，历史账目不受影响。',
+    '这个账户还有账目在引用它，不能删除。',
     'account_in_use',
   )
 }

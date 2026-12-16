@@ -1,4 +1,4 @@
-/** 按 seedKey 补齐预置项并同步图标、排序，不覆盖名称、归档状态或初始余额。 */
+/** 按 seedKey 补齐预置项并同步图标、排序，不覆盖名称或余额。 */
 import { existsSync } from 'node:fs'
 import { eq, isNotNull } from 'drizzle-orm'
 import { db, sql } from '../server/_lib/db.ts'
@@ -30,7 +30,6 @@ async function seedAccounts(): Promise<Counters> {
       seedKey: accounts.seedKey,
       icon: accounts.icon,
       sortOrder: accounts.sortOrder,
-      archivedAt: accounts.archivedAt,
     })
     .from(accounts)
     .where(isNotNull(accounts.seedKey))
@@ -54,7 +53,7 @@ async function seedAccounts(): Promise<Counters> {
       continue
     }
 
-    // 仅同步图标与排序，保留用户字段和归档状态。
+    // 仅同步图标与排序，保留用户字段。
     if (current.icon !== seed.icon || current.sortOrder !== sortOrder) {
       await db()
         .update(accounts)

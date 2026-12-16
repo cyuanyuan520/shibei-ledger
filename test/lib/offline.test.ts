@@ -13,7 +13,7 @@ vi.mock('@/lib/api', async (original) => ({ ...await original<typeof import('@/l
 
 const account: AccountDto = {
   id: 'account', name: '现金', kind: 'cash', icon: 'Wallet', initialBalanceCents: 10000,
-  balanceCents: 10000, includeInNetWorth: true, sortOrder: 0, archived: false, transactionCount: 0,
+  balanceCents: 10000, includeInNetWorth: true, sortOrder: 0, transactionCount: 0,
 }
 const category: CategoryDto = { id: 'food', name: '餐饮', kind: 'expense', parentId: null,
   icon: 'Utensils', sortOrder: 0, isSystem: false, archived: false }

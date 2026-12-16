@@ -12,7 +12,6 @@ export interface AccountDto {
   balanceCents: number
   includeInNetWorth: boolean
   sortOrder: number
-  archived: boolean
   transactionCount: number
 }
 

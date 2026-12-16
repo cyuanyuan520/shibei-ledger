@@ -42,7 +42,7 @@ export default route({
 
     const [transactions, accounts, categories, budgets, recurringRules] = await Promise.all([
       loadTransactionRows(range),
-      sql()`select id, name, kind, icon, initial_balance_cents, include_in_net_worth, sort_order, archived_at from accounts order by sort_order`,
+      sql()`select id, name, kind, icon, initial_balance_cents, include_in_net_worth, sort_order from accounts order by sort_order`,
       sql()`select id, name, kind, parent_id, icon, sort_order, is_system, archived_at from categories order by sort_order`,
       sql()`select id, period_month::text, category_id, amount_cents from budgets order by period_month`,
       sql()`select id, kind, amount_cents, category_id, account_id, to_account_id, note, frequency, interval_count, day_of_month, day_of_week, starts_on::text, ends_on::text, last_generated_on::text, is_active from recurring_rules order by created_at`,

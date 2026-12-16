@@ -165,7 +165,7 @@ export const queries = {
   createAccount: (input: AccountInput) =>
     onlineMutation(api.post<{ account: AccountDto }>('/api/accounts', clean(input))),
 
-  updateAccount: (id: string, input: Partial<AccountInput> & { archived?: boolean }) =>
+  updateAccount: (id: string, input: Partial<AccountInput>) =>
     onlineMutation(api.patch<{ account: AccountDto }>(`/api/accounts/${id}`, clean(input))),
 
   deleteAccount: (id: string) => onlineMutation(api.delete<{ ok: true }>(`/api/accounts/${id}`)),

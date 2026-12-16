@@ -71,7 +71,6 @@ export const accountUpdateSchema = z.object({
   initialBalanceCents: accountInitialBalance.optional(),
   includeInNetWorth: accountIncludeInNetWorth.optional(),
   sortOrder: z.number().int().min(0).max(100_000).optional(),
-  archived: z.boolean().optional(),
 })
 
 // 

@@ -53,7 +53,7 @@ test('更新 schema 对空对象必须解析为空对象（不得注入任何默
 
 test('更新 schema 只保留传入的字段', () => {
   assert.deepEqual(accountUpdateSchema.parse({ name: '现金2' }), { name: '现金2' })
-  assert.deepEqual(accountUpdateSchema.parse({ archived: true }), { archived: true })
+  assert.deepEqual(accountUpdateSchema.parse({ name: '现金3' }), { name: '现金3' })
   assert.deepEqual(transactionUpdateSchema.parse({ amountCents: 100 }), { amountCents: 100 })
   assert.deepEqual(transactionUpdateSchema.parse({ note: '买菜' }), { note: '买菜' })
 })
