@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/sheet'
 import { ApiError } from '@/lib/api'
 import { ICON_LABELS, ICON_NAMES, resolveIcon } from '@/lib/icons'
-import { centsToInputValue, parseYuanToCents } from '@/lib/money'
+import { centsToInputValue, formatYuanWithSymbol, parseYuanToCents } from '@/lib/money'
 import { queries } from '@/lib/queries'
 import { useLedgerStore } from '@/stores/ledger'
 import { ACCOUNT_KIND_LABELS, ACCOUNT_KINDS, type AccountKind } from '@shared/domain'
@@ -192,6 +192,12 @@ async function remove(): Promise<void> {
             inputmode="decimal"
             class="num h-11 rounded-sm border-rule-soft bg-transparent text-[0.9375rem] focus-visible:border-ink focus-visible:ring-0"
           />
+          <p
+            v-if="isEdit && kind === 'investment' && account"
+            class="num pt-1.5 text-[0.75rem] text-ink-soft"
+          >
+            原始余额 {{ formatYuanWithSymbol(account.initialBalanceCents) }}
+          </p>
         </div>
 
         <div class="page-x mt-5">
