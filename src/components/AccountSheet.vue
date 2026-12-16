@@ -214,8 +214,8 @@ async function remove(): Promise<void> {
 
         <div v-if="isEdit" class="page-x mt-6">
           <Button
-            variant="ghost"
-            class="w-full alert hover:bg-paper-sunk"
+            variant="destructive"
+            class="w-full"
             :disabled="saving"
             @click="remove"
           >
