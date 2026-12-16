@@ -116,7 +116,11 @@ async function remove(): Promise<void> {
 
 <template>
   <Sheet :open="open" @update:open="emit('update:open', $event)">
-    <SheetContent side="bottom" class="gap-0 p-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <SheetContent
+      side="bottom"
+      class="gap-0 p-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      @open-auto-focus.prevent
+    >
       <SheetHeader class="page-x pt-5 pb-3 text-left">
         <SheetTitle class="font-mono text-[1.0625rem] font-semibold text-ink">
           {{ isEdit ? '编辑账户' : '添加账户' }}
