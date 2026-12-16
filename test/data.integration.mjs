@@ -382,6 +382,32 @@ describe('修改与删除', { skip }, () => {
     assert.equal(after.includeInNetWorth, false, '净资产标记被翻回 true 了')
   })
 
+  test('直接编辑余额不受已有流水影响，原始余额保持不变', async () => {
+    const created0 = await post('/api/accounts', {
+      name: `余额-${MARK}`,
+      kind: 'investment',
+      initialBalanceCents: 10000,
+    })
+    assert.equal(created0.status, 201, JSON.stringify(created0.body))
+    const id = created0.body.account.id
+    created.accounts.push(id)
+
+    const spent = await post('/api/transactions', {
+      kind: 'expense',
+      amountCents: 2500,
+      occurredOn: TODAY,
+      note: `余额支出-${MARK}`,
+      accountId: id,
+    })
+    created.transactions.push(spent.body.transaction.id)
+    assert.equal((await get('/api/accounts')).body.accounts.find((a) => a.id === id).balanceCents, 7500)
+
+    const updated = await patch(`/api/accounts/${id}`, { balanceCents: 20000 })
+    assert.equal(updated.status, 200, JSON.stringify(updated.body))
+    assert.equal(updated.body.account.balanceCents, 20000)
+    assert.equal(updated.body.account.initialBalanceCents, 10000)
+  })
+
   test('回归：PATCH 流水不会清空备注', async () => {
     const 午餐 = findChild('expense', '餐饮', '午餐')
     const created0 = await post('/api/transactions', {
@@ -489,10 +515,29 @@ describe('修改与删除', { skip }, () => {
     assert.equal(res.body.code, 'system_category')
   })
 
-  test('有账目引用的账户不能删除，只能归档', async () => {
-    const res = await del(`/api/accounts/${accountId('现金')}`)
-    assert.equal(res.status, 409)
-    assert.equal(res.body.code, 'account_in_use')
+  test('有账目引用的账户可以删除，非转账流水解除账户引用', async () => {
+    const temp = await post('/api/accounts', { name: `可删-${MARK}`, kind: 'cash' })
+    assert.equal(temp.status, 201, JSON.stringify(temp.body))
+    const id = temp.body.account.id
+    const txn = await post('/api/transactions', {
+      kind: 'expense',
+      amountCents: 300,
+      occurredOn: TODAY,
+      note: `删除账户-${MARK}`,
+      accountId: id,
+    })
+    assert.equal(txn.status, 201, JSON.stringify(txn.body))
+    created.transactions.push(txn.body.transaction.id)
+
+    const res = await del(`/api/accounts/${id}`)
+    assert.equal(res.status, 200, JSON.stringify(res.body))
+    const list = (await get('/api/accounts')).body.accounts
+    assert.ok(!list.some((a) => a.id === id), '账户仍在列表里')
+    const row = (await get(`/api/transactions?month=${MONTH}`)).body.days
+      .flatMap((d) => d.items)
+      .find((t) => t.id === txn.body.transaction.id)
+    assert.ok(row, '历史流水不应随账户删除')
+    assert.equal(row.accountId, null)
   })
 })
 

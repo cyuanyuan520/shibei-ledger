@@ -54,6 +54,7 @@ test('更新 schema 对空对象必须解析为空对象（不得注入任何默
 test('更新 schema 只保留传入的字段', () => {
   assert.deepEqual(accountUpdateSchema.parse({ name: '现金2' }), { name: '现金2' })
   assert.deepEqual(accountUpdateSchema.parse({ name: '现金3' }), { name: '现金3' })
+  assert.deepEqual(accountUpdateSchema.parse({ balanceCents: 5000 }), { balanceCents: 5000 })
   assert.deepEqual(transactionUpdateSchema.parse({ amountCents: 100 }), { amountCents: 100 })
   assert.deepEqual(transactionUpdateSchema.parse({ note: '买菜' }), { note: '买菜' })
 })
@@ -63,6 +64,7 @@ test('新建 schema 应当带上默认值（与更新 schema 的区别就是这�
   assert.equal(account.icon, 'Wallet')
   assert.equal(account.initialBalanceCents, 0)
   assert.equal(account.includeInNetWorth, true)
+  assert.equal(accountCreateSchema.parse({ name: '测试', kind: 'cash', balanceCents: 1200 }).balanceCents, 1200)
 
   const txn = transactionCreateSchema.parse({
     kind: 'expense',

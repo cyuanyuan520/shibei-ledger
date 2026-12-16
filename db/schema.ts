@@ -57,8 +57,10 @@ export const accounts = pgTable(
     icon: text('icon').notNull().default('Wallet'),
     /** 预置账户的稳定标识，不随用户改名变化。 */
     seedKey: text('seed_key'),
-    /** 初始余额，信用卡欠款为负数。 */
+    /** 初始余额（原始余额），信用卡欠款为负数。 */
     initialBalanceCents: bigint('initial_balance_cents', { mode: 'number' }).notNull().default(0),
+    /** 直接编辑当前余额时记录相对初始余额与流水的调整额，原始余额保持不变。 */
+    balanceAdjustmentCents: bigint('balance_adjustment_cents', { mode: 'number' }).notNull().default(0),
     /** 是否计入净资产（例如「投资」账户的钱并未消失，但你可能不想混进日常余额） */
     includeInNetWorth: boolean('include_in_net_worth').notNull().default(true),
     sortOrder: integer('sort_order').notNull().default(0),

@@ -13,7 +13,7 @@ vi.mock('@/lib/api', async (original) => ({ ...await original<typeof import('@/l
 
 const account: AccountDto = {
   id: 'account', name: '现金', kind: 'cash', icon: 'Wallet', initialBalanceCents: 10000,
-  balanceCents: 10000, includeInNetWorth: true, sortOrder: 0, transactionCount: 0,
+  balanceAdjustmentCents: 0, balanceCents: 10000, includeInNetWorth: true, sortOrder: 0, transactionCount: 0,
 }
 const category: CategoryDto = { id: 'food', name: '餐饮', kind: 'expense', parentId: null,
   icon: 'Utensils', sortOrder: 0, isSystem: false, archived: false }
@@ -67,6 +67,11 @@ test('离线修改、删除立即反映在流水与余额中，转账不算收�
   await queueTransaction('POST', { ...input, kind: 'transfer', categoryId: null, toAccountId: 'bank' })
   expect((await localQueries.summary('2026-10', 5))!.totals).toMatchObject({ expenseCents: 0, incomeCents: 0, count: 1 })
   expect((await localQueries.accounts())!.netWorthCents).toBe(20000)
+})
+
+test('本地余额计入余额调整额，原余额不被流水覆盖', async () => {
+  await localDb.accounts.put({ ...account, balanceAdjustmentCents: -3000 })
+  expect((await localQueries.accounts())!.accounts[0]!.balanceCents).toBe(7000)
 })
 
 test('离线预算按待同步账目重算，不展示过期金额', async () => {

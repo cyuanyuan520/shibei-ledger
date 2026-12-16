@@ -21,6 +21,7 @@ function account(id: string, name: string) {
     kind: 'cash' as const,
     icon: 'Wallet',
     initialBalanceCents: 0,
+    balanceAdjustmentCents: 0,
     balanceCents: 0,
     includeInNetWorth: true,
     sortOrder: 0,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** 账户编辑面板。当前余额由初始余额与流水共同计算。 */
+/** 账户编辑面板。当前余额可直接编辑，原始余额保持不变。 */
 import { computed, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/sheet'
 import { ApiError } from '@/lib/api'
 import { ICON_LABELS, ICON_NAMES, resolveIcon } from '@/lib/icons'
-import { centsToInputValue, formatYuanWithSymbol, parseYuanToCents } from '@/lib/money'
+import { centsToInputValue, parseYuanToCents } from '@/lib/money'
 import { queries } from '@/lib/queries'
 import { useLedgerStore } from '@/stores/ledger'
 import { ACCOUNT_KIND_LABELS, ACCOUNT_KINDS, type AccountKind } from '@shared/domain'
@@ -43,7 +43,7 @@ watch(
       name.value = account.name
       kind.value = account.kind
       icon.value = account.icon
-      initialBalance.value = centsToInputValue(account.initialBalanceCents)
+      initialBalance.value = centsToInputValue(account.balanceCents)
       includeInNetWorth.value = account.includeInNetWorth
     } else {
       name.value = ''
@@ -62,11 +62,6 @@ const canSave = computed(
   () => trimmedName.value.length > 0 && balanceCents.value !== null && !saving.value,
 )
 
-/** 修改初始余额会改变当前余额，已有流水时须提示。 */
-const balanceWillShift = computed(
-  () => isEdit.value && props.account?.transactionCount !== undefined && props.account.transactionCount > 0,
-)
-
 async function save(): Promise<void> {
   if (!canSave.value || balanceCents.value === null) return
   saving.value = true
@@ -77,7 +72,7 @@ async function save(): Promise<void> {
         name: trimmedName.value,
         kind: kind.value,
         icon: icon.value,
-        initialBalanceCents: balanceCents.value,
+        balanceCents: balanceCents.value,
         includeInNetWorth: includeInNetWorth.value,
       })
       toast.success('已保存')
@@ -126,7 +121,7 @@ async function remove(): Promise<void> {
         <SheetTitle class="font-mono text-[1.0625rem] font-semibold text-ink">
           {{ isEdit ? '编辑账户' : '添加账户' }}
         </SheetTitle>
-        <SheetDescription class="sr-only">填写账户名称、类型与启用时的初始余额</SheetDescription>
+        <SheetDescription class="sr-only">填写账户名称、类型与余额</SheetDescription>
       </SheetHeader>
 
       <div class="perf"></div>
@@ -189,7 +184,7 @@ async function remove(): Promise<void> {
 
         <div class="page-x mt-5">
           <label class="block pb-1.5 text-[0.8125rem] text-ink-soft" for="account-balance">
-            初始余额（开始记账时）
+            余额
           </label>
           <Input
             id="account-balance"
@@ -197,18 +192,6 @@ async function remove(): Promise<void> {
             inputmode="decimal"
             class="num h-11 rounded-sm border-rule-soft bg-transparent text-[0.9375rem] focus-visible:border-ink focus-visible:ring-0"
           />
-          <p class="pt-1.5 text-[0.75rem] leading-relaxed text-ink-faint">
-            当前余额 = 初始余额 + 流水变动。
-            <template v-if="balanceWillShift">
-              <br />
-              <span class="alert">
-                已有 {{ props.account?.transactionCount }} 笔流水，修改初始余额会改变当前余额。
-              </span>
-            </template>
-          </p>
-          <p v-if="isEdit && account" class="num pt-1.5 text-[0.75rem] text-ink-soft">
-            当前余额 {{ formatYuanWithSymbol(account.balanceCents) }}
-          </p>
         </div>
 
         <div class="page-x mt-5">

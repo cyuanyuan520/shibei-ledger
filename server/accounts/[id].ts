@@ -1,7 +1,8 @@
 /** 修改与删除账户；删除时解除非转账流水引用并移除关联转账。 */
 import { and, eq, ne, or } from 'drizzle-orm'
 import { accounts, transactions } from '../../db/schema.ts'
-import { db, isReferenceViolation } from '../_lib/db.ts'
+import { db, isReferenceViolation, sql } from '../_lib/db.ts'
+import { toCents } from '../_lib/money.ts'
 import { loadAccount } from '../_lib/queries.ts'
 import { ApiError, json, parseBody, route } from '../_lib/route.ts'
 import { accountUpdateSchema, pathId } from '../_lib/validators.ts'
@@ -12,7 +13,11 @@ export default route({
     const input = parseBody(req, accountUpdateSchema)
 
     const [existing] = await db()
-      .select({ id: accounts.id, name: accounts.name })
+      .select({
+        id: accounts.id,
+        name: accounts.name,
+        initialBalanceCents: accounts.initialBalanceCents,
+      })
       .from(accounts)
       .where(eq(accounts.id, id))
 
@@ -24,6 +29,23 @@ export default route({
     if (input.icon !== undefined) patch.icon = input.icon
     if (input.initialBalanceCents !== undefined) {
       patch.initialBalanceCents = input.initialBalanceCents
+    }
+    if (input.balanceCents !== undefined) {
+      const initial = input.initialBalanceCents ?? existing.initialBalanceCents
+      const [deltaRow] = (await sql()`
+        select coalesce(sum(
+          case
+            when t.kind = 'income'   and t.account_id    = ${id} then  t.amount_cents
+            when t.kind = 'expense'  and t.account_id    = ${id} then -t.amount_cents
+            when t.kind = 'transfer' and t.to_account_id = ${id} then  t.amount_cents
+            when t.kind = 'transfer' and t.account_id    = ${id} then -t.amount_cents
+            else 0
+          end
+        ), 0) as delta
+        from transactions t
+        where t.account_id = ${id} or t.to_account_id = ${id}
+      `) as unknown as Array<{ delta: string | number }>
+      patch.balanceAdjustmentCents = input.balanceCents - initial - toCents(deltaRow?.delta ?? 0)
     }
     if (input.includeInNetWorth !== undefined) {
       patch.includeInNetWorth = input.includeInNetWorth

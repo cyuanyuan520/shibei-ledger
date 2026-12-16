@@ -35,6 +35,7 @@ export interface AccountInput {
   kind: AccountDto['kind']
   icon?: string
   initialBalanceCents?: number
+  balanceCents?: number
   includeInNetWorth?: boolean
 }
 

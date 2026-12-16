@@ -5,7 +5,7 @@ import { chromium, expect } from '@playwright/test'
 
 const account = {
   id: '11111111-1111-4111-8111-111111111111', name: '现金', kind: 'cash', icon: 'Wallet',
-  initialBalanceCents: 10000, balanceCents: 10000, includeInNetWorth: true,
+  initialBalanceCents: 10000, balanceAdjustmentCents: 0, balanceCents: 10000, includeInNetWorth: true,
   sortOrder: 0, transactionCount: 12,
 }
 const transactions = Array.from({ length: 12 }, (_, index) => ({

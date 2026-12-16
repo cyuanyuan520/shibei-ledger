@@ -6,9 +6,11 @@ export interface AccountDto {
   name: string
   kind: AccountKind
   icon: string
-  /** 启用账簿时该账户已有的余额 */
+  /** 启用账簿时该账户已有的原始余额 */
   initialBalanceCents: number
-  /** 由流水推导的当前余额 */
+  /** 直接编辑余额时保存的调整额，保留原始余额 */
+  balanceAdjustmentCents: number
+  /** 原始余额 + 调整额 + 流水变动 */
   balanceCents: number
   includeInNetWorth: boolean
   sortOrder: number

@@ -63,7 +63,7 @@ export const localQueries = {
     const data = await offlineData()
     if (!data) return null
     const accounts = data.accounts.map((account) => {
-      let balanceCents = account.initialBalanceCents
+      let balanceCents = account.initialBalanceCents + account.balanceAdjustmentCents
       let transactionCount = 0
       for (const item of data.transactions) {
         if (item.accountId === account.id) {

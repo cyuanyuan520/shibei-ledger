@@ -8,8 +8,8 @@ test('PWA 离线重开、记账、同步和动画无障碍', { timeout: 90000 },
   const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || undefined })
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   const transactions = new Map()
-  const account = { id: '11111111-1111-4111-8111-111111111111', name: '现金', kind: 'cash', icon: 'Wallet', initialBalanceCents: 10000, balanceCents: 10000, includeInNetWorth: true, sortOrder: 0, transactionCount: 0 }
-  const bank = { ...account, id: '33333333-3333-4333-8333-333333333333', name: '银行卡', initialBalanceCents: 0, balanceCents: 0, sortOrder: 1 }
+  const account = { id: '11111111-1111-4111-8111-111111111111', name: '现金', kind: 'cash', icon: 'Wallet', initialBalanceCents: 10000, balanceAdjustmentCents: 0, balanceCents: 10000, includeInNetWorth: true, sortOrder: 0, transactionCount: 0 }
+  const bank = { ...account, id: '33333333-3333-4333-8333-333333333333', name: '银行卡', initialBalanceCents: 0, balanceAdjustmentCents: 0, balanceCents: 0, sortOrder: 1 }
   const category = { id: '22222222-2222-4222-8222-222222222222', name: '餐饮', kind: 'expense', parentId: null, icon: 'Utensils', sortOrder: 0, isSystem: false, archived: false }
   const errors = []
   const requests = []

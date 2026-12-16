@@ -1,0 +1,1 @@
+ALTER TABLE "accounts" ADD COLUMN "balance_adjustment_cents" bigint DEFAULT 0 NOT NULL;

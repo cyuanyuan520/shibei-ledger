@@ -12,6 +12,7 @@ interface RawAccountRow {
   kind: string
   icon: string
   initial_balance_cents: string | number
+  balance_adjustment_cents: string | number
   balance_cents: string | number | null
   include_in_net_worth: boolean
   sort_order: number
@@ -29,9 +30,10 @@ async function listAccounts(): Promise<AccountDto[]> {
       a.kind,
       a.icon,
       a.initial_balance_cents,
+      a.balance_adjustment_cents,
       a.include_in_net_worth,
       a.sort_order,
-      a.initial_balance_cents + coalesce(sum(
+      a.initial_balance_cents + a.balance_adjustment_cents + coalesce(sum(
         case
           when t.kind = 'income'   and t.account_id    = a.id then  t.amount_cents
           when t.kind = 'expense'  and t.account_id    = a.id then -t.amount_cents
@@ -75,7 +77,7 @@ export default route({
         name: input.name,
         kind: input.kind,
         icon: input.icon,
-        initialBalanceCents: input.initialBalanceCents,
+        initialBalanceCents: input.balanceCents ?? input.initialBalanceCents,
         includeInNetWorth: input.includeInNetWorth,
         sortOrder: Number(maxRow?.max_sort ?? 0) + 10,
       })

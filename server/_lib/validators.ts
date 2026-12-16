@@ -60,6 +60,7 @@ export const accountCreateSchema = z.object({
   kind: accountKind,
   icon: accountIcon.default('Wallet'),
   initialBalanceCents: accountInitialBalance.default(0),
+  balanceCents: accountInitialBalance.optional(),
   includeInNetWorth: accountIncludeInNetWorth.default(true),
 })
 
@@ -69,6 +70,7 @@ export const accountUpdateSchema = z.object({
   kind: accountKind.optional(),
   icon: accountIcon.optional(),
   initialBalanceCents: accountInitialBalance.optional(),
+  balanceCents: accountInitialBalance.optional(),
   includeInNetWorth: accountIncludeInNetWorth.optional(),
   sortOrder: z.number().int().min(0).max(100_000).optional(),
 })
